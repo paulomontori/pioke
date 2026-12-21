@@ -5,6 +5,13 @@ import (
 	"math"
 )
 
+// Formato do PCM gerado por este pacote.
+const (
+	SampleRate     = 44100
+	ChannelCount   = 2
+	BytesPerSample = 2 // 16-bit
+)
+
 // Segment representa um trecho de áudio contínuo: uma nota/acorde sustentado (Freqs não vazio)
 // ou um silêncio (Freqs vazio), com duração em milissegundos.
 type Segment struct {
