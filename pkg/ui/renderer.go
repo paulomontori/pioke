@@ -9,6 +9,7 @@ type PlaybackEvent struct {
 	Song     *model.Song
 	Current  *model.TimelineEvent
 	Position int64 // Tempo decorrido em milissegundos
+	Paused   bool
 }
 
 // Renderer define a interface genérica para exibições de UI (TUI, GUI, Web)

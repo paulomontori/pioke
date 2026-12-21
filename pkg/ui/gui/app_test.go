@@ -1,18 +1,26 @@
 package gui
 
-import "testing"
+import (
+	"testing"
 
-func TestBackToSelectStopsPlaybackOnce(t *testing.T) {
-	calls := 0
-	a := &App{state: screenPlayback, stopFn: func() { calls++ }}
+	"pioke/pkg/model"
+	"pioke/pkg/playback"
+)
+
+func TestBackToSelectStopsPlayback(t *testing.T) {
+	s := &model.Song{Title: "T", Timeline: []model.TimelineEvent{{DurationMS: 20000}}}
+	session := playback.Start(s, NewGUIRenderer(), nil, playback.Options{})
+	a := &App{state: screenPlayback, session: session}
 
 	a.backToSelect()
-	a.backToSelect() // Run chama de novo ao fechar a janela; não pode salvar duas vezes
+	a.backToSelect() // Run chama de novo ao fechar a janela
 
-	if calls != 1 {
-		t.Errorf("stopFn chamada %d vezes, esperado 1", calls)
+	select {
+	case <-session.Done():
+	default:
+		t.Error("a reprodução deveria ter sido encerrada")
 	}
-	if a.state != screenSelect {
+	if a.state != screenSelect || a.session != nil {
 		t.Errorf("estado = %v, esperado tela de seleção", a.state)
 	}
 }

@@ -5,6 +5,7 @@ package playback
 
 import (
 	"fmt"
+	"sync"
 	"time"
 
 	"pioke/pkg/audio"
@@ -37,20 +38,71 @@ func Render(s *model.Song, opts Options) []byte {
 	return synth.RenderSongWithTimbre(s, opts.Timbre)
 }
 
+// Session é uma música em reprodução, iniciada por Start.
+type Session struct {
+	song    *model.Song
+	opts    Options
+	eng     *engine.Engine
+	synth   *audio.Synth
+	mic     *audio.MicRecorder // nil quando não está gravando
+	done    chan struct{}
+	stopped sync.Once
+
+	recordStart, playbackStart time.Time
+
+	pauseMu sync.Mutex
+}
+
+// Done retorna um canal fechado quando a reprodução termina, por ter chegado ao fim da música ou
+// por Stop.
+func (s *Session) Done() <-chan struct{} { return s.done }
+
+// TogglePause pausa a música ou a retoma do mesmo ponto. Som, letra e gravação do microfone param e
+// voltam juntos. Não faz nada se a música já terminou.
+func (s *Session) TogglePause() {
+	s.pauseMu.Lock()
+	defer s.pauseMu.Unlock()
+	switch s.eng.State() {
+	case model.PLAYING:
+		s.synth.Pause()
+		if s.mic != nil {
+			s.mic.SetPaused(true)
+		}
+		s.eng.Pause()
+	case model.PAUSED:
+		if s.mic != nil {
+			s.mic.SetPaused(false)
+		}
+		s.synth.Resume()
+		s.eng.Play()
+	}
+}
+
+// Stop encerra motor, áudio e gravação, e deve ser chamada mesmo se a música já terminou sozinha,
+// para garantir que a gravação (se houver) seja salva. Depois que retorna, o renderer não recebe
+// mais eventos desta música. Chamadas repetidas não têm efeito.
+func (s *Session) Stop() {
+	s.stopped.Do(func() {
+		s.pauseMu.Lock()
+		defer s.pauseMu.Unlock()
+		s.eng.Stop()
+		s.synth.Stop()
+		<-s.done
+		finishRecording(s.mic, s.recordStart, s.playbackStart, s.song, s.opts)
+	})
+}
+
 // Start inicia a reprodução de pcm (ver Render) + motor de sincronização (e, opcionalmente, a
 // captura do microfone) sem bloquear: os eventos do motor são encaminhados para
 // renderer.RenderTick em uma goroutine própria, então chamadas concorrentes ao renderer (ex: uma
 // tela de GUI redesenhando a ~60fps) veem o estado mais recente sem precisar rodar sua própria
-// máquina de estados. O canal done é fechado quando a reprodução termina por conta própria (fim da
-// música ou stop() já chamado); stop() para tudo (motor, áudio, gravação) e deve ser chamada mesmo
-// se done já tiver fechado sozinho, para garantir que a gravação (se houver) seja salva. Depois que
-// stop() retorna, renderer não recebe mais eventos desta música.
+// máquina de estados.
 //
 // A reprodução ao vivo toca o mesmo buffer PCM pré-renderizado que é gravado no WAV, em vez de
 // sintetizar nota a nota em tempo real: assim ela soa exatamente igual ao arquivo exportado, sem
 // depender de um agendador em tempo real (sujeito a atraso de GC, troca de goroutine, jitter do SO)
 // para acertar cada troca de nota.
-func Start(s *model.Song, renderer ui.Renderer, pcm []byte, opts Options) (done <-chan struct{}, stop func()) {
+func Start(s *model.Song, renderer ui.Renderer, pcm []byte, opts Options) *Session {
 	// A captura do microfone começa antes da reprodução: o offset real entre os dois instantes
 	// (que pode variar por causa da inicialização do dispositivo de captura) é medido e salvo,
 	// em vez de assumir que os dois começam exatamente juntos.
@@ -64,48 +116,47 @@ func Start(s *model.Song, renderer ui.Renderer, pcm []byte, opts Options) (done 
 	eng.SetClock(audioSynth.PositionMS) // a letra segue o áudio, não um relógio à parte
 	eng.Play()
 
+	session := &Session{
+		song: s, opts: opts, eng: eng, synth: audioSynth, mic: micRecorder,
+		done: make(chan struct{}), recordStart: recordStart, playbackStart: playbackStart,
+	}
 	events := eng.Events()
-	doneChan := make(chan struct{})
 	go func() {
-		defer close(doneChan)
+		defer close(session.done)
 		for pbEvent := range events {
 			_ = renderer.RenderTick(ui.PlaybackEvent{
 				Song:     s,
 				Current:  pbEvent.ActiveEvent,
 				Position: pbEvent.CurrentTimeMS,
+				Paused:   pbEvent.State == model.PAUSED,
 			})
 		}
 	}()
-
-	stop = func() {
-		eng.Stop()
-		audioSynth.Stop()
-		<-doneChan
-		finishRecording(micRecorder, recordStart, playbackStart, s, opts)
-	}
-	return doneChan, stop
+	return session
 }
 
 // Run inicializa a TUI e a reprodução (ver Start) para a música informada. Bloqueia até o
 // encerramento da TUI. Se outputFile não for vazio, grava o mesmo áudio sintetizado em um arquivo
 // WAV ao final.
 func Run(s *model.Song, termUI *tui.TerminalUI, outputFile string, opts Options) error {
+	var session *Session // definida antes de termUI.Run, que é quando teclas começam a chegar
+	termUI.OnTogglePause(func() { session.TogglePause() })
 	termUI.DisplayHeader(s)
 	if err := termUI.Init(); err != nil {
 		return fmt.Errorf("erro ao inicializar TUI: %w", err)
 	}
 
 	pcm := Render(s, opts)
-	done, stop := Start(s, termUI, pcm, opts)
+	session = Start(s, termUI, pcm, opts)
 
 	go func() {
-		<-done
+		<-session.Done()
 		termUI.Close()
 	}()
 
 	runErr := termUI.Run()
 
-	stop()
+	session.Stop()
 
 	if runErr != nil {
 		return fmt.Errorf("erro na interface de terminal: %w", runErr)

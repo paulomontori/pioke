@@ -15,15 +15,17 @@ import (
 type fakeRenderer struct {
 	mu    sync.Mutex
 	ticks int
+	last  ui.PlaybackEvent
 }
 
 func (f *fakeRenderer) Init() error               { return nil }
 func (f *fakeRenderer) DisplayHeader(*model.Song) {}
 func (f *fakeRenderer) Close() error              { return nil }
-func (f *fakeRenderer) RenderTick(ui.PlaybackEvent) error {
+func (f *fakeRenderer) RenderTick(e ui.PlaybackEvent) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.ticks++
+	f.last = e
 	return nil
 }
 
@@ -44,14 +46,14 @@ func TestStartForwardsEventsAndStopStopsCleanly(t *testing.T) {
 
 	renderer := &fakeRenderer{}
 	opts := Options{Timbre: synth.TimbreAdditive, SongFile: "songs/teste.yaml"}
-	done, stop := Start(s, renderer, Render(s, opts), opts)
+	session := Start(s, renderer, Render(s, opts), opts)
 
 	// Dá tempo pro engine (ticker de 10ms) emitir ao menos um evento antes de parar.
 	time.Sleep(30 * time.Millisecond)
-	stop()
+	session.Stop()
 
 	select {
-	case <-done:
+	case <-session.Done():
 	case <-time.After(2 * time.Second):
 		t.Fatal("done não fechou após stop()")
 	}
@@ -66,12 +68,59 @@ func TestStartWithoutRecordingDoesNotBlock(t *testing.T) {
 
 	renderer := &fakeRenderer{}
 	opts := Options{Timbre: synth.TimbreAdditive, SongFile: "songs/vazia.yaml"}
-	done, stop := Start(s, renderer, Render(s, opts), opts)
-	stop()
+	session := Start(s, renderer, Render(s, opts), opts)
+	session.Stop()
 
 	select {
-	case <-done:
+	case <-session.Done():
 	case <-time.After(2 * time.Second):
 		t.Fatal("done não fechou após stop() em música sem timeline")
+	}
+}
+
+func (f *fakeRenderer) lastEvent() ui.PlaybackEvent {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.last
+}
+
+func TestTogglePauseFreezesAndResumes(t *testing.T) {
+	s := &model.Song{Title: "Pausa", Timeline: []model.TimelineEvent{{DurationMS: 20000, ChordStr: "C", Lyric: "la"}}}
+	renderer := &fakeRenderer{}
+	opts := Options{Timbre: synth.TimbreAdditive}
+	session := Start(s, renderer, Render(s, opts), opts)
+	defer session.Stop()
+
+	time.Sleep(100 * time.Millisecond)
+	session.TogglePause()
+	time.Sleep(50 * time.Millisecond)
+	paused := renderer.lastEvent()
+	if !paused.Paused || paused.Current == nil {
+		t.Fatalf("a tela não foi avisada da pausa com a letra atual: %+v", paused)
+	}
+	time.Sleep(200 * time.Millisecond)
+	if got := renderer.lastEvent(); got.Position != paused.Position || !got.Paused {
+		t.Errorf("a música andou durante a pausa: %+v", got)
+	}
+
+	session.TogglePause()
+	time.Sleep(100 * time.Millisecond)
+	if got := renderer.lastEvent(); got.Paused || got.Position < paused.Position {
+		t.Errorf("não retomou do ponto certo (%d): %+v", paused.Position, got)
+	}
+}
+
+func TestStopWhilePaused(t *testing.T) {
+	s := &model.Song{Title: "Pausa", Timeline: []model.TimelineEvent{{DurationMS: 20000}}}
+	opts := Options{Timbre: synth.TimbreAdditive}
+	session := Start(s, &fakeRenderer{}, Render(s, opts), opts)
+	session.TogglePause()
+	session.Stop()
+	session.Stop()
+	session.TogglePause() // depois do fim, não pode religar nada
+	select {
+	case <-session.Done():
+	default:
+		t.Error("Done deveria estar fechado depois de Stop")
 	}
 }

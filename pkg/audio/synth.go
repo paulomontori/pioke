@@ -104,7 +104,21 @@ func (s *Synth) PositionMS() (ms int64, ok bool) {
 	return played * 1000 / bytesPerSecond, true
 }
 
-// Stop pausa a reprodução em andamento, se houver.
+// Pause suspende a reprodução em andamento, se houver; Resume continua do mesmo ponto.
+func (s *Synth) Pause() {
+	if s.player != nil {
+		s.player.Pause()
+	}
+}
+
+// Resume continua uma reprodução suspensa por Pause.
+func (s *Synth) Resume() {
+	if s.player != nil {
+		s.player.Play()
+	}
+}
+
+// Stop encerra a reprodução em andamento, se houver.
 func (s *Synth) Stop() {
 	if s.player != nil {
 		s.player.Pause()

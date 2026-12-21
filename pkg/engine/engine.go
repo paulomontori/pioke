@@ -128,7 +128,7 @@ func (e *Engine) Play() {
 	go e.run(e.eventsChan, e.stopChan, e.runDone)
 }
 
-// Pause pausa a reprodução mantendo a posição atual
+// Pause pausa a reprodução mantendo a posição atual, e emite um último evento com State PAUSED
 func (e *Engine) Pause() {
 	e.mu.Lock()
 	if e.state != model.PLAYING {
@@ -141,6 +141,16 @@ func (e *Engine) Pause() {
 	done := e.runDone
 	e.mu.Unlock()
 	<-done
+
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if e.state != model.PAUSED || e.closed {
+		return
+	}
+	select {
+	case e.eventsChan <- model.PlaybackEvent{CurrentTimeMS: e.positionMS, ActiveEvent: e.activeEventAt(e.positionMS), State: model.PAUSED}:
+	default: // ninguém está lendo os eventos: não trava quem pediu a pausa
+	}
 }
 
 // Stop encerra a reprodução, reinicia a posição e fecha o canal de eventos

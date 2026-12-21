@@ -21,6 +21,7 @@ const (
 
 	currentLineY = 320
 	previewLineY = 400
+	pausedLabelY = 200
 	chordBadgeX  = screenWidth - 260
 	chordBadgeY  = 20
 	chordBadgeW  = 200
@@ -61,7 +62,7 @@ func NewView() *View {
 	return &View{fonts: NewFonts()}
 }
 
-func (v *View) Render(screen *ebiten.Image, song *model.Song, activeEvent *model.TimelineEvent, posMS int64) {
+func (v *View) Render(screen *ebiten.Image, song *model.Song, activeEvent *model.TimelineEvent, posMS int64, paused bool) {
 	screen.Fill(ColorBackground)
 
 	if song == nil {
@@ -75,6 +76,17 @@ func (v *View) Render(screen *ebiten.Image, song *model.Song, activeEvent *model
 	v.drawChordBadge(screen, activeEvent)
 	v.drawLyrics(screen, posMS)
 	v.drawProgressBar(screen, song, posMS)
+	v.drawControls(screen, paused)
+}
+
+// drawControls mostra os atalhos no rodapé e, durante a pausa, um aviso acima da letra.
+func (v *View) drawControls(screen *ebiten.Image, paused bool) {
+	hint := "Espaço pausar   Esc voltar"
+	if paused {
+		hint = "Espaço continuar   Esc voltar"
+		v.drawCentered(screen, "PAUSADO", v.fonts.Chord, ColorCurrent, pausedLabelY)
+	}
+	v.drawText(screen, hint, v.fonts.Small, ColorProgressText, screenWidth-sidePadding, progressBarY+18, text.AlignEnd)
 }
 
 // ensureCache recalcula spans/lines quando a música mudou desde o último Render — elas não

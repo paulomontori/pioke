@@ -4,7 +4,6 @@ import (
 	"log"
 
 	"github.com/hajimehoshi/ebiten/v2"
-	"github.com/hajimehoshi/ebiten/v2/ebitenutil"
 	"github.com/hajimehoshi/ebiten/v2/inpututil"
 	"github.com/hajimehoshi/ebiten/v2/text/v2"
 
@@ -32,9 +31,8 @@ type App struct {
 
 	opts playback.Options // valores padrão; o timbre pode ser trocado na tela de seleção
 
-	loadCh <-chan loadedSong
-	doneCh <-chan struct{}
-	stopFn func()
+	loadCh  <-chan loadedSong
+	session *playback.Session // nil fora da tela de reprodução
 }
 
 // loadedSong é o resultado de carregar e sintetizar uma música em segundo plano.
@@ -68,7 +66,7 @@ func (a *App) Run() error {
 	a.sel = NewSelectScreen(items, a.opts.Timbre)
 
 	err = ebiten.RunGame(a)
-	// Fechar a janela no meio de uma música também precisa encerrar a reprodução: é stopFn quem
+	// Fechar a janela no meio de uma música também precisa encerrar a reprodução: é isso que
 	// salva a gravação do microfone em andamento.
 	a.backToSelect()
 	return err
@@ -133,7 +131,7 @@ func (a *App) updateLoading() {
 			return
 		}
 		a.player.DisplayHeader(loaded.song)
-		a.doneCh, a.stopFn = playback.Start(loaded.song, a.player, loaded.pcm, loaded.opts)
+		a.session = playback.Start(loaded.song, a.player, loaded.pcm, loaded.opts)
 		a.loadCh = nil
 		a.state = screenPlayback
 	default:
@@ -146,8 +144,13 @@ func (a *App) updatePlayback() {
 		return
 	}
 
+	// Enter também vale: é o "OK" dos controles remotos de TV, que não têm barra de espaço.
+	if inpututil.IsKeyJustPressed(ebiten.KeySpace) || inpututil.IsKeyJustPressed(ebiten.KeyP) || inpututil.IsKeyJustPressed(ebiten.KeyEnter) {
+		a.session.TogglePause()
+	}
+
 	select {
-	case <-a.doneCh:
+	case <-a.session.Done():
 		a.backToSelect()
 		return
 	default:
@@ -156,12 +159,11 @@ func (a *App) updatePlayback() {
 
 // backToSelect para a reprodução em andamento (se houver) e volta pra tela de seleção.
 func (a *App) backToSelect() {
-	if a.stopFn != nil {
-		a.stopFn()
-		a.stopFn = nil
+	if a.session != nil {
+		a.session.Stop()
+		a.session = nil
 	}
 	a.loadCh = nil // um carregamento em andamento é descartado
-	a.doneCh = nil
 	a.state = screenSelect
 }
 
@@ -174,7 +176,6 @@ func (a *App) Draw(screen *ebiten.Image) {
 		drawTextAt(screen, "Preparando a música...", a.sel.fonts.Preview, ColorHeader, screenWidth/2, screenHeight/2, text.AlignCenter, text.AlignCenter)
 	case screenPlayback:
 		a.player.Draw(screen)
-		ebitenutil.DebugPrintAt(screen, "Esc: voltar à seleção", 20, 690)
 	}
 }
 

@@ -131,6 +131,11 @@ Para abrir a interface gráfica, com seleção de músicas:
 go run main.go -ui gui
 ```
 
+### Durante a música
+
+* **Espaço** (ou `P`): pausa e continua do mesmo ponto. Na janela gráfica, **Enter** também funciona, para controles remotos. A gravação do microfone pausa junto e segue alinhada com a música.
+* **q** no terminal ou **Esc** na janela gráfica: encerra a música.
+
 ### Flags
 
 * `-timbre additive|karplus` — escolhe o motor de síntese: `additive` (padrão, harmônicos aditivos) ou `karplus` (Karplus-Strong, corda dedilhada). Ex: `go run main.go -timbre karplus musica.mxl`.
