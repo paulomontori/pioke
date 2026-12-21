@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"fmt"
 	"os"
+	"sync"
 	"time"
 
 	"pioke/pkg/synth"
@@ -11,7 +12,7 @@ import (
 	"github.com/ebitengine/oto/v3"
 )
 
-// Synth representa a interface de saída de áudio: um contexto Oto de longa duração que toca um
+// Synth representa a interface de saída de áudio: um player sobre o contexto Oto do processo que toca um
 // buffer PCM pré-renderizado (o mesmo produzido por synth.RenderSequence para o WAV), em vez de
 // sintetizar nota a nota em tempo real a partir de um agendador. Isso garante que a reprodução ao
 // vivo soa exatamente como o arquivo exportado: sem risco de uma troca de nota deixar de ser
@@ -25,24 +26,31 @@ type Synth struct {
 
 var audioDebug = os.Getenv("PIOKE_AUDIO_DEBUG") != ""
 
-// NewSynth inicializa o contexto de áudio do Oto v3. Chame Play para iniciar a reprodução de um
-// buffer PCM.
-func NewSynth() *Synth {
-	op := &oto.NewContextOptions{
+// otoContext cria, na primeira chamada, o único contexto Oto do processo e o reaproveita nas
+// seguintes. O Oto só permite um contexto por processo: criar um por música fazia toda reprodução
+// depois da primeira (ex: a segunda música escolhida na GUI) ficar muda.
+var otoContext = sync.OnceValues(func() (*oto.Context, error) {
+	ctx, ready, err := oto.NewContext(&oto.NewContextOptions{
 		SampleRate:   synth.SampleRate,
 		ChannelCount: synth.ChannelCount,
 		Format:       oto.FormatSignedInt16LE,
+	})
+	if err != nil {
+		return nil, err
 	}
+	<-ready
+	return ctx, nil
+})
 
-	otoCtx, ready, err := oto.NewContext(op)
+// NewSynth prepara uma saída de áudio sobre o contexto Oto compartilhado do processo. Pode ser
+// chamada uma vez por música. Chame Play para iniciar a reprodução de um buffer PCM.
+func NewSynth() *Synth {
+	ctx, err := otoContext()
 	if err != nil {
 		fmt.Printf("[AUDIO ENGINE] Aviso: Dispositivo de áudio indisponível: %v\n", err)
 		return &Synth{enabled: false}
 	}
-
-	<-ready
-
-	return &Synth{ctx: otoCtx, enabled: true}
+	return &Synth{ctx: ctx, enabled: true}
 }
 
 // Play inicia a reprodução do buffer PCM estéreo 16-bit informado — tipicamente
