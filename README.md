@@ -131,6 +131,18 @@ Para abrir a interface gráfica, com seleção de músicas:
 go run main.go -ui gui
 ```
 
+### Músicas
+
+A pasta `songs/` traz exemplos brasileiros e internacionais em domínio público, com letra, melodia e acompanhamento (créditos em [`songs/CREDITOS.md`](songs/CREDITOS.md)). Para acrescentar outras, copie para lá arquivos `.mxl`, `.musicxml` ou `.xml`, ou escreva a música em JSON/YAML ([guia](docs/song_creation_guide.md)).
+
+Onde encontrar partituras em MusicXML:
+
+* [MuseScore.com](https://musescore.com): o maior acervo. As de domínio público são gratuitas; muitas outras exigem assinatura.
+* [OpenScore Lieder](https://github.com/OpenScore/Lieder): mais de mil canções com voz e piano, todas CC0.
+* [CPDL](https://www.cpdl.org): música vocal e coral.
+
+Partituras no formato `.mscz` podem ser exportadas para MusicXML pelo [MuseScore Studio](https://musescore.org), que é gratuito. Para funcionar bem no karaokê, prefira partituras com a letra escrita sob a melodia. Desconfie de coleções automáticas: algumas têm a melodia errada.
+
 ### Durante a música
 
 * **Espaço** (ou `P`): pausa. Ao apertar de novo, uma contagem de 3 segundos aparece na tela e a música continua do mesmo ponto; apertar durante a contagem cancela a volta. Na janela gráfica, **Enter** também funciona, para controles remotos. A gravação do microfone pausa junto e segue alinhada com a música.
