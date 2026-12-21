@@ -15,6 +15,9 @@ ENV/
 *.log
 errors.txt
 
+# Áudio gerado pela flag -out
+*.wav
+
 # Imagens de rascunho / design local
 pioke_logo.png
 .aider*
