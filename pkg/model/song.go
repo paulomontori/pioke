@@ -64,6 +64,9 @@ type Syllable struct {
 	OffsetMS   int64  `json:"offset_ms" yaml:"offset_ms"`
 	DurationMS int64  `json:"duration_ms" yaml:"duration_ms"`
 	Pitch      string `json:"pitch,omitempty" yaml:"pitch,omitempty"`
+	// Tied indica que esta é a continuação da nota anterior (ligadura que atravessa a barra de
+	// compasso): o som segue sem novo ataque e as duas contam como uma nota só.
+	Tied bool `json:"tied,omitempty" yaml:"tied,omitempty"`
 }
 
 // LyricLine representa uma linha ou palavra da letra e seu tempo

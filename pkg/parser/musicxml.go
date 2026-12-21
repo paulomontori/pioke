@@ -32,7 +32,8 @@ import (
 //   - Cada <measure> vira um model.TimelineEvent; cada <note> da voz escolhida vira um
 //     model.Syllable (offset/duração relativos ao início do compasso, mais o pitch).
 //   - <tie type="stop"> estende a duração da sílaba anterior em vez de criar uma nova
-//     (nota ligada = mesmo ataque, duração maior).
+//     (nota ligada = mesmo ataque, duração maior). Quando a ligadura atravessa a barra de
+//     compasso, a continuação vira uma sílaba marcada como Tied no evento seguinte.
 //   - <harmony> (cifra) é convertida para o formato curto usado por synth.GetChordFrequencies
 //     (ex: "Am7", "G7", "Cmaj7") e vale a partir daquele ponto até a próxima mudança. Partituras
 //     puramente instrumentais (sem cifra) tocam apenas a melodia, sem acompanhamento.
@@ -289,6 +290,9 @@ func parseMusicXMLBytes(data []byte) (*model.Song, error) {
 						OffsetMS:   posMS,
 						DurationMS: durMS,
 						Pitch:      pitchName(n.Pitch),
+						// Só chega aqui com tie stop a primeira nota do compasso, que continua a
+						// última do compasso anterior.
+						Tied: hasTieStop(n.Tie),
 					})
 					if text != "" {
 						prevSyllable = &syllables[len(syllables)-1]

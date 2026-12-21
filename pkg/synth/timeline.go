@@ -1,6 +1,10 @@
 package synth
 
-import "pioke/pkg/model"
+import (
+	"slices"
+
+	"pioke/pkg/model"
+)
 
 // RenderSong sintetiza a timeline completa de uma música em um único buffer PCM estéreo 16-bit,
 // combinando a melodia (Syllables) e o acompanhamento de outras vozes (Accompaniment, ex: baixo
@@ -66,7 +70,12 @@ func BuildSegments(s *model.Song) []Segment {
 					freqs = GetChordFrequencies(chordOf(event))
 				}
 
-				segs = append(segs, Segment{Freqs: freqs, DurationMS: dur})
+				// Nota ligada à anterior: prolonga o mesmo segmento, sem novo ataque.
+				if n := len(segs); syl.Tied && n > 0 && slices.Equal(segs[n-1].Freqs, freqs) {
+					segs[n-1].DurationMS += dur
+				} else {
+					segs = append(segs, Segment{Freqs: freqs, DurationMS: dur})
+				}
 				cursorMS += dur
 			}
 			continue
