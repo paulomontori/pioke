@@ -109,7 +109,7 @@ func printScoreReport(wavPath string, meta playback.RecordingMeta, result scorin
 		return
 	}
 
-	fmt.Println("\nDetalhamento por nota:")
+	fmt.Println("\nDetalhamento por nota (* = começo mais tolerante):")
 	for _, nb := range result.Notes {
 		lyric := nb.Lyric
 		if lyric == "" {
@@ -123,12 +123,16 @@ func printScoreReport(wavPath string, meta playback.RecordingMeta, result scorin
 			}
 			continue
 		}
+		warmupMark := ""
+		if nb.Warmup {
+			warmupMark = " *"
+		}
 		octaveMark := ""
 		if nb.OctaveCorrected {
 			octaveMark = " (oitava)"
 		}
-		fmt.Printf("  [%6dms] %-4s %-12s afinação %5.1f (%+.0fct%s)  ritmo %5.1f (%+dms)  nota %5.1f\n",
-			nb.StartMS, nb.Pitch, lyric, nb.PitchScore, nb.CentsDeviation, octaveMark, nb.RhythmScore, nb.OnsetDeviationMS, nb.Score)
+		fmt.Printf("  [%6dms] %-4s %-12s afinação %5.1f (%+.0fct%s)  ritmo %5.1f (%+dms)  nota %5.1f%s\n",
+			nb.StartMS, nb.Pitch, lyric, nb.PitchScore, nb.CentsDeviation, octaveMark, nb.RhythmScore, nb.OnsetDeviationMS, nb.Score, warmupMark)
 	}
 
 	worst := worstNotes(result.Notes, 3)

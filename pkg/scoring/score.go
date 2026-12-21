@@ -7,6 +7,15 @@ import (
 	"pioke/pkg/model"
 )
 
+const (
+	// warmupMS é a duração do começo mais tolerante, contada da primeira nota cantada da música
+	// (uma introdução instrumental não gasta esse tempo).
+	warmupMS = 3000
+	// warmupPenaltyFactor multiplica os pontos perdidos em afinação e ritmo nesse trecho: 20% menos
+	// crítico.
+	warmupPenaltyFactor = 0.8
+)
+
 // NoteBreakdown é o resultado da comparação de uma ReferenceNote com a gravação — o suficiente
 // pra UI destacar quais trechos foram bem ou mal cantados.
 type NoteBreakdown struct {
@@ -19,6 +28,8 @@ type NoteBreakdown struct {
 
 	OnsetDeviationMS int64   // onset detectado - start_ms de referência (ms; negativo = adiantado); só significativo quando Covered
 	RhythmScore      float64 // 0-100
+
+	Warmup bool // nota no começo mais tolerante da música (ver warmupMS); PitchScore e RhythmScore já têm o desconto
 
 	Score float64 // combinação de PitchScore e RhythmScore para esta nota (pesos do preset, renormalizados)
 }
@@ -70,7 +81,8 @@ func Score(song *model.Song, recordingPCM []byte, sampleRate int, playbackOffset
 			nextStartRec = notes[i+1].StartMS + playbackOffsetMS
 		}
 
-		nb := scoreNote(note, frames, startRec, endRec, prevEndRec, nextStartRec, preset)
+		warmup := note.StartMS < notes[0].StartMS+warmupMS
+		nb := scoreNote(note, frames, startRec, endRec, prevEndRec, nextStartRec, preset, warmup)
 		breakdown[i] = nb
 
 		sumPitch += nb.PitchScore
@@ -105,13 +117,16 @@ func Score(song *model.Song, recordingPCM []byte, sampleRate int, playbackOffset
 // desvio de tempo grande é exatamente o que essa pontuação existe para capturar; se a busca de
 // onset usasse a mesma janela estrita, cantar adiantado ou atrasado o bastante para escapar da
 // janela zeraria o ritmo por "cobertura" em vez de por desvio, escondendo o motivo real.
-func scoreNote(note ReferenceNote, frames []Frame, startRec, endRec, prevEndRec, nextStartRec int64, preset ScoringPreset) NoteBreakdown {
-	nb := NoteBreakdown{ReferenceNote: note}
+func scoreNote(note ReferenceNote, frames []Frame, startRec, endRec, prevEndRec, nextStartRec int64, preset ScoringPreset, warmup bool) NoteBreakdown {
+	nb := NoteBreakdown{ReferenceNote: note, Warmup: warmup}
 
 	pitchFrames := framesInWindow(frames, startRec, endRec)
 	nb.Covered = len(pitchFrames) > 0
 	if nb.Covered {
 		nb.CentsDeviation, nb.OctaveCorrected, nb.PitchScore = scorePitch(pitchFrames, note.FreqHz, preset)
+		if warmup {
+			nb.PitchScore = easeWarmup(nb.PitchScore)
+		}
 	}
 
 	searchStart := max(startRec-2*preset.TimeToleranceMS, prevEndRec)
@@ -120,6 +135,9 @@ func scoreNote(note ReferenceNote, frames []Frame, startRec, endRec, prevEndRec,
 	if onsetMS, hasOnset := firstVoicedOnset(onsetFrames); hasOnset {
 		nb.OnsetDeviationMS = onsetMS - startRec
 		nb.RhythmScore = scoreFromDeviation(float64(abs64(nb.OnsetDeviationMS)), float64(preset.TimeToleranceMS))
+		if warmup {
+			nb.RhythmScore = easeWarmup(nb.RhythmScore)
+		}
 	}
 
 	if nb.Covered {
@@ -130,6 +148,12 @@ func scoreNote(note ReferenceNote, frames []Frame, startRec, endRec, prevEndRec,
 	}
 
 	return nb
+}
+
+// easeWarmup devolve parte dos pontos perdidos numa nota do começo da música. Só vale para notas em
+// que houve canto: quem fica em silêncio não ganha pontos.
+func easeWarmup(score float64) float64 {
+	return 100 - (100-score)*warmupPenaltyFactor
 }
 
 // framesInWindow retorna os frames vozados cujo TimeMS cai em [startMS, endMS). frames é assumido

@@ -155,7 +155,7 @@ func TestScore_OffKeyLowersScore(t *testing.T) {
 
 	result := Score(song, pcm, testSampleRate, 0, PresetHard)
 
-	if result.PitchScore > 20 {
+	if result.PitchScore > easeWarmup(0)+0.1 {
 		t.Errorf("PitchScore = %.1f, esperado baixo para desvio de 200 cents no nível hard", result.PitchScore)
 	}
 }
@@ -187,7 +187,8 @@ func TestScore_OctaveErrorModes(t *testing.T) {
 	}
 
 	hard := Score(song, pcm, testSampleRate, 0, PresetHard)
-	if hard.PitchScore > 10 {
+	// A música de teste cabe inteira no começo mais tolerante, onde errar tudo vale 20, não 0.
+	if hard.PitchScore > easeWarmup(0)+0.1 {
 		t.Errorf("hard (oitava não corrigida): PitchScore = %.1f, esperado baixo", hard.PitchScore)
 	}
 

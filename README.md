@@ -159,6 +159,7 @@ go run ./cmd/pioke-cli score recordings/minha-musica_20260812-140750.wav -level 
 ```
 
 * `<gravacao.wav>` (posicional, obrigatório) — caminho do `.wav` salvo por `-record`. O `.json` de metadados correspondente (mesmo nome base) precisa estar ao lado.
+* **Começo mais tolerante:** nos 3 primeiros segundos de canto, contados da primeira nota da melodia, os erros de afinação e de ritmo descontam 20% menos pontos, em todos os níveis. Notas não cantadas não ganham pontos. No detalhamento, essas notas aparecem com `*`.
 * `-level easy|medium|hard` — nível de dificuldade (padrão `medium`). Controla a tolerância de afinação (cents), a tolerância de ritmo, como erro de oitava é tratado, e o peso de cada componente na nota final — veja `pkg/scoring/preset.go` para a tabela completa.
 * `-song caminho` — sobrescreve a música de referência; por padrão usa a música gravada nos metadados da gravação.
 
