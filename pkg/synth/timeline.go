@@ -8,45 +8,27 @@ import (
 )
 
 // RenderSong sintetiza a timeline completa de uma música em um único buffer PCM estéreo 16-bit,
-// combinando a melodia (Syllables) e o acompanhamento de outras vozes (Accompaniment, ex: baixo
-// de violão) quando presente.
-//
-// As linhas são renderizadas SEPARADAMENTE (cada uma com RenderSequence, que preserva fase
-// contínua entre notas adjacentes da mesma linha) e depois somadas amostra a amostra com mixTracks —
-// em vez de achatar todas em uma lista única de segmentos com contagem de vozes variável, o que
-// forçava reiniciar a fase de tudo (inclusive notas já soando) toda vez que o acompanhamento
-// entrava ou saía, produzindo estalos audíveis a cada uma dessas trocas.
-func RenderSong(s *model.Song) []byte {
-	return renderTracks(s, RenderSequence)
-}
+// combinando a melodia (Syllables) e o acompanhamento (Accompaniment). Cada linha é sintetizada
+// separadamente, para manter a fase contínua entre notas vizinhas da mesma linha, e depois somada.
+func RenderSong(s *model.Song) []byte { return renderSong(s, addSequence) }
 
-// renderTracks sintetiza a melodia e cada linha do acompanhamento com render, e soma tudo.
-func renderTracks(s *model.Song, render func([]Segment) []byte) []byte {
-	tracks := [][]byte{render(BuildSegments(s))}
-	for _, segs := range buildAccompanimentTracks(s) {
-		tracks = append(tracks, render(segs))
-	}
-	return mixTracks(tracks)
+func renderSong(s *model.Song, render sequenceRenderer) []byte {
+	return mix(render, BuildSegments(s), buildAccompanimentTracks(s), accompanimentGain, 0)
 }
 
 // RenderBackingWithTimbre sintetiza a música sem a melodia guia, para quem canta com caixa de som e
 // grava: o microfone captaria o guia e ele contaria como canto. Toca as vozes de acompanhamento ou,
 // se a música não tiver nenhuma, os acordes. O áudio tem sempre a duração da música.
 func RenderBackingWithTimbre(s *model.Song, timbre Timbre) []byte {
-	render := RenderSequence
+	render := sequenceRenderer(addSequence)
 	if timbre == TimbreKarplus {
-		render = RenderSequenceKS
+		render = addSequenceKS
 	}
-
-	tracks := [][]byte{render([]Segment{{DurationMS: s.TotalDurationMS()}})}
 	accompaniment := buildAccompanimentTracks(s)
 	if len(accompaniment) == 0 {
 		accompaniment = [][]Segment{buildChordSegments(s)}
 	}
-	for _, segs := range accompaniment {
-		tracks = append(tracks, render(segs))
-	}
-	return mixTracks(tracks)
+	return mix(render, nil, accompaniment, backingGain, s.TotalDurationMS())
 }
 
 // buildChordSegments produz uma linha só com o acorde de cada evento.
@@ -98,8 +80,10 @@ func BuildSegments(s *model.Song) []Segment {
 					appendSilence(sylStart - cursorMS)
 					cursorMS = sylStart
 				}
-				dur := syl.DurationMS
-				if dur <= 0 {
+				// Uma nota que começa antes de a anterior acabar toca só o que sobra, para não atrasar
+				// as seguintes.
+				dur := sylStart + syl.DurationMS - cursorMS
+				if syl.DurationMS <= 0 || dur <= 0 {
 					continue
 				}
 
@@ -121,6 +105,11 @@ func BuildSegments(s *model.Song) []Segment {
 				}
 				cursorMS += dur
 			}
+			continue
+		}
+
+		// Trecho sem melodia que já tem acompanhamento próprio: a cifra não precisa preencher.
+		if len(event.Accompaniment) > 0 {
 			continue
 		}
 
