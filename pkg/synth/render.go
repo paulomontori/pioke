@@ -1,7 +1,6 @@
 package synth
 
 import (
-	"bytes"
 	"encoding/binary"
 	"math"
 )
@@ -11,6 +10,20 @@ import (
 type Segment struct {
 	Freqs      []float64
 	DurationMS int64
+}
+
+// numSamplesOf retorna quantas amostras (por canal) o segmento ocupa.
+func numSamplesOf(seg Segment) int {
+	return int(float64(SampleRate) * float64(seg.DurationMS) / 1000.0)
+}
+
+// pcmSize retorna o tamanho em bytes do PCM estéreo de uma sequência de segmentos.
+func pcmSize(segments []Segment) int {
+	samples := 0
+	for _, seg := range segments {
+		samples += max(numSamplesOf(seg), 0)
+	}
+	return samples * BytesPerSample * ChannelCount
 }
 
 // RenderSequence sintetiza uma sequência de segmentos (notas, acordes e silêncios) como um único
@@ -32,7 +45,7 @@ type Segment struct {
 // 2π-periódico, então a redução módulo 2π da fundamental comuta com a multiplicação por n), sem
 // custo extra de estado.
 func RenderSequence(segments []Segment) []byte {
-	buf := new(bytes.Buffer)
+	buf := make([]byte, 0, pcmSize(segments))
 
 	const attackSec = 0.015
 	const releaseSec = 0.030
@@ -51,15 +64,14 @@ func RenderSequence(segments []Segment) []byte {
 	var phases []float64
 
 	for si, seg := range segments {
-		numSamples := int(float64(SampleRate) * float64(seg.DurationMS) / 1000.0)
+		numSamples := numSamplesOf(seg)
 		if numSamples <= 0 {
 			continue
 		}
 
 		if len(seg.Freqs) == 0 {
 			phases = nil
-			zero := make([]byte, numSamples*BytesPerSample*ChannelCount)
-			buf.Write(zero)
+			buf = append(buf, make([]byte, numSamples*BytesPerSample*ChannelCount)...)
 			continue
 		}
 
@@ -137,12 +149,12 @@ func RenderSequence(segments []Segment) []byte {
 			}
 
 			sampleValue := int16(mixed * envelope * 0.3 * 32767.0)
-			_ = binary.Write(buf, binary.LittleEndian, sampleValue)
-			_ = binary.Write(buf, binary.LittleEndian, sampleValue)
+			buf = binary.LittleEndian.AppendUint16(buf, uint16(sampleValue)) // esquerdo
+			buf = binary.LittleEndian.AppendUint16(buf, uint16(sampleValue)) // direito
 		}
 	}
 
-	return buf.Bytes()
+	return buf
 }
 
 // mixTracks soma trilhas PCM estéreo 16-bit amostra a amostra; as mais curtas são completadas com

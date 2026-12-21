@@ -1,7 +1,6 @@
 package synth
 
 import (
-	"bytes"
 	"encoding/binary"
 	"math/rand"
 
@@ -64,19 +63,18 @@ func karplusStrongPluck(freq float64, numSamples int) []float64 {
 // RenderSequence, aqui CADA segmento dedilha suas próprias cordas do zero, sem herdar fase/estado
 // do segmento anterior.
 func RenderSequenceKS(segments []Segment) []byte {
-	buf := new(bytes.Buffer)
+	buf := make([]byte, 0, pcmSize(segments))
 
 	const sustainLevel = 0.8
 
 	for _, seg := range segments {
-		numSamples := int(float64(SampleRate) * float64(seg.DurationMS) / 1000.0)
+		numSamples := numSamplesOf(seg)
 		if numSamples <= 0 {
 			continue
 		}
 
 		if len(seg.Freqs) == 0 {
-			zero := make([]byte, numSamples*BytesPerSample*ChannelCount)
-			buf.Write(zero)
+			buf = append(buf, make([]byte, numSamples*BytesPerSample*ChannelCount)...)
 			continue
 		}
 
@@ -87,8 +85,7 @@ func RenderSequenceKS(segments []Segment) []byte {
 			}
 		}
 		if len(voices) == 0 {
-			zero := make([]byte, numSamples*BytesPerSample*ChannelCount)
-			buf.Write(zero)
+			buf = append(buf, make([]byte, numSamples*BytesPerSample*ChannelCount)...)
 			continue
 		}
 
@@ -108,12 +105,12 @@ func RenderSequenceKS(segments []Segment) []byte {
 			}
 
 			sampleValue := int16(sample)
-			_ = binary.Write(buf, binary.LittleEndian, sampleValue)
-			_ = binary.Write(buf, binary.LittleEndian, sampleValue)
+			buf = binary.LittleEndian.AppendUint16(buf, uint16(sampleValue)) // esquerdo
+			buf = binary.LittleEndian.AppendUint16(buf, uint16(sampleValue)) // direito
 		}
 	}
 
-	return buf.Bytes()
+	return buf
 }
 
 // RenderSongKS espelha RenderSong, mas usando RenderSequenceKS (Karplus-Strong) para sintetizar
