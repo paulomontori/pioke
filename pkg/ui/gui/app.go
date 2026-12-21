@@ -58,7 +58,11 @@ func (a *App) Run() error {
 	}
 	a.sel = NewSelectScreen(items, a.timbre)
 
-	return ebiten.RunGame(a)
+	err = ebiten.RunGame(a)
+	// Fechar a janela no meio de uma música também precisa encerrar a reprodução: é stopFn quem
+	// salva a gravação do microfone em andamento.
+	a.backToSelect()
+	return err
 }
 
 func (a *App) Update() error {
