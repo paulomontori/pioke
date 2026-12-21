@@ -77,8 +77,86 @@ func TestEngineSeek(t *testing.T) {
 	song := &model.Song{Title: "Seek Test"}
 	eng := NewEngine(song)
 
-	eng.Seek(1500)
+	eng.SeekTo(1500)
 	if eng.Position() != 1500 {
-		t.Errorf("Posição esperada 1500ms após Seek, obtida %v", eng.Position())
+		t.Errorf("Posição esperada 1500ms após SeekTo, obtida %v", eng.Position())
 	}
+}
+
+func longSong() *model.Song {
+	return &model.Song{Timeline: []model.TimelineEvent{{TimeMS: 0, DurationMS: 5000}}}
+}
+
+func TestEnginePauseAndResume(t *testing.T) {
+	eng := NewEngine(longSong())
+	events := eng.Events()
+	eng.Play()
+	time.Sleep(40 * time.Millisecond)
+	eng.Pause()
+	paused := eng.Position()
+	time.Sleep(60 * time.Millisecond)
+	if got := eng.Position(); got != paused {
+		t.Errorf("posição andou durante a pausa: %d -> %d", paused, got)
+	}
+
+	eng.Play()
+	time.Sleep(40 * time.Millisecond)
+	if got := eng.Position(); got <= paused || got > paused+55 {
+		t.Errorf("posição após retomar = %d, esperado pouco acima de %d", got, paused)
+	}
+	eng.Stop()
+
+	var last int64
+	for ev := range events { // termina porque Stop fecha o canal
+		if ev.CurrentTimeMS < last {
+			t.Errorf("tempo voltou: %d depois de %d", ev.CurrentTimeMS, last)
+		}
+		last = ev.CurrentTimeMS
+	}
+}
+
+func TestEngineStopWhilePausedClosesEvents(t *testing.T) {
+	eng := NewEngine(longSong())
+	eng.Play()
+	eng.Pause()
+	eng.Stop()
+	eng.Stop() // repetir não pode causar panic
+	for range eng.Events() {
+	}
+}
+
+func TestEnginePlayAgainAfterStop(t *testing.T) {
+	eng := NewEngine(longSong())
+	eng.Play()
+	eng.Stop()
+	eng.Play()
+	if _, ok := <-eng.Events(); !ok {
+		t.Error("esperava eventos ao tocar de novo")
+	}
+	eng.Stop()
+}
+
+// Stop não pode travar mesmo que ninguém esteja lendo os eventos.
+func TestEngineStopWithFullEventBuffer(t *testing.T) {
+	eng := NewEngine(longSong())
+	eng.Play()
+	time.Sleep(1200 * time.Millisecond)
+	done := make(chan struct{})
+	go func() { eng.Stop(); close(done) }()
+	select {
+	case <-done:
+	case <-time.After(time.Second):
+		t.Fatal("Stop travou com o canal de eventos cheio")
+	}
+}
+
+func TestEngineSeekWhilePlaying(t *testing.T) {
+	eng := NewEngine(longSong())
+	eng.Play()
+	eng.SeekTo(2000)
+	time.Sleep(40 * time.Millisecond)
+	if got := eng.Position(); got < 2000 {
+		t.Errorf("posição = %d, esperado a partir de 2000", got)
+	}
+	eng.Stop()
 }

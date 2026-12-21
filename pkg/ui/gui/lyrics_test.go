@@ -128,7 +128,7 @@ func TestBuildLyricSpansFallsBackToWholeEvent(t *testing.T) {
 	got := buildLyricSpans(s)
 	want := []lyricSpan{
 		{Text: "Quan", StartMS: 297, EndMS: 594},
-		{Text: "sem duracao", StartMS: 594, EndMS: 594 + defaultEventDurationMS},
+		{Text: "sem duracao", StartMS: 594, EndMS: 594 + model.DefaultEventDurationMS},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("got %+v, want %+v", got, want)

@@ -163,7 +163,7 @@ func (v *View) lineStartSpanIndex(lineIdx int) int {
 }
 
 func (v *View) drawProgressBar(screen *ebiten.Image, song *model.Song, posMS int64) {
-	totalMS := songDurationMS(song)
+	totalMS := song.TotalDurationMS()
 
 	vector.FillRect(screen, progressBarX, progressBarY, progressBarW, progressBarH, ColorProgressTrack, false)
 	if totalMS > 0 {
@@ -214,20 +214,6 @@ func spansText(line []lyricSpan) string {
 		b.WriteString(sp.Text)
 	}
 	return b.String()
-}
-
-// songDurationMS calcula a duração total da música, com o mesmo fallback usado em
-// pkg/engine/engine.go quando o último evento não informa DurationMS.
-func songDurationMS(song *model.Song) int64 {
-	if song == nil || len(song.Timeline) == 0 {
-		return 0
-	}
-	last := song.Timeline[len(song.Timeline)-1]
-	dur := last.DurationMS
-	if dur <= 0 {
-		dur = defaultEventDurationMS
-	}
-	return last.TimeMS + dur
 }
 
 func formatMS(ms int64) string {
