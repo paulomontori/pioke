@@ -91,3 +91,26 @@ func TestChordWithBass(t *testing.T) {
 		t.Errorf("D7/F# = %v", got)
 	}
 }
+
+func TestNoteNameToFrequency(t *testing.T) {
+	// nome -> número MIDI
+	tests := map[string]int{
+		"C4": 60, "A4": 69, "C#5": 73, "Bb3": 58,
+		"Cb4": 59, "B#3": 60, "E#4": 65, "Fb4": 64,
+		"F##4": 67, "Bbb3": 57, "C-1": 0,
+	}
+	for name, midi := range tests {
+		got, ok := NoteNameToFrequency(name)
+		if !ok || math.Abs(got-NoteToFrequency(midi)) > 1e-9 {
+			t.Errorf("%s = %.2fHz (ok=%v), esperado %.2fHz", name, got, ok, NoteToFrequency(midi))
+		}
+	}
+	for _, name := range []string{"", "C", "H4", "4", "C4x"} {
+		if _, ok := NoteNameToFrequency(name); ok {
+			t.Errorf("%q deveria ser inválida", name)
+		}
+	}
+	if got := semitones(GetChordFrequencies("Cb"), NoteToFrequency(59)); !slices.Equal(got, []int{0, 4, 7}) {
+		t.Errorf("acorde Cb = %v", got)
+	}
+}

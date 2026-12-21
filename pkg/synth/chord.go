@@ -11,16 +11,8 @@ func NoteToFrequency(midiNote int) float64 {
 	return 440.0 * math.Pow(2.0, float64(midiNote-69)/12.0)
 }
 
-// baseNotes mapeia o nome da nota (sem oitava) para seu número MIDI na oitava 4 (C4 = 60)
-var baseNotes = map[string]int{
-	"C": 60, "C#": 61, "Db": 61,
-	"D": 62, "D#": 63, "Eb": 63,
-	"E": 64,
-	"F": 65, "F#": 66, "Gb": 66,
-	"G": 67, "G#": 68, "Ab": 68,
-	"A": 69, "A#": 70, "Bb": 70,
-	"B": 71,
-}
+// letterNotes mapeia a letra da nota, sem acidente, para seu número MIDI na oitava 4 (C4 = 60)
+var letterNotes = map[byte]int{'C': 60, 'D': 62, 'E': 64, 'F': 65, 'G': 67, 'A': 69, 'B': 71}
 
 // GetChordFrequencies recebe uma cifra (ex: "C", "Am", "G7", "E5+", "C7M", "D7/F#") e retorna as
 // frequências Hz das notas, ou nil se a tônica não for reconhecida.
@@ -84,17 +76,29 @@ func GetChordFrequencies(chord string) []float64 {
 }
 
 // splitNoteName separa o nome de nota no início de s (ex: "F#" em "F#m7") do restante, e retorna
-// seu número MIDI na oitava 4.
+// seu número MIDI na oitava 4. Aceita qualquer acidente, inclusive os que caem em tecla branca
+// ("Cb", "E#") e os dobrados ("F##", "Bbb").
 func splitNoteName(s string) (midi int, rest string, ok bool) {
 	if s == "" {
 		return 0, "", false
 	}
-	n := 1
-	if len(s) >= 2 && (s[1] == '#' || s[1] == 'b') {
-		n = 2
+	midi, ok = letterNotes[strings.ToUpper(s[:1])[0]]
+	if !ok {
+		return 0, "", false
 	}
-	midi, ok = baseNotes[strings.ToUpper(s[:1])+s[1:n]]
-	return midi, s[n:], ok
+	rest = s[1:]
+	for rest != "" {
+		switch rest[0] {
+		case '#':
+			midi++
+		case 'b':
+			midi--
+		default:
+			return midi, rest, true
+		}
+		rest = rest[1:]
+	}
+	return midi, "", true
 }
 
 // isMinorQuality distingue "m", "min" e "-" de "maj" e "M".
@@ -217,28 +221,13 @@ scan:
 // NoteNameToFrequency converte um nome de nota com oitava (ex: "G4", "C#5", "Bb3") em frequência Hz,
 // usando a notação científica onde C4 é o Dó central (nota MIDI 60).
 func NoteNameToFrequency(note string) (float64, bool) {
-	note = strings.TrimSpace(note)
-	if note == "" {
+	midi, rest, ok := splitNoteName(strings.TrimSpace(note))
+	if !ok {
 		return 0, false
 	}
-
-	letterLen := 1
-	if len(note) >= 2 && (note[1] == '#' || note[1] == 'b') {
-		letterLen = 2
-	}
-	if letterLen >= len(note) {
-		return 0, false
-	}
-
-	baseMidi, exists := baseNotes[strings.Title(note[:letterLen])]
-	if !exists {
-		return 0, false
-	}
-
-	octave, err := strconv.Atoi(note[letterLen:])
+	octave, err := strconv.Atoi(rest)
 	if err != nil {
 		return 0, false
 	}
-
-	return NoteToFrequency(baseMidi + (octave-4)*12), true
+	return NoteToFrequency(midi + (octave-4)*12), true
 }
