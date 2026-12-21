@@ -6,8 +6,10 @@ const (
 	// guideMaxCents é o desvio até o qual um frame conta como "exato". O guia sintetizado fica
 	// dentro dele o tempo todo; a voz humana oscila bem mais, mesmo muito afinada.
 	guideMaxCents = 5
-	// guideMinExactRatio é a proporção de frames exatos a partir da qual a gravação é suspeita.
-	guideMinExactRatio = 0.9
+	// guideMinExactRatio é a proporção de frames exatos a partir da qual a gravação é suspeita. Em
+	// simulações, o guia passa de 0,90 (o Karplus varia a cada síntese) e uma voz com só 5 cents de
+	// vibrato não chega a 0,71.
+	guideMinExactRatio = 0.8
 	// guideMinFrames evita concluir algo de um trecho curto demais (~0,5s).
 	guideMinFrames = 50
 )
