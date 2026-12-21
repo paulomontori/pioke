@@ -90,14 +90,14 @@ func finishRecording(rec *audio.MicRecorder, recordStart, playbackStart time.Tim
 	}
 
 	meta := RecordingMeta{
-		SongFile:            songFile,
-		SongTitle:           s.Title,
-		SongArtist:          s.Artist,
-		Timbre:              string(timbre),
-		SampleRate:          synth.SampleRate,
-		Channels:            1,
-		RecordingStartedAt:  recordStart.Format(time.RFC3339),
-		PlaybackOffsetMS:    playbackStart.Sub(recordStart).Milliseconds(),
+		SongFile:           songFile,
+		SongTitle:          s.Title,
+		SongArtist:         s.Artist,
+		Timbre:             string(timbre),
+		SampleRate:         synth.SampleRate,
+		Channels:           1,
+		RecordingStartedAt: recordStart.Format(time.RFC3339),
+		PlaybackOffsetMS:   playbackStart.Sub(recordStart).Milliseconds(),
 	}
 	metaBytes, err := json.MarshalIndent(meta, "", "  ")
 	if err != nil {

@@ -17,7 +17,7 @@ type NoteBreakdown struct {
 	OctaveCorrected bool    // a correção de oitava mudou o resultado (só relevante fora de OctaveStrict)
 	PitchScore      float64 // 0-100
 
-	OnsetDeviationMS int64 // onset detectado - start_ms de referência (ms; negativo = adiantado); só significativo quando Covered
+	OnsetDeviationMS int64   // onset detectado - start_ms de referência (ms; negativo = adiantado); só significativo quando Covered
 	RhythmScore      float64 // 0-100
 
 	Score float64 // combinação de PitchScore e RhythmScore para esta nota (pesos do preset, renormalizados)

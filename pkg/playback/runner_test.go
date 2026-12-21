@@ -18,8 +18,8 @@ type fakeRenderer struct {
 }
 
 func (f *fakeRenderer) Init() error               { return nil }
-func (f *fakeRenderer) DisplayHeader(*model.Song)  {}
-func (f *fakeRenderer) Close() error               { return nil }
+func (f *fakeRenderer) DisplayHeader(*model.Song) {}
+func (f *fakeRenderer) Close() error              { return nil }
 func (f *fakeRenderer) RenderTick(ui.PlaybackEvent) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()

@@ -19,29 +19,29 @@ const (
 	lyricAreaMaxWidth = screenWidth - 2*sidePadding
 	sidePadding       = 60
 
-	currentLineY  = 320
-	previewLineY  = 400
-	chordBadgeX   = screenWidth - 260
-	chordBadgeY   = 20
-	chordBadgeW   = 200
-	chordBadgeH   = 60
-	progressBarX  = sidePadding
-	progressBarY  = 660
-	progressBarW  = screenWidth - 2*sidePadding
-	progressBarH  = 10
+	currentLineY = 320
+	previewLineY = 400
+	chordBadgeX  = screenWidth - 260
+	chordBadgeY  = 20
+	chordBadgeW  = 200
+	chordBadgeH  = 60
+	progressBarX = sidePadding
+	progressBarY = 660
+	progressBarW = screenWidth - 2*sidePadding
+	progressBarH = 10
 )
 
 var (
-	ColorBackground     = color.RGBA{R: 20, G: 20, B: 30, A: 255}
-	ColorHeader         = color.RGBA{R: 150, G: 150, B: 170, A: 255}
-	ColorSung           = color.RGBA{R: 255, G: 255, B: 255, A: 255}
-	ColorCurrent        = color.RGBA{R: 255, G: 215, B: 0, A: 255}
-	ColorUpcoming       = color.RGBA{R: 100, G: 100, B: 115, A: 255}
-	ColorChordBadgeBG   = color.RGBA{R: 90, G: 60, B: 160, A: 255}
-	ColorChordText      = color.RGBA{R: 255, G: 255, B: 255, A: 255}
-	ColorProgressTrack  = color.RGBA{R: 60, G: 60, B: 70, A: 255}
-	ColorProgressFill   = color.RGBA{R: 0, G: 200, B: 200, A: 255}
-	ColorProgressText   = color.RGBA{R: 180, G: 180, B: 190, A: 255}
+	ColorBackground    = color.RGBA{R: 20, G: 20, B: 30, A: 255}
+	ColorHeader        = color.RGBA{R: 150, G: 150, B: 170, A: 255}
+	ColorSung          = color.RGBA{R: 255, G: 255, B: 255, A: 255}
+	ColorCurrent       = color.RGBA{R: 255, G: 215, B: 0, A: 255}
+	ColorUpcoming      = color.RGBA{R: 100, G: 100, B: 115, A: 255}
+	ColorChordBadgeBG  = color.RGBA{R: 90, G: 60, B: 160, A: 255}
+	ColorChordText     = color.RGBA{R: 255, G: 255, B: 255, A: 255}
+	ColorProgressTrack = color.RGBA{R: 60, G: 60, B: 70, A: 255}
+	ColorProgressFill  = color.RGBA{R: 0, G: 200, B: 200, A: 255}
+	ColorProgressText  = color.RGBA{R: 180, G: 180, B: 190, A: 255}
 )
 
 // View desenha a tela de reprodução ao vivo: linha atual em destaque (com progresso por
@@ -51,10 +51,10 @@ var (
 type View struct {
 	fonts *Fonts
 
-	cachedSong  *model.Song
-	spans       []lyricSpan
-	lines       [][]lyricSpan
-	lastChord   string
+	cachedSong *model.Song
+	spans      []lyricSpan
+	lines      [][]lyricSpan
+	lastChord  string
 }
 
 func NewView() *View {

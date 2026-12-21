@@ -14,9 +14,9 @@ import (
 type ReferenceNote struct {
 	StartMS    int64
 	DurationMS int64
-	Pitch      string  // nome da nota, ex: "C4"
+	Pitch      string // nome da nota, ex: "C4"
 	FreqHz     float64
-	Lyric      string  // sílaba cantada nesta nota, útil pra UI mostrar qual trecho é este
+	Lyric      string // sílaba cantada nesta nota, útil pra UI mostrar qual trecho é este
 }
 
 func (n ReferenceNote) EndMS() int64 { return n.StartMS + n.DurationMS }

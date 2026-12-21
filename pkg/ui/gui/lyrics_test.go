@@ -121,7 +121,7 @@ func TestBuildLyricSpansFallsBackToWholeEvent(t *testing.T) {
 		Timeline: []model.TimelineEvent{
 			{TimeMS: 297, DurationMS: 297, Lyric: "Quan"},
 			{TimeMS: 594, Lyric: "sem duracao"}, // DurationMS <= 0 -> fallback
-			{TimeMS: 900, Lyric: ""},             // sem letra -> ignorado
+			{TimeMS: 900, Lyric: ""},            // sem letra -> ignorado
 		},
 	}
 
