@@ -129,6 +129,10 @@ go run cmd/pioke-cli/main.go
 * `-out caminho.wav` — além de tocar ao vivo, grava o áudio sintetizado (com o timbre escolhido) em um arquivo WAV.
 * `-record` — grava o microfone durante a reprodução (quem estiver cantando junto), salvando em `recordings/<música>_<data-hora>.wav` mais um `.json` com metadados (música, timbre, e o offset em ms entre o início da gravação e o início real da reprodução, pra alinhar com a timeline da música depois). Requer um microfone disponível no sistema; se a captura falhar, a música toca normalmente mesmo assim, só sem gravar. Avalie a gravação depois com o subcomando `score` (abaixo). No máximo 10 gravações são mantidas em `recordings/` — ao salvar uma nova além do limite, as mais antigas (por data de modificação) são apagadas automaticamente.
 
+  > **Cantando com caixa de som?** O microfone também capta a melodia guia, e ela pode contar como canto. Use fone de ouvido ou `-guide=false`. O comando `score` avisa quando a gravação parece conter só o guia, mas não separa o guia de uma voz cantando junto.
+
+* `-guide=false`: toca só o acompanhamento (ou os acordes, se a música não tiver acompanhamento), sem a melodia guia.
+
   > **Build com CGO:** a captura de microfone usa [`malgo`](https://github.com/gen2brain/malgo), que depende de CGO — é preciso ter um compilador C instalado (`gcc`) e `CGO_ENABLED=1` (padrão do Go quando há compilador disponível) para compilar o projeto. No Windows, uma forma simples de instalar: `winget install -e --id BrechtSanders.WinLibs.POSIX.UCRT` (adicione a pasta `mingw64\bin` da instalação ao PATH). No Raspberry Pi/Linux, o `gcc` costuma já estar disponível ou é um `apt install build-essential`.
 
 As flags podem vir em qualquer posição em relação ao caminho da música.

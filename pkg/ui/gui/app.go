@@ -11,7 +11,6 @@ import (
 	"pioke/pkg/model"
 	"pioke/pkg/playback"
 	"pioke/pkg/song"
-	"pioke/pkg/synth"
 )
 
 type screenState int
@@ -31,8 +30,7 @@ type App struct {
 	player  *GUIRenderer
 	state   screenState
 
-	timbre synth.Timbre
-	record bool
+	opts playback.Options // valores padrão; o timbre pode ser trocado na tela de seleção
 
 	loadCh <-chan loadedSong
 	doneCh <-chan struct{}
@@ -48,12 +46,11 @@ type loadedSong struct {
 }
 
 // NewApp cria a aplicação GUI, que varre songsDir em busca de músicas quando Run é chamado.
-func NewApp(songsDir string, timbre synth.Timbre, record bool) *App {
+func NewApp(songsDir string, opts playback.Options) *App {
 	return &App{
 		library: song.NewLibrary(songsDir),
 		player:  NewGUIRenderer(),
-		timbre:  timbre,
-		record:  record,
+		opts:    opts,
 	}
 }
 
@@ -68,7 +65,7 @@ func (a *App) Run() error {
 	if err != nil {
 		log.Printf("aviso: erro ao varrer biblioteca de músicas: %v", err)
 	}
-	a.sel = NewSelectScreen(items, a.timbre)
+	a.sel = NewSelectScreen(items, a.opts.Timbre)
 
 	err = ebiten.RunGame(a)
 	// Fechar a janela no meio de uma música também precisa encerrar a reprodução: é stopFn quem
@@ -105,7 +102,9 @@ func (a *App) updateSelect() {
 // startLoading carrega e sintetiza a música fora do loop do Ebiten: a síntese pode levar alguns
 // segundos num Raspberry Pi e congelaria a janela.
 func (a *App) startLoading(filePath string) {
-	opts := playback.Options{Timbre: a.sel.Timbre(), Record: a.record, SongFile: filePath}
+	opts := a.opts
+	opts.Timbre = a.sel.Timbre()
+	opts.SongFile = filePath
 	// Com buffer: se a pessoa cancelar, ninguém lê o resultado e a goroutine ainda termina.
 	ch := make(chan loadedSong, 1)
 	go func() {

@@ -100,6 +100,11 @@ func printScoreReport(wavPath string, meta playback.RecordingMeta, result scorin
 	fmt.Printf("  Ritmo:     %5.1f  (peso %.0f%%)\n", result.RhythmScore, result.Preset.WeightRhythm)
 	fmt.Printf("  Cobertura: %5.1f  (peso %.0f%%)\n", result.CoverageScore, result.Preset.WeightCoverage)
 
+	if result.GuideOnly {
+		fmt.Println("\nAviso: a gravação parece conter só a melodia guia captada da caixa de som, sem canto.")
+		fmt.Println("Essa nota não é confiável. Use fone de ouvido ou grave com -guide=false.")
+	}
+
 	if len(result.Notes) == 0 {
 		return
 	}

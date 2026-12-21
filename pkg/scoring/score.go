@@ -34,6 +34,10 @@ type Result struct {
 	CoverageScore float64 // 0-100, % de notas com voz detectada
 
 	Notes []NoteBreakdown
+
+	// GuideOnly indica que a gravação parece conter só a melodia guia captada da caixa de som, sem
+	// ninguém cantando (ver looksLikeGuide). A pontuação não é confiável nesse caso.
+	GuideOnly bool
 }
 
 // Score compara a gravação (recordingPCM: PCM mono 16-bit little-endian, o mesmo formato salvo por
@@ -76,7 +80,7 @@ func Score(song *model.Song, recordingPCM []byte, sampleRate int, playbackOffset
 		}
 	}
 
-	result := Result{Preset: preset, Notes: breakdown}
+	result := Result{Preset: preset, Notes: breakdown, GuideOnly: looksLikeGuide(notes, frames, playbackOffsetMS)}
 	if len(notes) == 0 {
 		return result
 	}

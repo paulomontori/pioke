@@ -22,6 +22,8 @@ type Options struct {
 	// Record captura o microfone durante a reprodução e salva em recordings/ (ver RecordingMeta),
 	// para avaliar o canto depois.
 	Record bool
+	// NoGuide toca só o acompanhamento, sem a melodia guia (ver synth.RenderBackingWithTimbre).
+	NoGuide bool
 	// SongFile é o caminho original da música, guardado nos metadados da gravação.
 	SongFile string
 }
@@ -29,6 +31,9 @@ type Options struct {
 // Render sintetiza o áudio completo da música. Pode levar alguns segundos em aparelhos modestos
 // (ex: Raspberry Pi): não chame no loop de uma interface gráfica.
 func Render(s *model.Song, opts Options) []byte {
+	if opts.NoGuide {
+		return synth.RenderBackingWithTimbre(s, opts.Timbre)
+	}
 	return synth.RenderSongWithTimbre(s, opts.Timbre)
 }
 

@@ -20,6 +20,7 @@ func main() {
 	flag.StringVar(&timbreFlag, "timbre", "", "Timbre de síntese: additive (padrão, harmônicos aditivos) ou karplus (corda dedilhada)")
 	var record bool
 	flag.BoolVar(&record, "record", false, "Grava o microfone durante a reprodução (salvo em recordings/), para avaliar a qualidade do canto depois")
+	guide := flag.Bool("guide", true, "Toca a melodia guia; use -guide=false para gravar com caixa de som, sem o guia vazar no microfone")
 	var uiFlag string
 	flag.StringVar(&uiFlag, "ui", "tui", "Interface: tui (padrão, terminal) ou gui (janela gráfica com seleção de músicas)")
 	flag.Parse()
@@ -83,7 +84,7 @@ func main() {
 	}
 
 	if uiFlag == "gui" {
-		if err := gui.NewApp("songs", timbre, record).Run(); err != nil {
+		if err := gui.NewApp("songs", playback.Options{Timbre: timbre, Record: record, NoGuide: !*guide}).Run(); err != nil {
 			log.Fatalf("%v\n", err)
 		}
 		return
@@ -102,7 +103,7 @@ func main() {
 		log.Fatalf("Erro ao carregar a música %s: %v\n", sampleFile, err)
 	}
 
-	if err := playback.Run(s, tui.NewTUI(), outputFile, playback.Options{Timbre: timbre, Record: record, SongFile: sampleFile}); err != nil {
+	if err := playback.Run(s, tui.NewTUI(), outputFile, playback.Options{Timbre: timbre, Record: record, NoGuide: !*guide, SongFile: sampleFile}); err != nil {
 		log.Fatalf("%v\n", err)
 	}
 }

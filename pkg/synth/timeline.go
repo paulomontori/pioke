@@ -29,6 +29,46 @@ func renderTracks(s *model.Song, render func([]Segment) []byte) []byte {
 	return mixTracks(tracks)
 }
 
+// RenderBackingWithTimbre sintetiza a música sem a melodia guia, para quem canta com caixa de som e
+// grava: o microfone captaria o guia e ele contaria como canto. Toca as vozes de acompanhamento ou,
+// se a música não tiver nenhuma, os acordes. O áudio tem sempre a duração da música.
+func RenderBackingWithTimbre(s *model.Song, timbre Timbre) []byte {
+	render := RenderSequence
+	if timbre == TimbreKarplus {
+		render = RenderSequenceKS
+	}
+
+	tracks := [][]byte{render([]Segment{{DurationMS: s.TotalDurationMS()}})}
+	accompaniment := buildAccompanimentTracks(s)
+	if len(accompaniment) == 0 {
+		accompaniment = [][]Segment{buildChordSegments(s)}
+	}
+	for _, segs := range accompaniment {
+		tracks = append(tracks, render(segs))
+	}
+	return mixTracks(tracks)
+}
+
+// buildChordSegments produz uma linha só com o acorde de cada evento.
+func buildChordSegments(s *model.Song) []Segment {
+	var segs []Segment
+	var cursorMS int64
+	for i := range s.Timeline {
+		event := &s.Timeline[i]
+		if gap := event.TimeMS - cursorMS; gap > 0 {
+			segs = append(segs, Segment{DurationMS: gap})
+			cursorMS = event.TimeMS
+		}
+		dur := event.TimeMS + event.DurationMS - cursorMS
+		if dur <= 0 {
+			continue
+		}
+		segs = append(segs, Segment{Freqs: GetChordFrequencies(chordOf(event)), DurationMS: dur})
+		cursorMS += dur
+	}
+	return segs
+}
+
 // BuildSegments converte a melodia da timeline (Syllables, com fallback para a cifra do evento
 // quando a sílaba não tem pitch) em uma sequência plana de segmentos de áudio, preenchendo
 // silêncio nos intervalos entre eventos e entre sílabas. É determinística — não depende de
