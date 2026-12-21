@@ -1,4 +1,4 @@
-package main
+package cli
 
 import (
 	"encoding/json"
@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"pioke/pkg/audio"
+	"pioke/pkg/cliflags"
 	"pioke/pkg/playback"
 	"pioke/pkg/scoring"
 	"pioke/pkg/song"
@@ -27,13 +28,12 @@ func runScore(args []string) {
 		fmt.Fprintln(os.Stderr, "uso: pioke-cli score <gravacao.wav> [-level easy|medium|hard] [-song musica.yaml]")
 		fs.PrintDefaults()
 	}
-	_ = fs.Parse(args)
-
-	if fs.NArg() < 1 {
+	positional, err := cliflags.ParseInterspersed(fs, args)
+	if err != nil || len(positional) != 1 {
 		fs.Usage()
 		os.Exit(1)
 	}
-	wavPath := fs.Arg(0)
+	wavPath := positional[0]
 
 	meta, err := loadRecordingMeta(wavPath)
 	if err != nil {
@@ -100,11 +100,16 @@ func printScoreReport(wavPath string, meta playback.RecordingMeta, result scorin
 	fmt.Printf("  Ritmo:     %5.1f  (peso %.0f%%)\n", result.RhythmScore, result.Preset.WeightRhythm)
 	fmt.Printf("  Cobertura: %5.1f  (peso %.0f%%)\n", result.CoverageScore, result.Preset.WeightCoverage)
 
+	if result.GuideOnly {
+		fmt.Println("\nAviso: a gravação parece conter só a melodia guia captada da caixa de som, sem canto.")
+		fmt.Println("Essa nota não é confiável. Use fone de ouvido ou grave com -guide=false.")
+	}
+
 	if len(result.Notes) == 0 {
 		return
 	}
 
-	fmt.Println("\nDetalhamento por nota:")
+	fmt.Println("\nDetalhamento por nota (* = começo mais tolerante):")
 	for _, nb := range result.Notes {
 		lyric := nb.Lyric
 		if lyric == "" {
@@ -118,12 +123,16 @@ func printScoreReport(wavPath string, meta playback.RecordingMeta, result scorin
 			}
 			continue
 		}
+		warmupMark := ""
+		if nb.Warmup {
+			warmupMark = " *"
+		}
 		octaveMark := ""
 		if nb.OctaveCorrected {
 			octaveMark = " (oitava)"
 		}
-		fmt.Printf("  [%6dms] %-4s %-12s afinação %5.1f (%+.0fct%s)  ritmo %5.1f (%+dms)  nota %5.1f\n",
-			nb.StartMS, nb.Pitch, lyric, nb.PitchScore, nb.CentsDeviation, octaveMark, nb.RhythmScore, nb.OnsetDeviationMS, nb.Score)
+		fmt.Printf("  [%6dms] %-4s %-12s afinação %5.1f (%+.0fct%s)  ritmo %5.1f (%+dms)  nota %5.1f%s\n",
+			nb.StartMS, nb.Pitch, lyric, nb.PitchScore, nb.CentsDeviation, octaveMark, nb.RhythmScore, nb.OnsetDeviationMS, nb.Score, warmupMark)
 	}
 
 	worst := worstNotes(result.Notes, 3)

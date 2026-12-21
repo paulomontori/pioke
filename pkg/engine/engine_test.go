@@ -77,8 +77,141 @@ func TestEngineSeek(t *testing.T) {
 	song := &model.Song{Title: "Seek Test"}
 	eng := NewEngine(song)
 
-	eng.Seek(1500)
+	eng.SeekTo(1500)
 	if eng.Position() != 1500 {
-		t.Errorf("Posição esperada 1500ms após Seek, obtida %v", eng.Position())
+		t.Errorf("Posição esperada 1500ms após SeekTo, obtida %v", eng.Position())
+	}
+}
+
+func longSong() *model.Song {
+	return &model.Song{Timeline: []model.TimelineEvent{{TimeMS: 0, DurationMS: 5000}}}
+}
+
+func TestEnginePauseAndResume(t *testing.T) {
+	eng := NewEngine(longSong())
+	events := eng.Events()
+	eng.Play()
+	time.Sleep(40 * time.Millisecond)
+	eng.Pause()
+	paused := eng.Position()
+	time.Sleep(60 * time.Millisecond)
+	if got := eng.Position(); got != paused {
+		t.Errorf("posição andou durante a pausa: %d -> %d", paused, got)
+	}
+
+	eng.Play()
+	time.Sleep(40 * time.Millisecond)
+	if got := eng.Position(); got <= paused || got > paused+55 {
+		t.Errorf("posição após retomar = %d, esperado pouco acima de %d", got, paused)
+	}
+	eng.Stop()
+
+	var last int64
+	for ev := range events { // termina porque Stop fecha o canal
+		if ev.CurrentTimeMS < last {
+			t.Errorf("tempo voltou: %d depois de %d", ev.CurrentTimeMS, last)
+		}
+		last = ev.CurrentTimeMS
+	}
+}
+
+func TestEngineStopWhilePausedClosesEvents(t *testing.T) {
+	eng := NewEngine(longSong())
+	eng.Play()
+	eng.Pause()
+	eng.Stop()
+	eng.Stop() // repetir não pode causar panic
+	for range eng.Events() {
+	}
+}
+
+func TestEnginePlayAgainAfterStop(t *testing.T) {
+	eng := NewEngine(longSong())
+	eng.Play()
+	eng.Stop()
+	eng.Play()
+	if _, ok := <-eng.Events(); !ok {
+		t.Error("esperava eventos ao tocar de novo")
+	}
+	eng.Stop()
+}
+
+// Stop não pode travar mesmo que ninguém esteja lendo os eventos.
+func TestEngineStopWithFullEventBuffer(t *testing.T) {
+	eng := NewEngine(longSong())
+	eng.Play()
+	time.Sleep(1200 * time.Millisecond)
+	done := make(chan struct{})
+	go func() { eng.Stop(); close(done) }()
+	select {
+	case <-done:
+	case <-time.After(time.Second):
+		t.Fatal("Stop travou com o canal de eventos cheio")
+	}
+}
+
+func TestEngineSeekWhilePlaying(t *testing.T) {
+	eng := NewEngine(longSong())
+	eng.Play()
+	eng.SeekTo(2000)
+	time.Sleep(40 * time.Millisecond)
+	if got := eng.Position(); got < 2000 {
+		t.Errorf("posição = %d, esperado a partir de 2000", got)
+	}
+	eng.Stop()
+}
+
+func TestEngineFollowsClock(t *testing.T) {
+	// Áudio que começou 200ms atrasado e corre 10% mais devagar que o relógio do sistema.
+	start := time.Now()
+	audio := func() int64 { return max(0, (time.Since(start).Milliseconds()-200)*9/10) }
+	eng := NewEngine(longSong())
+	eng.SetClock(func() (int64, bool) { return audio(), true })
+	eng.Play()
+
+	var last int64
+	for ev := range eng.Events() {
+		if ev.CurrentTimeMS < last {
+			t.Fatalf("tempo voltou: %d depois de %d", ev.CurrentTimeMS, last)
+		}
+		last = ev.CurrentTimeMS
+		if last > 1500 {
+			break
+		}
+	}
+	if diff := eng.Position() - audio(); diff < -60 || diff > 60 {
+		t.Errorf("letra %dms distante do áudio", diff)
+	}
+	eng.Stop()
+}
+
+func TestEngineKeepsGoingWithoutClockReference(t *testing.T) {
+	eng := NewEngine(longSong())
+	eng.SetClock(func() (int64, bool) { return 0, false })
+	eng.Play()
+	time.Sleep(100 * time.Millisecond)
+	if eng.Position() < 50 {
+		t.Errorf("posição parou em %dms sem referência de áudio", eng.Position())
+	}
+	eng.Stop()
+}
+
+// Um dispositivo de áudio que abre mas nunca toca não pode congelar a letra.
+func TestEngineIgnoresStalledClock(t *testing.T) {
+	eng := NewEngine(longSong())
+	eng.SetClock(func() (int64, bool) { return 0, true })
+	eng.Play()
+	defer eng.Stop()
+	go func() {
+		for range eng.Events() {
+		}
+	}()
+	time.Sleep(2 * time.Second)
+	if got := eng.Position(); got > maxDriftMS+100 {
+		t.Errorf("deveria esperar o áudio começar, mas já está em %dms", got)
+	}
+	time.Sleep(2 * time.Second)
+	if got := eng.Position(); got < 700 {
+		t.Errorf("letra congelada em %dms com o áudio travado", got)
 	}
 }

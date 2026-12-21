@@ -14,15 +14,15 @@ import (
 type ReferenceNote struct {
 	StartMS    int64
 	DurationMS int64
-	Pitch      string  // nome da nota, ex: "C4"
+	Pitch      string // nome da nota, ex: "C4"
 	FreqHz     float64
-	Lyric      string  // sílaba cantada nesta nota, útil pra UI mostrar qual trecho é este
+	Lyric      string // sílaba cantada nesta nota, útil pra UI mostrar qual trecho é este
 }
 
 func (n ReferenceNote) EndMS() int64 { return n.StartMS + n.DurationMS }
 
-// ExtractReferenceNotes achata a melodia vocal da timeline (TimelineEvent.Syllables, já com notas
-// ligadas por tie mescladas pelo parser — ver pkg/parser/musicxml.go) em uma sequência plana de
+// ExtractReferenceNotes achata a melodia vocal da timeline (TimelineEvent.Syllables, com notas
+// ligadas por tie mescladas em uma só) em uma sequência plana de
 // notas com tempo absoluto. É a mesma fonte de dados (pitch + offset + duração por sílaba) que
 // synth.BuildSegments usa pra sintetizar o guia vocal — aqui reaproveitada para comparação com o
 // canto gravado, em vez de duplicar a extração num parser próprio do pacote scoring.
@@ -38,8 +38,14 @@ func ExtractReferenceNotes(s *model.Song) []ReferenceNote {
 			if !ok {
 				continue
 			}
+			start := event.TimeMS + syl.OffsetMS
+			// Continuação de uma nota ligada: é a mesma nota cantada, não uma nova entrada.
+			if n := len(notes); syl.Tied && n > 0 && notes[n-1].EndMS() == start && notes[n-1].Pitch == syl.Pitch {
+				notes[n-1].DurationMS += syl.DurationMS
+				continue
+			}
 			notes = append(notes, ReferenceNote{
-				StartMS:    event.TimeMS + syl.OffsetMS,
+				StartMS:    start,
 				DurationMS: syl.DurationMS,
 				Pitch:      syl.Pitch,
 				FreqHz:     freq,

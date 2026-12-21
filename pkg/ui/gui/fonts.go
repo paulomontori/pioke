@@ -11,11 +11,12 @@ import (
 // pensados pra leitura a distância (cenário de karaokê, possivelmente numa TV) — bem maiores que a
 // fonte de debug de 7x13px usada antes.
 type Fonts struct {
-	Header  *text.GoTextFace // título/artista
-	Line    *text.GoTextFace // linha atual, cantada
-	Preview *text.GoTextFace // prévia da próxima linha
-	Chord   *text.GoTextFace // badge de acorde
-	Small   *text.GoTextFace // rodapé, barra de progresso
+	Header    *text.GoTextFace // título/artista
+	Line      *text.GoTextFace // linha atual, cantada
+	Preview   *text.GoTextFace // prévia da próxima linha
+	Chord     *text.GoTextFace // badge de acorde
+	Countdown *text.GoTextFace // contagem da volta da pausa
+	Small     *text.GoTextFace // rodapé, barra de progresso
 }
 
 // NewFonts carrega a fonte Go Regular (já embarcada em golang.org/x/image, sem precisar de nenhum
@@ -33,10 +34,11 @@ func NewFonts() *Fonts {
 	}
 
 	return &Fonts{
-		Header:  face(20),
-		Line:    face(48),
-		Preview: face(26),
-		Chord:   face(40),
-		Small:   face(16),
+		Header:    face(20),
+		Line:      face(48),
+		Preview:   face(26),
+		Chord:     face(40),
+		Countdown: face(120),
+		Small:     face(16),
 	}
 }

@@ -14,8 +14,9 @@ type MicRecorder struct {
 	ctx    *malgo.AllocatedContext
 	device *malgo.Device
 
-	mu  sync.Mutex
-	buf bytes.Buffer
+	mu     sync.Mutex
+	buf    bytes.Buffer
+	paused bool
 }
 
 // NewMicRecorder inicializa o dispositivo de captura padrão do sistema e já começa a gravar.
@@ -35,7 +36,9 @@ func NewMicRecorder(sampleRate int) (*MicRecorder, error) {
 	callbacks := malgo.DeviceCallbacks{
 		Data: func(_, captured []byte, _ uint32) {
 			r.mu.Lock()
-			r.buf.Write(captured)
+			if !r.paused {
+				r.buf.Write(captured)
+			}
 			r.mu.Unlock()
 		},
 	}
@@ -56,6 +59,14 @@ func NewMicRecorder(sampleRate int) (*MicRecorder, error) {
 
 	r.device = device
 	return r, nil
+}
+
+// SetPaused suspende ou retoma a gravação. O que o microfone captar durante a pausa é descartado,
+// para a gravação continuar alinhada com a música.
+func (r *MicRecorder) SetPaused(paused bool) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.paused = paused
 }
 
 // Stop encerra a captura e libera o dispositivo, retornando o PCM mono 16-bit gravado até aqui.

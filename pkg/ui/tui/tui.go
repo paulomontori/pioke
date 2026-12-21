@@ -17,6 +17,9 @@ type Model struct {
 	LastLyric  string
 	LastChord  string
 	PositionMS int64
+	Countdown  int
+
+	togglePause func()
 }
 
 // NewModel inicializa o modelo padrão do Bubble Tea
@@ -25,7 +28,10 @@ func NewModel() Model {
 }
 
 // EventMsg representa a mensagem enviada pelo evento de reprodução
-type EventMsg model.PlaybackEvent
+type EventMsg struct {
+	model.PlaybackEvent
+	Countdown int // ver ui.PlaybackEvent.Countdown
+}
 
 func (m Model) Init() tea.Cmd {
 	return nil
@@ -34,7 +40,8 @@ func (m Model) Init() tea.Cmd {
 func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case EventMsg:
-		m.Event = model.PlaybackEvent(msg)
+		m.Event = msg.PlaybackEvent
+		m.Countdown = msg.Countdown
 		if m.Event.ActiveEvent != nil {
 			if m.Event.ActiveEvent.Lyric != "" {
 				m.LastLyric = m.Event.ActiveEvent.Lyric
@@ -49,8 +56,14 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.PositionMS = m.Event.CurrentTimeMS
 		}
 	case tea.KeyMsg:
-		if msg.String() == "ctrl+c" || msg.String() == "q" {
+		switch msg.String() {
+		case "ctrl+c", "q":
 			return m, tea.Quit
+		case " ", "p":
+			if toggle := m.togglePause; toggle != nil {
+				// Num comando, fora do Update: a pausa espera eventos que passam por este loop.
+				return m, func() tea.Msg { toggle(); return nil }
+			}
 		}
 	}
 	return m, nil
@@ -77,7 +90,13 @@ func (m Model) View() string {
 		res += fmt.Sprintf("Acorde: %s\n", m.LastChord)
 	}
 
-	res += "\n(Pressione 'q' para sair)\n"
+	if m.Countdown > 0 {
+		res += fmt.Sprintf("\n** Voltando em %d... **\n\n(Espaço: cancelar | q: sair)\n", m.Countdown)
+	} else if m.Event.State == model.PAUSED {
+		res += "\n** PAUSADO **\n\n(Espaço: continuar | q: sair)\n"
+	} else {
+		res += "\n(Espaço: pausar | q: sair)\n"
+	}
 	return res
 }
 
@@ -123,9 +142,9 @@ func (t *TerminalUI) Init() error {
 func (t *TerminalUI) DisplayHeader(s *model.Song) {
 	t.model.Song = s
 	if t.program != nil {
-		t.program.Send(EventMsg(model.PlaybackEvent{
+		t.program.Send(EventMsg{PlaybackEvent: model.PlaybackEvent{
 			ActiveEvent: &model.TimelineEvent{},
-		}))
+		}})
 	}
 }
 
@@ -133,20 +152,34 @@ func (t *TerminalUI) RenderTick(event ui.PlaybackEvent) error {
 	if event.Song != nil {
 		t.model.Song = event.Song
 	}
-	t.HandleEvent(model.PlaybackEvent{
-		CurrentTimeMS: event.Position,
-		ActiveEvent:   event.Current,
+	state := model.PLAYING
+	if event.Paused {
+		state = model.PAUSED
+	}
+	t.HandleEvent(EventMsg{
+		PlaybackEvent: model.PlaybackEvent{
+			State:         state,
+			CurrentTimeMS: event.Position,
+			ActiveEvent:   event.Current,
+		},
+		Countdown: event.Countdown,
 	})
 	return nil
+}
+
+// OnTogglePause define o que acontece quando a pessoa pede para pausar ou continuar. Chame antes de
+// Init.
+func (t *TerminalUI) OnTogglePause(toggle func()) {
+	t.model.togglePause = toggle
 }
 
 func (t *TerminalUI) SetSong(s *model.Song) {
 	t.model.Song = s
 }
 
-func (t *TerminalUI) HandleEvent(event model.PlaybackEvent) {
+func (t *TerminalUI) HandleEvent(event EventMsg) {
 	if t.program != nil {
-		t.program.Send(EventMsg(event))
+		t.program.Send(event)
 	}
 }
 

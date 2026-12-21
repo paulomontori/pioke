@@ -3,6 +3,7 @@ package gui
 import (
 	"fmt"
 	"image/color"
+	"strconv"
 	"strings"
 
 	"github.com/hajimehoshi/ebiten/v2"
@@ -19,29 +20,30 @@ const (
 	lyricAreaMaxWidth = screenWidth - 2*sidePadding
 	sidePadding       = 60
 
-	currentLineY  = 320
-	previewLineY  = 400
-	chordBadgeX   = screenWidth - 260
-	chordBadgeY   = 20
-	chordBadgeW   = 200
-	chordBadgeH   = 60
-	progressBarX  = sidePadding
-	progressBarY  = 660
-	progressBarW  = screenWidth - 2*sidePadding
-	progressBarH  = 10
+	currentLineY = 320
+	previewLineY = 400
+	pausedLabelY = 200
+	chordBadgeX  = screenWidth - 260
+	chordBadgeY  = 20
+	chordBadgeW  = 200
+	chordBadgeH  = 60
+	progressBarX = sidePadding
+	progressBarY = 660
+	progressBarW = screenWidth - 2*sidePadding
+	progressBarH = 10
 )
 
 var (
-	ColorBackground     = color.RGBA{R: 20, G: 20, B: 30, A: 255}
-	ColorHeader         = color.RGBA{R: 150, G: 150, B: 170, A: 255}
-	ColorSung           = color.RGBA{R: 255, G: 255, B: 255, A: 255}
-	ColorCurrent        = color.RGBA{R: 255, G: 215, B: 0, A: 255}
-	ColorUpcoming       = color.RGBA{R: 100, G: 100, B: 115, A: 255}
-	ColorChordBadgeBG   = color.RGBA{R: 90, G: 60, B: 160, A: 255}
-	ColorChordText      = color.RGBA{R: 255, G: 255, B: 255, A: 255}
-	ColorProgressTrack  = color.RGBA{R: 60, G: 60, B: 70, A: 255}
-	ColorProgressFill   = color.RGBA{R: 0, G: 200, B: 200, A: 255}
-	ColorProgressText   = color.RGBA{R: 180, G: 180, B: 190, A: 255}
+	ColorBackground    = color.RGBA{R: 20, G: 20, B: 30, A: 255}
+	ColorHeader        = color.RGBA{R: 150, G: 150, B: 170, A: 255}
+	ColorSung          = color.RGBA{R: 255, G: 255, B: 255, A: 255}
+	ColorCurrent       = color.RGBA{R: 255, G: 215, B: 0, A: 255}
+	ColorUpcoming      = color.RGBA{R: 100, G: 100, B: 115, A: 255}
+	ColorChordBadgeBG  = color.RGBA{R: 90, G: 60, B: 160, A: 255}
+	ColorChordText     = color.RGBA{R: 255, G: 255, B: 255, A: 255}
+	ColorProgressTrack = color.RGBA{R: 60, G: 60, B: 70, A: 255}
+	ColorProgressFill  = color.RGBA{R: 0, G: 200, B: 200, A: 255}
+	ColorProgressText  = color.RGBA{R: 180, G: 180, B: 190, A: 255}
 )
 
 // View desenha a tela de reprodução ao vivo: linha atual em destaque (com progresso por
@@ -51,17 +53,17 @@ var (
 type View struct {
 	fonts *Fonts
 
-	cachedSong  *model.Song
-	spans       []lyricSpan
-	lines       [][]lyricSpan
-	lastChord   string
+	cachedSong *model.Song
+	spans      []lyricSpan
+	lines      [][]lyricSpan
+	lastChord  string
 }
 
 func NewView() *View {
 	return &View{fonts: NewFonts()}
 }
 
-func (v *View) Render(screen *ebiten.Image, song *model.Song, activeEvent *model.TimelineEvent, posMS int64) {
+func (v *View) Render(screen *ebiten.Image, song *model.Song, activeEvent *model.TimelineEvent, posMS int64, paused bool, countdown int) {
 	screen.Fill(ColorBackground)
 
 	if song == nil {
@@ -75,6 +77,22 @@ func (v *View) Render(screen *ebiten.Image, song *model.Song, activeEvent *model
 	v.drawChordBadge(screen, activeEvent)
 	v.drawLyrics(screen, posMS)
 	v.drawProgressBar(screen, song, posMS)
+	v.drawControls(screen, paused, countdown)
+}
+
+// drawControls mostra os atalhos no rodapé e, acima da letra, o aviso de pausa ou a contagem da
+// volta.
+func (v *View) drawControls(screen *ebiten.Image, paused bool, countdown int) {
+	hint := "Espaço pausar   Esc voltar"
+	switch {
+	case countdown > 0:
+		hint = "Espaço cancelar   Esc voltar"
+		v.drawCentered(screen, strconv.Itoa(countdown), v.fonts.Countdown, ColorCurrent, pausedLabelY)
+	case paused:
+		hint = "Espaço continuar   Esc voltar"
+		v.drawCentered(screen, "PAUSADO", v.fonts.Chord, ColorCurrent, pausedLabelY)
+	}
+	v.drawText(screen, hint, v.fonts.Small, ColorProgressText, screenWidth-sidePadding, progressBarY+18, text.AlignEnd)
 }
 
 // ensureCache recalcula spans/lines quando a música mudou desde o último Render — elas não
@@ -163,7 +181,7 @@ func (v *View) lineStartSpanIndex(lineIdx int) int {
 }
 
 func (v *View) drawProgressBar(screen *ebiten.Image, song *model.Song, posMS int64) {
-	totalMS := songDurationMS(song)
+	totalMS := song.TotalDurationMS()
 
 	vector.FillRect(screen, progressBarX, progressBarY, progressBarW, progressBarH, ColorProgressTrack, false)
 	if totalMS > 0 {
@@ -214,20 +232,6 @@ func spansText(line []lyricSpan) string {
 		b.WriteString(sp.Text)
 	}
 	return b.String()
-}
-
-// songDurationMS calcula a duração total da música, com o mesmo fallback usado em
-// pkg/engine/engine.go quando o último evento não informa DurationMS.
-func songDurationMS(song *model.Song) int64 {
-	if song == nil || len(song.Timeline) == 0 {
-		return 0
-	}
-	last := song.Timeline[len(song.Timeline)-1]
-	dur := last.DurationMS
-	if dur <= 0 {
-		dur = defaultEventDurationMS
-	}
-	return last.TimeMS + dur
 }
 
 func formatMS(ms int64) string {

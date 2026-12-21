@@ -121,14 +121,14 @@ func TestBuildLyricSpansFallsBackToWholeEvent(t *testing.T) {
 		Timeline: []model.TimelineEvent{
 			{TimeMS: 297, DurationMS: 297, Lyric: "Quan"},
 			{TimeMS: 594, Lyric: "sem duracao"}, // DurationMS <= 0 -> fallback
-			{TimeMS: 900, Lyric: ""},             // sem letra -> ignorado
+			{TimeMS: 900, Lyric: ""},            // sem letra -> ignorado
 		},
 	}
 
 	got := buildLyricSpans(s)
 	want := []lyricSpan{
 		{Text: "Quan", StartMS: 297, EndMS: 594},
-		{Text: "sem duracao", StartMS: 594, EndMS: 594 + defaultEventDurationMS},
+		{Text: "sem duracao", StartMS: 594, EndMS: 594 + model.DefaultEventDurationMS},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("got %+v, want %+v", got, want)

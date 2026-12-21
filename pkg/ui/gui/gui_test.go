@@ -26,6 +26,7 @@ func TestGUIRendererState(t *testing.T) {
 			Lyric:    "Test Lyric",
 		},
 		Position: 500,
+		Paused:   true,
 	}
 
 	err := gui.RenderTick(event)
@@ -35,6 +36,10 @@ func TestGUIRendererState(t *testing.T) {
 
 	if gui.positionMS != 500 {
 		t.Errorf("Posição esperada 500ms, obtida %d", gui.positionMS)
+	}
+
+	if !gui.paused {
+		t.Error("esperava o estado de pausa")
 	}
 
 	if gui.activeEvent == nil || gui.activeEvent.ChordStr != "C" {

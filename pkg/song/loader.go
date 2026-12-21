@@ -81,33 +81,14 @@ func loadScoreFile(filePath, ext string) (*model.Song, bool, error) {
 }
 
 // LoadSong realiza a leitura e conversão do arquivo completo para model.Song
-// (.json, .yaml/.yml, .musicxml/.xml ou .mxl)
+// (.json, .yaml/.yml, .musicxml/.xml ou .mxl). Arquivos JSON/YAML passam sempre pela validação do
+// pacote parser, que exige título, promove os metadados aninhados e calcula tempos e durações
+// ausentes.
 func LoadSong(filePath string) (*model.Song, error) {
 	ext := strings.ToLower(filepath.Ext(filePath))
 
 	if s, ok, err := loadScoreFile(filePath, ext); ok {
 		return s, err
 	}
-
-	data, err := os.ReadFile(filePath)
-	if err != nil {
-		return nil, fmt.Errorf("erro ao ler arquivo de música: %w", err)
-	}
-
-	var song model.Song
-
-	switch ext {
-	case ".json":
-		if err := json.Unmarshal(data, &song); err != nil {
-			return nil, fmt.Errorf("falha ao decodificar arquivo JSON de música: %w", err)
-		}
-	case ".yaml", ".yml":
-		if err := yaml.Unmarshal(data, &song); err != nil {
-			return nil, fmt.Errorf("falha ao decodificar arquivo YAML de música: %w", err)
-		}
-	default:
-		return nil, fmt.Errorf("formato não suportado: %s", ext)
-	}
-
-	return &song, nil
+	return parser.ParseSong(filePath)
 }

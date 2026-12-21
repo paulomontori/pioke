@@ -1,0 +1,110 @@
+// Package cli implementa a linha de comando do PioKe, compartilhada pelos dois pontos de entrada
+// (main.go na raiz e cmd/pioke-cli).
+package cli
+
+import (
+	"errors"
+	"flag"
+	"fmt"
+	"io"
+	"os"
+
+	"pioke/pkg/cliflags"
+	"pioke/pkg/playback"
+	"pioke/pkg/song"
+	"pioke/pkg/synth"
+	"pioke/pkg/ui/gui"
+	"pioke/pkg/ui/tui"
+)
+
+const (
+	defaultSong = "songs/parabens.yaml"
+	songsDir    = "songs"
+
+	uiTUI = "tui"
+	uiGUI = "gui"
+)
+
+// Main executa o PioKe com os argumentos informados (sem o nome do programa) e retorna o código de
+// saída do processo.
+func Main(args []string) int {
+	// O subcomando "score" tem suas próprias flags e não passa pelo fluxo de reprodução.
+	if len(args) > 0 && args[0] == "score" {
+		runScore(args[1:])
+		return 0
+	}
+
+	cfg, err := parsePlayArgs(args, os.Stderr)
+	switch {
+	case errors.Is(err, flag.ErrHelp):
+		return 0
+	case err != nil:
+		fmt.Fprintln(os.Stderr, err)
+		return 2
+	}
+	if err := play(cfg); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		return 1
+	}
+	return 0
+}
+
+// playConfig é o resultado da leitura da linha de comando de reprodução.
+type playConfig struct {
+	ui         string
+	outputFile string
+	opts       playback.Options
+}
+
+func parsePlayArgs(args []string, output io.Writer) (playConfig, error) {
+	fs := flag.NewFlagSet("pioke", flag.ContinueOnError)
+	fs.SetOutput(output)
+	out := fs.String("out", "", "Caminho do arquivo WAV de saída para salvar o áudio gerado (ex: output.wav)")
+	timbreName := fs.String("timbre", "", "Timbre de síntese: additive (padrão, harmônicos aditivos) ou karplus (corda dedilhada)")
+	record := fs.Bool("record", false, "Grava o microfone durante a reprodução (salvo em recordings/), para avaliar a qualidade do canto depois")
+	guide := fs.Bool("guide", true, "Toca a melodia guia; use -guide=false para gravar com caixa de som, sem o guia vazar no microfone")
+	uiName := fs.String("ui", uiTUI, "Interface: tui (terminal) ou gui (janela gráfica com seleção de músicas)")
+	fs.Usage = func() {
+		fmt.Fprintln(output, "uso: pioke [flags] [musica]\n     pioke score <gravacao.wav> [flags]")
+		fs.PrintDefaults()
+	}
+
+	positional, err := cliflags.ParseInterspersed(fs, args)
+	if err != nil {
+		return playConfig{}, err
+	}
+	timbre, err := synth.ParseTimbre(*timbreName)
+	if err != nil {
+		return playConfig{}, err
+	}
+
+	cfg := playConfig{
+		ui:         *uiName,
+		outputFile: *out,
+		opts:       playback.Options{Timbre: timbre, Record: *record, NoGuide: !*guide, SongFile: defaultSong},
+	}
+	switch {
+	case cfg.ui != uiTUI && cfg.ui != uiGUI:
+		return playConfig{}, fmt.Errorf("interface desconhecida: %q (use tui ou gui)", cfg.ui)
+	case len(positional) > 1:
+		return playConfig{}, fmt.Errorf("informe só uma música (recebido: %q)", positional)
+	case cfg.ui == uiGUI && (cfg.outputFile != "" || len(positional) > 0):
+		return playConfig{}, errors.New("com -ui gui a música é escolhida na tela: não use -out nem informe um arquivo")
+	}
+	if len(positional) == 1 {
+		cfg.opts.SongFile = positional[0]
+	}
+	return cfg, nil
+}
+
+func play(cfg playConfig) error {
+	if cfg.ui == uiGUI {
+		return gui.NewApp(songsDir, cfg.opts).Run()
+	}
+
+	s, err := song.LoadSong(cfg.opts.SongFile)
+	if err != nil {
+		return fmt.Errorf("erro ao carregar a música %s: %w", cfg.opts.SongFile, err)
+	}
+	return playback.Run(s, tui.NewTUI(), cfg.outputFile, cfg.opts)
+}

@@ -4,18 +4,19 @@ import (
 	"log"
 
 	"github.com/hajimehoshi/ebiten/v2"
-	"github.com/hajimehoshi/ebiten/v2/ebitenutil"
 	"github.com/hajimehoshi/ebiten/v2/inpututil"
+	"github.com/hajimehoshi/ebiten/v2/text/v2"
 
+	"pioke/pkg/model"
 	"pioke/pkg/playback"
 	"pioke/pkg/song"
-	"pioke/pkg/synth"
 )
 
 type screenState int
 
 const (
 	screenSelect screenState = iota
+	screenLoading
 	screenPlayback
 )
 
@@ -28,20 +29,26 @@ type App struct {
 	player  *GUIRenderer
 	state   screenState
 
-	timbre synth.Timbre
-	record bool
+	opts playback.Options // valores padrão; o timbre pode ser trocado na tela de seleção
 
-	doneCh <-chan struct{}
-	stopFn func()
+	loadCh  <-chan loadedSong
+	session *playback.Session // nil fora da tela de reprodução
+}
+
+// loadedSong é o resultado de carregar e sintetizar uma música em segundo plano.
+type loadedSong struct {
+	song *model.Song
+	pcm  []byte
+	opts playback.Options
+	err  error
 }
 
 // NewApp cria a aplicação GUI, que varre songsDir em busca de músicas quando Run é chamado.
-func NewApp(songsDir string, timbre synth.Timbre, record bool) *App {
+func NewApp(songsDir string, opts playback.Options) *App {
 	return &App{
 		library: song.NewLibrary(songsDir),
 		player:  NewGUIRenderer(),
-		timbre:  timbre,
-		record:  record,
+		opts:    opts,
 	}
 }
 
@@ -56,15 +63,25 @@ func (a *App) Run() error {
 	if err != nil {
 		log.Printf("aviso: erro ao varrer biblioteca de músicas: %v", err)
 	}
-	a.sel = NewSelectScreen(items, a.timbre)
+	a.sel = NewSelectScreen(items, a.opts.Timbre)
 
-	return ebiten.RunGame(a)
+	err = ebiten.RunGame(a)
+	// Fechar a janela no meio de uma música também precisa encerrar a reprodução: é isso que
+	// salva a gravação do microfone em andamento.
+	a.backToSelect()
+	return err
 }
 
 func (a *App) Update() error {
+	// Só no instante em que a tecla desce: segurar F11 não pode ficar alternando a cada frame.
+	if inpututil.IsKeyJustPressed(ebiten.KeyF11) {
+		ebiten.SetFullscreen(!ebiten.IsFullscreen())
+	}
 	switch a.state {
 	case screenSelect:
 		a.updateSelect()
+	case screenLoading:
+		a.updateLoading()
 	case screenPlayback:
 		a.updatePlayback()
 	}
@@ -77,17 +94,48 @@ func (a *App) updateSelect() {
 		return
 	}
 
-	s, err := a.library.GetSong(chosen.FilePath)
-	if err != nil {
-		log.Printf("erro ao carregar música %s: %v", chosen.FilePath, err)
+	a.startLoading(chosen.FilePath)
+}
+
+// startLoading carrega e sintetiza a música fora do loop do Ebiten: a síntese pode levar alguns
+// segundos num Raspberry Pi e congelaria a janela.
+func (a *App) startLoading(filePath string) {
+	opts := a.opts
+	opts.Timbre = a.sel.Timbre()
+	opts.SongFile = filePath
+	// Com buffer: se a pessoa cancelar, ninguém lê o resultado e a goroutine ainda termina.
+	ch := make(chan loadedSong, 1)
+	go func() {
+		s, err := a.library.GetSong(filePath)
+		if err != nil {
+			ch <- loadedSong{opts: opts, err: err}
+			return
+		}
+		ch <- loadedSong{song: s, pcm: playback.Render(s, opts), opts: opts}
+	}()
+	a.loadCh = ch
+	a.state = screenLoading
+}
+
+func (a *App) updateLoading() {
+	if inpututil.IsKeyJustPressed(ebiten.KeyEscape) {
+		a.backToSelect()
 		return
 	}
 
-	a.player.DisplayHeader(s)
-	_, done, stop := playback.Start(s, a.player, a.sel.Timbre(), a.record, chosen.FilePath)
-	a.doneCh = done
-	a.stopFn = stop
-	a.state = screenPlayback
+	select {
+	case loaded := <-a.loadCh:
+		if loaded.err != nil {
+			log.Printf("erro ao carregar música %s: %v", loaded.opts.SongFile, loaded.err)
+			a.backToSelect()
+			return
+		}
+		a.player.DisplayHeader(loaded.song)
+		a.session = playback.Start(loaded.song, a.player, loaded.pcm, loaded.opts)
+		a.loadCh = nil
+		a.state = screenPlayback
+	default:
+	}
 }
 
 func (a *App) updatePlayback() {
@@ -96,23 +144,26 @@ func (a *App) updatePlayback() {
 		return
 	}
 
+	// Enter também vale: é o "OK" dos controles remotos de TV, que não têm barra de espaço.
+	if inpututil.IsKeyJustPressed(ebiten.KeySpace) || inpututil.IsKeyJustPressed(ebiten.KeyP) || inpututil.IsKeyJustPressed(ebiten.KeyEnter) {
+		a.session.TogglePause()
+	}
+
 	select {
-	case <-a.doneCh:
+	case <-a.session.Done():
 		a.backToSelect()
 		return
 	default:
 	}
-
-	_ = a.player.Update()
 }
 
 // backToSelect para a reprodução em andamento (se houver) e volta pra tela de seleção.
 func (a *App) backToSelect() {
-	if a.stopFn != nil {
-		a.stopFn()
-		a.stopFn = nil
+	if a.session != nil {
+		a.session.Stop()
+		a.session = nil
 	}
-	a.doneCh = nil
+	a.loadCh = nil // um carregamento em andamento é descartado
 	a.state = screenSelect
 }
 
@@ -120,9 +171,11 @@ func (a *App) Draw(screen *ebiten.Image) {
 	switch a.state {
 	case screenSelect:
 		a.sel.Draw(screen)
+	case screenLoading:
+		screen.Fill(ColorBackground)
+		drawTextAt(screen, "Preparando a música...", a.sel.fonts.Preview, ColorHeader, screenWidth/2, screenHeight/2, text.AlignCenter, text.AlignCenter)
 	case screenPlayback:
 		a.player.Draw(screen)
-		ebitenutil.DebugPrintAt(screen, "Esc: voltar à seleção", 20, 690)
 	}
 }
 

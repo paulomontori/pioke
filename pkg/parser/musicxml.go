@@ -32,7 +32,8 @@ import (
 //   - Cada <measure> vira um model.TimelineEvent; cada <note> da voz escolhida vira um
 //     model.Syllable (offset/duração relativos ao início do compasso, mais o pitch).
 //   - <tie type="stop"> estende a duração da sílaba anterior em vez de criar uma nova
-//     (nota ligada = mesmo ataque, duração maior).
+//     (nota ligada = mesmo ataque, duração maior). Quando a ligadura atravessa a barra de
+//     compasso, a continuação vira uma sílaba marcada como Tied no evento seguinte.
 //   - <harmony> (cifra) é convertida para o formato curto usado por synth.GetChordFrequencies
 //     (ex: "Am7", "G7", "Cmaj7") e vale a partir daquele ponto até a próxima mudança. Partituras
 //     puramente instrumentais (sem cifra) tocam apenas a melodia, sem acompanhamento.
@@ -239,6 +240,7 @@ func parseMusicXMLBytes(data []byte) (*model.Song, error) {
 							OffsetMS:   posMS,
 							DurationMS: durMS,
 							Pitch:      pitchName(n.Pitch),
+							Tied:       hasTieStop(n.Tie),
 						})
 					}
 					posMS += durMS
@@ -289,6 +291,9 @@ func parseMusicXMLBytes(data []byte) (*model.Song, error) {
 						OffsetMS:   posMS,
 						DurationMS: durMS,
 						Pitch:      pitchName(n.Pitch),
+						// Só chega aqui com tie stop a primeira nota do compasso, que continua a
+						// última do compasso anterior.
+						Tied: hasTieStop(n.Tie),
 					})
 					if text != "" {
 						prevSyllable = &syllables[len(syllables)-1]
@@ -386,6 +391,16 @@ var mxKindSuffix = map[string]string{
 	"augmented":           "aug",
 	"half-diminished":     "m7b5",
 	"minor-major-seventh": "m(maj7)",
+	"diminished-seventh":  "dim7",
+	"augmented-seventh":   "7#5",
+	"major-sixth":         "6",
+	"minor-sixth":         "m6",
+	"dominant-ninth":      "9",
+	"major-ninth":         "maj9",
+	"minor-ninth":         "m9",
+	"dominant-11th":       "11",
+	"dominant-13th":       "13",
+	"power":               "5",
 }
 
 // harmonyToChordString converte um <harmony> (root + kind) para uma cifra curta, ex: "Am7".

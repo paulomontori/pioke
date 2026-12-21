@@ -1,25 +1,72 @@
 package synth
 
-import "pioke/pkg/model"
+import (
+	"cmp"
+	"slices"
+
+	"pioke/pkg/model"
+)
 
 // RenderSong sintetiza a timeline completa de uma música em um único buffer PCM estéreo 16-bit,
 // combinando a melodia (Syllables) e o acompanhamento de outras vozes (Accompaniment, ex: baixo
 // de violão) quando presente.
 //
-// As duas linhas são renderizadas SEPARADAMENTE (cada uma com RenderSequence, que preserva fase
-// contínua entre notas adjacentes da mesma linha) e depois somadas amostra a amostra com MixPCM —
-// em vez de achatar as duas em uma lista única de segmentos com contagem de vozes variável, o que
+// As linhas são renderizadas SEPARADAMENTE (cada uma com RenderSequence, que preserva fase
+// contínua entre notas adjacentes da mesma linha) e depois somadas amostra a amostra com mixTracks —
+// em vez de achatar todas em uma lista única de segmentos com contagem de vozes variável, o que
 // forçava reiniciar a fase de tudo (inclusive notas já soando) toda vez que o acompanhamento
 // entrava ou saía, produzindo estalos audíveis a cada uma dessas trocas.
 func RenderSong(s *model.Song) []byte {
-	melody := RenderSequence(BuildSegments(s))
+	return renderTracks(s, RenderSequence)
+}
 
-	accompaniment := buildAccompanimentSegments(s)
-	if len(accompaniment) == 0 {
-		return melody
+// renderTracks sintetiza a melodia e cada linha do acompanhamento com render, e soma tudo.
+func renderTracks(s *model.Song, render func([]Segment) []byte) []byte {
+	tracks := [][]byte{render(BuildSegments(s))}
+	for _, segs := range buildAccompanimentTracks(s) {
+		tracks = append(tracks, render(segs))
+	}
+	return mixTracks(tracks)
+}
+
+// RenderBackingWithTimbre sintetiza a música sem a melodia guia, para quem canta com caixa de som e
+// grava: o microfone captaria o guia e ele contaria como canto. Toca as vozes de acompanhamento ou,
+// se a música não tiver nenhuma, os acordes. O áudio tem sempre a duração da música.
+func RenderBackingWithTimbre(s *model.Song, timbre Timbre) []byte {
+	render := RenderSequence
+	if timbre == TimbreKarplus {
+		render = RenderSequenceKS
 	}
 
-	return MixPCM(melody, RenderSequence(accompaniment))
+	tracks := [][]byte{render([]Segment{{DurationMS: s.TotalDurationMS()}})}
+	accompaniment := buildAccompanimentTracks(s)
+	if len(accompaniment) == 0 {
+		accompaniment = [][]Segment{buildChordSegments(s)}
+	}
+	for _, segs := range accompaniment {
+		tracks = append(tracks, render(segs))
+	}
+	return mixTracks(tracks)
+}
+
+// buildChordSegments produz uma linha só com o acorde de cada evento.
+func buildChordSegments(s *model.Song) []Segment {
+	var segs []Segment
+	var cursorMS int64
+	for i := range s.Timeline {
+		event := &s.Timeline[i]
+		if gap := event.TimeMS - cursorMS; gap > 0 {
+			segs = append(segs, Segment{DurationMS: gap})
+			cursorMS = event.TimeMS
+		}
+		dur := event.TimeMS + event.DurationMS - cursorMS
+		if dur <= 0 {
+			continue
+		}
+		segs = append(segs, Segment{Freqs: GetChordFrequencies(chordOf(event)), DurationMS: dur})
+		cursorMS += dur
+	}
+	return segs
 }
 
 // BuildSegments converte a melodia da timeline (Syllables, com fallback para a cifra do evento
@@ -66,7 +113,12 @@ func BuildSegments(s *model.Song) []Segment {
 					freqs = GetChordFrequencies(chordOf(event))
 				}
 
-				segs = append(segs, Segment{Freqs: freqs, DurationMS: dur})
+				// Nota ligada à anterior: prolonga o mesmo segmento, sem novo ataque.
+				if n := len(segs); syl.Tied && n > 0 && slices.Equal(segs[n-1].Freqs, freqs) {
+					segs[n-1].DurationMS += dur
+				} else {
+					segs = append(segs, Segment{Freqs: freqs, DurationMS: dur})
+				}
 				cursorMS += dur
 			}
 			continue
@@ -83,50 +135,77 @@ func BuildSegments(s *model.Song) []Segment {
 	return segs
 }
 
-// buildAccompanimentSegments espelha BuildSegments, mas para TimelineEvent.Accompaniment (outras
-// vozes simultâneas à melodia, ex: baixo de violão) — sem fallback de cifra e sem letra, já que
-// essa linha não carrega texto cantado.
-func buildAccompanimentSegments(s *model.Song) []Segment {
-	var segs []Segment
-	var cursorMS int64
+// accompanimentNote é uma nota de acompanhamento com tempo absoluto na música.
+type accompanimentNote struct {
+	startMS, endMS int64
+	freq           float64
+	tied           bool
+}
 
-	appendSilence := func(durMS int64) {
-		if durMS > 0 {
-			segs = append(segs, Segment{DurationMS: durMS})
-		}
-	}
-
+// buildAccompanimentTracks converte TimelineEvent.Accompaniment (outras vozes simultâneas à
+// melodia, ex: baixo de violão) em linhas de segmentos, sem fallback de cifra e sem letra.
+//
+// Uma linha só comporta uma nota por vez, e a partitura pode ter várias vozes de acompanhamento
+// soando juntas. Por isso cada nota vai para a primeira linha que já estiver livre no instante em
+// que ela começa, abrindo outra quando todas estão ocupadas.
+func buildAccompanimentTracks(s *model.Song) [][]Segment {
+	var notes []accompanimentNote
 	for i := range s.Timeline {
 		event := &s.Timeline[i]
-		if len(event.Accompaniment) == 0 {
-			continue
-		}
-
-		if event.TimeMS > cursorMS {
-			appendSilence(event.TimeMS - cursorMS)
-			cursorMS = event.TimeMS
-		}
-
 		for _, acc := range event.Accompaniment {
-			accStart := event.TimeMS + acc.OffsetMS
-			if accStart > cursorMS {
-				appendSilence(accStart - cursorMS)
-				cursorMS = accStart
-			}
-			dur := acc.DurationMS
-			if dur <= 0 || acc.Pitch == "" {
-				continue
-			}
 			freq, ok := NoteNameToFrequency(acc.Pitch)
-			if !ok {
+			if !ok || acc.DurationMS <= 0 {
 				continue
 			}
-			segs = append(segs, Segment{Freqs: []float64{freq}, DurationMS: dur})
-			cursorMS += dur
+			start := event.TimeMS + acc.OffsetMS
+			notes = append(notes, accompanimentNote{start, start + acc.DurationMS, freq, acc.Tied})
 		}
 	}
+	slices.SortStableFunc(notes, func(a, b accompanimentNote) int { return cmp.Compare(a.startMS, b.startMS) })
 
-	return segs
+	type track struct {
+		segs  []Segment
+		endMS int64
+	}
+	var tracks []*track
+
+nextNote:
+	for _, n := range notes {
+		freqs := []float64{n.freq}
+		if n.tied {
+			for _, t := range tracks {
+				last := &t.segs[len(t.segs)-1]
+				if t.endMS == n.startMS && slices.Equal(last.Freqs, freqs) {
+					last.DurationMS += n.endMS - n.startMS
+					t.endMS = n.endMS
+					continue nextNote
+				}
+			}
+		}
+
+		var free *track
+		for _, t := range tracks {
+			if t.endMS <= n.startMS {
+				free = t
+				break
+			}
+		}
+		if free == nil {
+			free = &track{}
+			tracks = append(tracks, free)
+		}
+		if gap := n.startMS - free.endMS; gap > 0 {
+			free.segs = append(free.segs, Segment{DurationMS: gap})
+		}
+		free.segs = append(free.segs, Segment{Freqs: freqs, DurationMS: n.endMS - n.startMS})
+		free.endMS = n.endMS
+	}
+
+	out := make([][]Segment, len(tracks))
+	for i, t := range tracks {
+		out[i] = t.segs
+	}
+	return out
 }
 
 func chordOf(ev *model.TimelineEvent) string {

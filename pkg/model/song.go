@@ -13,6 +13,23 @@ type Song struct {
 	Timeline []TimelineEvent `json:"timeline" yaml:"timeline"`
 }
 
+// DefaultEventDurationMS é a duração assumida para um evento que não informa DurationMS.
+const DefaultEventDurationMS = 2000
+
+// TotalDurationMS retorna o instante em que o último evento da música termina, ou 0 se a música
+// for nil ou não tiver eventos.
+func (s *Song) TotalDurationMS() int64 {
+	if s == nil || len(s.Timeline) == 0 {
+		return 0
+	}
+	last := s.Timeline[len(s.Timeline)-1]
+	dur := last.DurationMS
+	if dur <= 0 {
+		dur = DefaultEventDurationMS
+	}
+	return last.TimeMS + dur
+}
+
 // Metadata armazena as informações gerais sobre a música
 type Metadata struct {
 	Title   string `json:"title,omitempty" yaml:"title,omitempty"`
@@ -47,6 +64,9 @@ type Syllable struct {
 	OffsetMS   int64  `json:"offset_ms" yaml:"offset_ms"`
 	DurationMS int64  `json:"duration_ms" yaml:"duration_ms"`
 	Pitch      string `json:"pitch,omitempty" yaml:"pitch,omitempty"`
+	// Tied indica que esta é a continuação da nota anterior (ligadura que atravessa a barra de
+	// compasso): o som segue sem novo ataque e as duas contam como uma nota só.
+	Tied bool `json:"tied,omitempty" yaml:"tied,omitempty"`
 }
 
 // LyricLine representa uma linha ou palavra da letra e seu tempo

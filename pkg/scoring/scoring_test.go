@@ -2,9 +2,11 @@ package scoring
 
 import (
 	"math"
+	"slices"
 	"testing"
 
 	"pioke/pkg/model"
+	"pioke/pkg/synth"
 )
 
 const testSampleRate = 44100
@@ -153,7 +155,7 @@ func TestScore_OffKeyLowersScore(t *testing.T) {
 
 	result := Score(song, pcm, testSampleRate, 0, PresetHard)
 
-	if result.PitchScore > 20 {
+	if result.PitchScore > easeWarmup(0)+0.1 {
 		t.Errorf("PitchScore = %.1f, esperado baixo para desvio de 200 cents no nível hard", result.PitchScore)
 	}
 }
@@ -185,7 +187,8 @@ func TestScore_OctaveErrorModes(t *testing.T) {
 	}
 
 	hard := Score(song, pcm, testSampleRate, 0, PresetHard)
-	if hard.PitchScore > 10 {
+	// A música de teste cabe inteira no começo mais tolerante, onde errar tudo vale 20, não 0.
+	if hard.PitchScore > easeWarmup(0)+0.1 {
 		t.Errorf("hard (oitava não corrigida): PitchScore = %.1f, esperado baixo", hard.PitchScore)
 	}
 
@@ -218,12 +221,48 @@ func TestScore_PlaybackOffsetAlignsTimeline(t *testing.T) {
 }
 
 func TestPresetByName(t *testing.T) {
-	for _, name := range []string{"easy", "medium", "hard"} {
+	for _, name := range []string{"easy", "medium", "hard", "HARD"} {
 		if _, err := PresetByName(name); err != nil {
 			t.Errorf("PresetByName(%q) retornou erro inesperado: %v", name, err)
 		}
 	}
 	if _, err := PresetByName("impossivel"); err == nil {
 		t.Error("PresetByName com nome inválido deveria retornar erro")
+	}
+}
+
+// O timbre Karplus-Strong precisa soar afinado: mede com o YIN a frequência real de cada nota.
+func TestKarplusIsInTune(t *testing.T) {
+	cfg := DefaultAnalysisConfig(testSampleRate)
+	cfg.MaxFreqHz = 1500
+	cfg.MinRMS = 0
+	for _, note := range []string{"A2", "E3", "A3", "C4", "A4", "E5", "A5", "C6"} {
+		freq, _ := synth.NoteNameToFrequency(note)
+		stereo := synth.RenderSequenceKS([]synth.Segment{{Freqs: []float64{freq}, DurationMS: 600}})
+		interleaved := DecodePCM16Mono(stereo)
+		mono := make([]float64, len(interleaved)/2)
+		for i := range mono {
+			mono[i] = interleaved[2*i]
+		}
+
+		var cents []float64
+		for _, f := range AnalyzePCM(mono[testSampleRate/10:], cfg) {
+			if f.Voiced {
+				// A corda parte de ruído aleatório: às vezes a fundamental sai fraca e o YIN lê a
+				// nota uma oitava acima. Aqui só interessa a afinação, então desconta oitavas.
+				c := 1200 * math.Log2(f.FreqHz/freq)
+				cents = append(cents, c-1200*math.Round(c/1200))
+			}
+		}
+		if len(cents) == 0 {
+			t.Errorf("%s: nenhum frame vozeado", note)
+			continue
+		}
+		slices.Sort(cents)
+		median := cents[len(cents)/2]
+		t.Logf("%s: %+.1f cents", note, median)
+		if math.Abs(median) > 6 {
+			t.Errorf("%s desafinada em %+.1f cents", note, median)
+		}
 	}
 }

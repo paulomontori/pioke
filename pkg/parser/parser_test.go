@@ -77,7 +77,7 @@ func TestParseSongJSON(t *testing.T) {
 	if len(song.Timeline) != 2 {
 		t.Fatalf("Esperado 2 eventos na timeline, obtido %d", len(song.Timeline))
 	}
-	
+
 	// Evento 0: Timestamp 1s. Próximo evento é 2s. Duração inferida = 1000ms
 	if song.Timeline[0].DurationMS != 1000 {
 		t.Errorf("Duração do evento 0 esperada 1000ms, obtida %d", song.Timeline[0].DurationMS)
@@ -85,7 +85,7 @@ func TestParseSongJSON(t *testing.T) {
 	if song.Timeline[0].Duration != 1000*time.Millisecond {
 		t.Errorf("Duration (start time) do evento 0 esperada 1000ms, obtida %v", song.Timeline[0].Duration)
 	}
-	
+
 	// Evento 1: Último evento, herda a duração do anterior (1000ms)
 	if song.Timeline[1].DurationMS != 1000 {
 		t.Errorf("Duração do evento 1 esperada 1000ms, obtida %d", song.Timeline[1].DurationMS)

@@ -1,0 +1,26 @@
+package gui
+
+import (
+	"testing"
+
+	"pioke/pkg/model"
+	"pioke/pkg/playback"
+)
+
+func TestBackToSelectStopsPlayback(t *testing.T) {
+	s := &model.Song{Title: "T", Timeline: []model.TimelineEvent{{DurationMS: 20000}}}
+	session := playback.Start(s, NewGUIRenderer(), nil, playback.Options{})
+	a := &App{state: screenPlayback, session: session}
+
+	a.backToSelect()
+	a.backToSelect() // Run chama de novo ao fechar a janela
+
+	select {
+	case <-session.Done():
+	default:
+		t.Error("a reprodução deveria ter sido encerrada")
+	}
+	if a.state != screenSelect || a.session != nil {
+		t.Errorf("estado = %v, esperado tela de seleção", a.state)
+	}
+}

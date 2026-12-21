@@ -6,11 +6,6 @@ import (
 	"pioke/pkg/model"
 )
 
-// defaultEventDurationMS é usado quando um TimelineEvent sem Syllables não informa DurationMS —
-// mesmo fallback usado pelo cálculo de duração total em pkg/engine/engine.go, pra manter os dois
-// consistentes.
-const defaultEventDurationMS = 2000
-
 // lyricSpan é um trecho de letra (uma sílaba, ou uma palavra/evento inteiro quando a música não
 // tem sílabas marcadas) com o intervalo de tempo absoluto (em ms, na linha do tempo da música) em
 // que ele é cantado.
@@ -47,7 +42,7 @@ func buildLyricSpans(s *model.Song) []lyricSpan {
 				start := ev.TimeMS + syl.OffsetMS
 				dur := syl.DurationMS
 				if dur <= 0 {
-					dur = defaultEventDurationMS
+					dur = model.DefaultEventDurationMS
 				}
 				spans = append(spans, lyricSpan{Text: syl.Text, StartMS: start, EndMS: start + dur})
 			}
@@ -59,7 +54,7 @@ func buildLyricSpans(s *model.Song) []lyricSpan {
 		}
 		dur := ev.DurationMS
 		if dur <= 0 {
-			dur = defaultEventDurationMS
+			dur = model.DefaultEventDurationMS
 		}
 		start, end := ev.TimeMS, ev.TimeMS+dur
 

@@ -1,7 +1,6 @@
 package synth
 
 import (
-	"bytes"
 	"encoding/binary"
 	"math/rand"
 
@@ -24,10 +23,18 @@ func karplusStrongPluck(freq float64, numSamples int) []float64 {
 		return nil
 	}
 
-	period := int(float64(SampleRate) / freq)
-	if period < 2 {
-		period = 2
+	// Uma volta completa pela corda precisa durar exatamente SampleRate/freq amostras, que quase
+	// nunca é um número inteiro. O atraso total é a soma de três partes: a linha de atraso
+	// (inteira), a média móvel (meia amostra) e um filtro passa-tudo que completa a fração. Sem
+	// ele a nota desafina, tanto mais quanto mais aguda.
+	const averageDelay = 0.5
+	loop := float64(SampleRate)/freq - averageDelay
+	period := max(int(loop-0.1), 1) // deixa a fração em [0.1, 1.1), onde o passa-tudo é estável
+	fraction := loop - float64(period)
+	if fraction < 0 {
+		fraction = 0
 	}
+	coef := (1 - fraction) / (1 + fraction)
 
 	buf := make([]float64, period)
 	for i := range buf {
@@ -35,12 +42,17 @@ func karplusStrongPluck(freq float64, numSamples int) []float64 {
 	}
 
 	out := make([]float64, numSamples)
-	pos := 0
-	for i := 0; i < numSamples; i++ {
-		out[i] = buf[pos]
-		next := (pos + 1) % period
-		buf[pos] = KarplusStrongDecay * 0.5 * (buf[pos] + buf[next])
-		pos = next
+	var prevOut, prevAvg, prevTuned float64
+	for i := range out {
+		pos := i % period
+		cur := buf[pos]
+		out[i] = cur
+
+		avg := KarplusStrongDecay * 0.5 * (cur + prevOut)
+		tuned := coef*avg + prevAvg - coef*prevTuned
+		buf[pos] = tuned
+
+		prevOut, prevAvg, prevTuned = cur, avg, tuned
 	}
 	return out
 }
@@ -51,19 +63,18 @@ func karplusStrongPluck(freq float64, numSamples int) []float64 {
 // RenderSequence, aqui CADA segmento dedilha suas próprias cordas do zero, sem herdar fase/estado
 // do segmento anterior.
 func RenderSequenceKS(segments []Segment) []byte {
-	buf := new(bytes.Buffer)
+	buf := make([]byte, 0, pcmSize(segments))
 
 	const sustainLevel = 0.8
 
 	for _, seg := range segments {
-		numSamples := int(float64(SampleRate) * float64(seg.DurationMS) / 1000.0)
+		numSamples := numSamplesOf(seg)
 		if numSamples <= 0 {
 			continue
 		}
 
 		if len(seg.Freqs) == 0 {
-			zero := make([]byte, numSamples*BytesPerSample*ChannelCount)
-			buf.Write(zero)
+			buf = append(buf, make([]byte, numSamples*BytesPerSample*ChannelCount)...)
 			continue
 		}
 
@@ -74,8 +85,7 @@ func RenderSequenceKS(segments []Segment) []byte {
 			}
 		}
 		if len(voices) == 0 {
-			zero := make([]byte, numSamples*BytesPerSample*ChannelCount)
-			buf.Write(zero)
+			buf = append(buf, make([]byte, numSamples*BytesPerSample*ChannelCount)...)
 			continue
 		}
 
@@ -95,23 +105,16 @@ func RenderSequenceKS(segments []Segment) []byte {
 			}
 
 			sampleValue := int16(sample)
-			_ = binary.Write(buf, binary.LittleEndian, sampleValue)
-			_ = binary.Write(buf, binary.LittleEndian, sampleValue)
+			buf = binary.LittleEndian.AppendUint16(buf, uint16(sampleValue)) // esquerdo
+			buf = binary.LittleEndian.AppendUint16(buf, uint16(sampleValue)) // direito
 		}
 	}
 
-	return buf.Bytes()
+	return buf
 }
 
 // RenderSongKS espelha RenderSong, mas usando RenderSequenceKS (Karplus-Strong) para sintetizar
 // tanto a melodia quanto o acompanhamento.
 func RenderSongKS(s *model.Song) []byte {
-	melody := RenderSequenceKS(BuildSegments(s))
-
-	accompaniment := buildAccompanimentSegments(s)
-	if len(accompaniment) == 0 {
-		return melody
-	}
-
-	return MixPCM(melody, RenderSequenceKS(accompaniment))
+	return renderTracks(s, RenderSequenceKS)
 }
