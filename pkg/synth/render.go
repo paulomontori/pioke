@@ -16,7 +16,7 @@ type Segment struct {
 // RenderSequence sintetiza uma sequência de segmentos (notas, acordes e silêncios) como um único
 // buffer PCM estéreo de 16 bits contínuo — uma única linha/voz por vez (ex: só a melodia, ou só o
 // acompanhamento); para tocar vozes simultâneas juntas, renderize cada uma separadamente e some
-// com MixPCM.
+// com mixTracks.
 //
 // Sintetizar cada nota isoladamente com sua própria envolvente ADSR completa soa "picotado": mesmo
 // quando duas notas são adjacentes (sem silêncio real entre elas), o volume cai quase a zero no fim
@@ -145,34 +145,37 @@ func RenderSequence(segments []Segment) []byte {
 	return buf.Bytes()
 }
 
-// MixPCM soma duas trilhas PCM estéreo 16-bit amostra a amostra (a trilha mais curta é
-// completada com silêncio), arredondando (clipping) para o range de int16 quando a soma estoura.
-func MixPCM(a, b []byte) []byte {
-	n := len(a)
-	if len(b) > n {
-		n = len(b)
+// mixTracks soma trilhas PCM estéreo 16-bit amostra a amostra; as mais curtas são completadas com
+// silêncio. Se a soma estourar o range de int16, o volume da mixagem inteira é reduzido até caber,
+// em vez de cortar os picos, o que soaria como distorção.
+func mixTracks(tracks [][]byte) []byte {
+	if len(tracks) == 1 {
+		return tracks[0]
 	}
-	// mantém alinhado a um número inteiro de amostras estéreo 16-bit (4 bytes por amostra)
-	n -= n % 4
 
-	out := make([]byte, n)
-	for i := 0; i+1 < n; i += 2 {
-		var av, bv int32
-		if i+1 < len(a) {
-			av = int32(int16(uint16(a[i]) | uint16(a[i+1])<<8))
+	size := 0
+	for _, t := range tracks {
+		size = max(size, len(t))
+	}
+	sum := make([]int32, size/BytesPerSample)
+	for _, t := range tracks {
+		for i := range len(t) / BytesPerSample {
+			sum[i] += int32(int16(binary.LittleEndian.Uint16(t[i*BytesPerSample:])))
 		}
-		if i+1 < len(b) {
-			bv = int32(int16(uint16(b[i]) | uint16(b[i+1])<<8))
-		}
-		sum := av + bv
-		switch {
-		case sum > 32767:
-			sum = 32767
-		case sum < -32768:
-			sum = -32768
-		}
-		out[i] = byte(uint16(sum))
-		out[i+1] = byte(uint16(sum) >> 8)
+	}
+
+	var peak int32
+	for _, v := range sum {
+		peak = max(peak, v, -v)
+	}
+	gain := 1.0
+	if peak > math.MaxInt16 {
+		gain = math.MaxInt16 / float64(peak)
+	}
+
+	out := make([]byte, len(sum)*BytesPerSample)
+	for i, v := range sum {
+		binary.LittleEndian.PutUint16(out[i*BytesPerSample:], uint16(int16(float64(v)*gain)))
 	}
 	return out
 }

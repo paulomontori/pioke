@@ -240,6 +240,7 @@ func parseMusicXMLBytes(data []byte) (*model.Song, error) {
 							OffsetMS:   posMS,
 							DurationMS: durMS,
 							Pitch:      pitchName(n.Pitch),
+							Tied:       hasTieStop(n.Tie),
 						})
 					}
 					posMS += durMS

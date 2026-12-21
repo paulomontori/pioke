@@ -119,12 +119,5 @@ func RenderSequenceKS(segments []Segment) []byte {
 // RenderSongKS espelha RenderSong, mas usando RenderSequenceKS (Karplus-Strong) para sintetizar
 // tanto a melodia quanto o acompanhamento.
 func RenderSongKS(s *model.Song) []byte {
-	melody := RenderSequenceKS(BuildSegments(s))
-
-	accompaniment := buildAccompanimentSegments(s)
-	if len(accompaniment) == 0 {
-		return melody
-	}
-
-	return MixPCM(melody, RenderSequenceKS(accompaniment))
+	return renderTracks(s, RenderSequenceKS)
 }

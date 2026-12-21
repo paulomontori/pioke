@@ -51,3 +51,20 @@ func TestTieAcrossBarlineIsOneNote(t *testing.T) {
 		t.Errorf("segmentos = %+v, esperado 10s e 2s", segs)
 	}
 }
+
+// Três vozes simultâneas não podem alongar a música: antes, a terceira tocava depois da segunda.
+func TestSimultaneousVoicesPlayTogether(t *testing.T) {
+	const back = `<backup><duration>4</duration></backup>`
+	const start, stop = `<tie type="start"/>`, `<tie type="stop"/>`
+	s := loadScore(t,
+		note("C", "5", "4", "1", "")+back+note("C", "3", "4", "2", "")+back+note("G", "3", "4", "3", start),
+		note("D", "5", "4", "1", "")+back+note("D", "3", "4", "2", "")+back+note("G", "3", "4", "3", stop),
+	)
+	for _, timbre := range synth.Timbres {
+		pcm := synth.RenderSongWithTimbre(s, timbre)
+		seconds := float64(len(pcm)) / float64(synth.SampleRate*synth.ChannelCount*synth.BytesPerSample)
+		if seconds != 8 {
+			t.Errorf("%s: áudio com %.2fs, esperado 8s", timbre, seconds)
+		}
+	}
+}

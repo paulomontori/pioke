@@ -1,6 +1,7 @@
 package synth
 
 import (
+	"encoding/binary"
 	"math"
 	"slices"
 	"testing"
@@ -112,5 +113,22 @@ func TestNoteNameToFrequency(t *testing.T) {
 	}
 	if got := semitones(GetChordFrequencies("Cb"), NoteToFrequency(59)); !slices.Equal(got, []int{0, 4, 7}) {
 		t.Errorf("acorde Cb = %v", got)
+	}
+}
+
+func TestMixTracksReducesVolumeInsteadOfClipping(t *testing.T) {
+	pcm := func(samples ...int16) []byte {
+		var out []byte
+		for _, v := range samples {
+			out = binary.LittleEndian.AppendUint16(out, uint16(v))
+		}
+		return out
+	}
+	if got := mixTracks([][]byte{pcm(100, -200, 300, 400), pcm(1, 2)}); !slices.Equal(got, pcm(101, -198, 300, 400)) {
+		t.Errorf("soma simples = %v", got)
+	}
+	got := mixTracks([][]byte{pcm(30000, 15000), pcm(30000, 15000)})
+	if !slices.Equal(got, pcm(32767, 16383)) {
+		t.Errorf("soma que estoura = %v, esperado proporção 2:1 preservada", got)
 	}
 }
