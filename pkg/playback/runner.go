@@ -50,18 +50,33 @@ type Session struct {
 
 	recordStart, playbackStart time.Time
 
-	pauseMu sync.Mutex
+	pauseMu   sync.Mutex
+	countdown chan struct{} // fechado para cancelar a contagem em andamento; nil fora dela
+
+	countdownTicks chan int // leva a contagem à goroutine que alimenta o renderer
 }
+
+// resumeCountdown é a contagem mostrada antes de a música voltar da pausa, um número a cada
+// countdownStep, para quem canta se preparar.
+const resumeCountdown = 3
+
+var countdownStep = time.Second // variável só para os testes não esperarem
 
 // Done retorna um canal fechado quando a reprodução termina, por ter chegado ao fim da música ou
 // por Stop.
 func (s *Session) Done() <-chan struct{} { return s.done }
 
-// TogglePause pausa a música ou a retoma do mesmo ponto. Som, letra e gravação do microfone param e
-// voltam juntos. Não faz nada se a música já terminou.
+// TogglePause pausa a música ou, se ela já está pausada, a retoma do mesmo ponto depois de uma
+// contagem regressiva. Som, letra e gravação do microfone param e voltam juntos. Chamada durante a
+// contagem, cancela a volta e mantém a pausa. Não faz nada se a música já terminou.
 func (s *Session) TogglePause() {
 	s.pauseMu.Lock()
 	defer s.pauseMu.Unlock()
+	if s.countdown != nil {
+		s.cancelCountdownLocked()
+		s.showCountdownLocked(0)
+		return
+	}
 	switch s.eng.State() {
 	case model.PLAYING:
 		s.synth.Pause()
@@ -70,11 +85,77 @@ func (s *Session) TogglePause() {
 		}
 		s.eng.Pause()
 	case model.PAUSED:
-		if s.mic != nil {
-			s.mic.SetPaused(false)
+		s.countdown = make(chan struct{})
+		go s.resumeAfterCountdown(s.countdown)
+	}
+}
+
+func (s *Session) resumeAfterCountdown(cancel chan struct{}) {
+	for n := resumeCountdown; n > 0; n-- {
+		s.pauseMu.Lock()
+		if s.countdown != cancel {
+			s.pauseMu.Unlock()
+			return
 		}
-		s.synth.Resume()
-		s.eng.Play()
+		s.showCountdownLocked(n)
+		s.pauseMu.Unlock()
+
+		select {
+		case <-cancel:
+			return
+		case <-time.After(countdownStep):
+		}
+	}
+
+	s.pauseMu.Lock()
+	defer s.pauseMu.Unlock()
+	if s.countdown != cancel {
+		return
+	}
+	s.countdown = nil
+	if s.mic != nil {
+		s.mic.SetPaused(false)
+	}
+	s.synth.Resume()
+	s.eng.Play()
+}
+
+func (s *Session) cancelCountdownLocked() {
+	if s.countdown != nil {
+		close(s.countdown)
+		s.countdown = nil
+	}
+}
+
+func (s *Session) showCountdownLocked(n int) {
+	select {
+	case s.countdownTicks <- n:
+	case <-s.done:
+	}
+}
+
+// forwardEvents repassa ao renderer os eventos do motor e a contagem da volta da pausa, até o motor
+// encerrar. Tudo passa por aqui para o renderer nunca receber os dois fora de ordem.
+func (s *Session) forwardEvents(events <-chan model.PlaybackEvent, renderer ui.Renderer) {
+	defer close(s.done)
+	last := ui.PlaybackEvent{Song: s.song}
+	for {
+		select {
+		case ev, ok := <-events:
+			if !ok {
+				return
+			}
+			last.Current = ev.ActiveEvent
+			last.Position = ev.CurrentTimeMS
+			last.Paused = ev.State == model.PAUSED
+			if !last.Paused {
+				last.Countdown = 0
+			}
+		case n := <-s.countdownTicks:
+			last.Paused = true
+			last.Countdown = n
+		}
+		_ = renderer.RenderTick(last)
 	}
 }
 
@@ -85,6 +166,7 @@ func (s *Session) Stop() {
 	s.stopped.Do(func() {
 		s.pauseMu.Lock()
 		defer s.pauseMu.Unlock()
+		s.cancelCountdownLocked()
 		s.eng.Stop()
 		s.synth.Stop()
 		<-s.done
@@ -118,20 +200,9 @@ func Start(s *model.Song, renderer ui.Renderer, pcm []byte, opts Options) *Sessi
 
 	session := &Session{
 		song: s, opts: opts, eng: eng, synth: audioSynth, mic: micRecorder,
-		done: make(chan struct{}), recordStart: recordStart, playbackStart: playbackStart,
+		done: make(chan struct{}), countdownTicks: make(chan int), recordStart: recordStart, playbackStart: playbackStart,
 	}
-	events := eng.Events()
-	go func() {
-		defer close(session.done)
-		for pbEvent := range events {
-			_ = renderer.RenderTick(ui.PlaybackEvent{
-				Song:     s,
-				Current:  pbEvent.ActiveEvent,
-				Position: pbEvent.CurrentTimeMS,
-				Paused:   pbEvent.State == model.PAUSED,
-			})
-		}
-	}()
+	go session.forwardEvents(eng.Events(), renderer)
 	return session
 }
 

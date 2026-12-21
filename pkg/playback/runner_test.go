@@ -84,7 +84,72 @@ func (f *fakeRenderer) lastEvent() ui.PlaybackEvent {
 	return f.last
 }
 
+func fastCountdown(t *testing.T) {
+	old := countdownStep
+	countdownStep = 60 * time.Millisecond
+	t.Cleanup(func() { countdownStep = old })
+}
+
+func TestResumeCountsDown(t *testing.T) {
+	fastCountdown(t)
+	s := &model.Song{Title: "Pausa", Timeline: []model.TimelineEvent{{DurationMS: 20000, Lyric: "la"}}}
+	renderer := &fakeRenderer{}
+	session := Start(s, renderer, nil, Options{})
+	defer session.Stop()
+	time.Sleep(50 * time.Millisecond)
+	session.TogglePause()
+	time.Sleep(30 * time.Millisecond)
+	paused := renderer.lastEvent()
+
+	session.TogglePause()
+	for want := 3; want > 0; want-- {
+		time.Sleep(countdownStep / 2)
+		got := renderer.lastEvent()
+		if got.Countdown != want || !got.Paused || got.Position != paused.Position || got.Current == nil {
+			t.Errorf("contagem %d: %+v", want, got)
+		}
+		time.Sleep(countdownStep / 2)
+	}
+	time.Sleep(60 * time.Millisecond)
+	if got := renderer.lastEvent(); got.Paused || got.Countdown != 0 || got.Position <= paused.Position {
+		t.Errorf("deveria ter voltado a tocar: %+v", got)
+	}
+}
+
+func TestToggleDuringCountdownKeepsPaused(t *testing.T) {
+	fastCountdown(t)
+	s := &model.Song{Title: "Pausa", Timeline: []model.TimelineEvent{{DurationMS: 20000}}}
+	renderer := &fakeRenderer{}
+	session := Start(s, renderer, nil, Options{})
+	defer session.Stop()
+	time.Sleep(30 * time.Millisecond)
+	session.TogglePause() // pausa
+	session.TogglePause() // começa a contagem
+	time.Sleep(20 * time.Millisecond)
+	session.TogglePause() // desiste
+	time.Sleep(5 * countdownStep)
+	if got := renderer.lastEvent(); !got.Paused || got.Countdown != 0 {
+		t.Errorf("deveria continuar pausada, sem contagem: %+v", got)
+	}
+}
+
+func TestStopDuringCountdown(t *testing.T) {
+	fastCountdown(t)
+	s := &model.Song{Title: "Pausa", Timeline: []model.TimelineEvent{{DurationMS: 20000}}}
+	renderer := &fakeRenderer{}
+	session := Start(s, renderer, nil, Options{})
+	session.TogglePause()
+	session.TogglePause()
+	session.Stop()
+	ticks := renderer.tickCount()
+	time.Sleep(5 * countdownStep)
+	if renderer.tickCount() != ticks || session.eng.State() != model.STOPPED {
+		t.Error("a música voltou a tocar depois de Stop")
+	}
+}
+
 func TestTogglePauseFreezesAndResumes(t *testing.T) {
+	fastCountdown(t)
 	s := &model.Song{Title: "Pausa", Timeline: []model.TimelineEvent{{DurationMS: 20000, ChordStr: "C", Lyric: "la"}}}
 	renderer := &fakeRenderer{}
 	opts := Options{Timbre: synth.TimbreAdditive}
@@ -104,7 +169,7 @@ func TestTogglePauseFreezesAndResumes(t *testing.T) {
 	}
 
 	session.TogglePause()
-	time.Sleep(100 * time.Millisecond)
+	time.Sleep(resumeCountdown*countdownStep + 100*time.Millisecond)
 	if got := renderer.lastEvent(); got.Paused || got.Position < paused.Position {
 		t.Errorf("não retomou do ponto certo (%d): %+v", paused.Position, got)
 	}

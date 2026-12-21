@@ -133,7 +133,7 @@ go run main.go -ui gui
 
 ### Durante a música
 
-* **Espaço** (ou `P`): pausa e continua do mesmo ponto. Na janela gráfica, **Enter** também funciona, para controles remotos. A gravação do microfone pausa junto e segue alinhada com a música.
+* **Espaço** (ou `P`): pausa. Ao apertar de novo, uma contagem de 3 segundos aparece na tela e a música continua do mesmo ponto; apertar durante a contagem cancela a volta. Na janela gráfica, **Enter** também funciona, para controles remotos. A gravação do microfone pausa junto e segue alinhada com a música.
 * **q** no terminal ou **Esc** na janela gráfica: encerra a música.
 
 ### Flags

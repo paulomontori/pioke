@@ -14,6 +14,7 @@ type GUIRenderer struct {
 	activeEvent *model.TimelineEvent
 	positionMS  int64
 	paused      bool
+	countdown   int
 	view        *View
 }
 
@@ -37,6 +38,7 @@ func (g *GUIRenderer) DisplayHeader(s *model.Song) {
 	g.activeEvent = nil
 	g.positionMS = 0
 	g.paused = false
+	g.countdown = 0
 }
 
 func (g *GUIRenderer) RenderTick(event ui.PlaybackEvent) error {
@@ -49,6 +51,7 @@ func (g *GUIRenderer) RenderTick(event ui.PlaybackEvent) error {
 	g.activeEvent = event.Current
 	g.positionMS = event.Position
 	g.paused = event.Paused
+	g.countdown = event.Countdown
 	return nil
 }
 
@@ -57,10 +60,10 @@ func (g *GUIRenderer) Draw(screen *ebiten.Image) {
 	song := g.song
 	active := g.activeEvent
 	pos := g.positionMS
-	paused := g.paused
+	paused, countdown := g.paused, g.countdown
 	g.mu.Unlock()
 
-	g.view.Render(screen, song, active, pos, paused)
+	g.view.Render(screen, song, active, pos, paused, countdown)
 }
 
 func (g *GUIRenderer) Close() error {

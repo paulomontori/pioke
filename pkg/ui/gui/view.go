@@ -3,6 +3,7 @@ package gui
 import (
 	"fmt"
 	"image/color"
+	"strconv"
 	"strings"
 
 	"github.com/hajimehoshi/ebiten/v2"
@@ -62,7 +63,7 @@ func NewView() *View {
 	return &View{fonts: NewFonts()}
 }
 
-func (v *View) Render(screen *ebiten.Image, song *model.Song, activeEvent *model.TimelineEvent, posMS int64, paused bool) {
+func (v *View) Render(screen *ebiten.Image, song *model.Song, activeEvent *model.TimelineEvent, posMS int64, paused bool, countdown int) {
 	screen.Fill(ColorBackground)
 
 	if song == nil {
@@ -76,13 +77,18 @@ func (v *View) Render(screen *ebiten.Image, song *model.Song, activeEvent *model
 	v.drawChordBadge(screen, activeEvent)
 	v.drawLyrics(screen, posMS)
 	v.drawProgressBar(screen, song, posMS)
-	v.drawControls(screen, paused)
+	v.drawControls(screen, paused, countdown)
 }
 
-// drawControls mostra os atalhos no rodapé e, durante a pausa, um aviso acima da letra.
-func (v *View) drawControls(screen *ebiten.Image, paused bool) {
+// drawControls mostra os atalhos no rodapé e, acima da letra, o aviso de pausa ou a contagem da
+// volta.
+func (v *View) drawControls(screen *ebiten.Image, paused bool, countdown int) {
 	hint := "Espaço pausar   Esc voltar"
-	if paused {
+	switch {
+	case countdown > 0:
+		hint = "Espaço cancelar   Esc voltar"
+		v.drawCentered(screen, strconv.Itoa(countdown), v.fonts.Countdown, ColorCurrent, pausedLabelY)
+	case paused:
 		hint = "Espaço continuar   Esc voltar"
 		v.drawCentered(screen, "PAUSADO", v.fonts.Chord, ColorCurrent, pausedLabelY)
 	}
