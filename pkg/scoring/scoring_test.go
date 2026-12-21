@@ -2,9 +2,11 @@ package scoring
 
 import (
 	"math"
+	"slices"
 	"testing"
 
 	"pioke/pkg/model"
+	"pioke/pkg/synth"
 )
 
 const testSampleRate = 44100
@@ -225,5 +227,38 @@ func TestPresetByName(t *testing.T) {
 	}
 	if _, err := PresetByName("impossivel"); err == nil {
 		t.Error("PresetByName com nome inválido deveria retornar erro")
+	}
+}
+
+// O timbre Karplus-Strong precisa soar afinado: mede com o YIN a frequência real de cada nota.
+func TestKarplusIsInTune(t *testing.T) {
+	cfg := DefaultAnalysisConfig(testSampleRate)
+	cfg.MaxFreqHz = 1500
+	cfg.MinRMS = 0
+	for _, note := range []string{"A2", "E3", "A3", "C4", "A4", "E5", "A5", "C6"} {
+		freq, _ := synth.NoteNameToFrequency(note)
+		stereo := synth.RenderSequenceKS([]synth.Segment{{Freqs: []float64{freq}, DurationMS: 600}})
+		interleaved := DecodePCM16Mono(stereo)
+		mono := make([]float64, len(interleaved)/2)
+		for i := range mono {
+			mono[i] = interleaved[2*i]
+		}
+
+		var cents []float64
+		for _, f := range AnalyzePCM(mono[testSampleRate/10:], cfg) {
+			if f.Voiced {
+				cents = append(cents, 1200*math.Log2(f.FreqHz/freq))
+			}
+		}
+		if len(cents) == 0 {
+			t.Errorf("%s: nenhum frame vozeado", note)
+			continue
+		}
+		slices.Sort(cents)
+		median := cents[len(cents)/2]
+		t.Logf("%s: %+.1f cents", note, median)
+		if math.Abs(median) > 3 {
+			t.Errorf("%s desafinada em %+.1f cents", note, median)
+		}
 	}
 }
