@@ -43,7 +43,8 @@ func TestStartForwardsEventsAndStopStopsCleanly(t *testing.T) {
 	}
 
 	renderer := &fakeRenderer{}
-	_, done, stop := Start(s, renderer, synth.TimbreAdditive, false, "songs/teste.yaml")
+	opts := Options{Timbre: synth.TimbreAdditive, SongFile: "songs/teste.yaml"}
+	done, stop := Start(s, renderer, Render(s, opts), opts)
 
 	// Dá tempo pro engine (ticker de 10ms) emitir ao menos um evento antes de parar.
 	time.Sleep(30 * time.Millisecond)
@@ -64,7 +65,8 @@ func TestStartWithoutRecordingDoesNotBlock(t *testing.T) {
 	s := &model.Song{Title: "Vazia"}
 
 	renderer := &fakeRenderer{}
-	_, done, stop := Start(s, renderer, synth.TimbreAdditive, false, "songs/vazia.yaml")
+	opts := Options{Timbre: synth.TimbreAdditive, SongFile: "songs/vazia.yaml"}
+	done, stop := Start(s, renderer, Render(s, opts), opts)
 	stop()
 
 	select {

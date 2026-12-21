@@ -109,7 +109,7 @@ func main() {
 		log.Fatalf("Erro ao carregar a música %s: %v\n", sampleFile, err)
 	}
 
-	if err := playback.Run(s, tui.NewTUI(), outputFile, timbre, record, sampleFile); err != nil {
+	if err := playback.Run(s, tui.NewTUI(), outputFile, playback.Options{Timbre: timbre, Record: record, SongFile: sampleFile}); err != nil {
 		log.Fatalf("%v\n", err)
 	}
 }

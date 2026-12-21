@@ -33,6 +33,8 @@ func (g *GUIRenderer) DisplayHeader(s *model.Song) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	g.song = s
+	g.activeEvent = nil
+	g.positionMS = 0
 }
 
 func (g *GUIRenderer) RenderTick(event ui.PlaybackEvent) error {

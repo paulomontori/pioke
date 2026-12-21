@@ -60,9 +60,9 @@ func startRecording(record bool) (*audio.MicRecorder, time.Time) {
 	return rec, time.Now()
 }
 
-// finishRecording para a captura e salva o WAV + metadados em recordings/. songFile é o caminho
-// original da música (guardado no metadata pra permitir recarregar a timeline esperada depois).
-func finishRecording(rec *audio.MicRecorder, recordStart, playbackStart time.Time, s *model.Song, songFile string, timbre synth.Timbre) {
+// finishRecording para a captura e salva o WAV + metadados em recordings/.
+// opts.SongFile vai nos metadados pra permitir recarregar a timeline esperada depois.
+func finishRecording(rec *audio.MicRecorder, recordStart, playbackStart time.Time, s *model.Song, opts Options) {
 	if rec == nil {
 		return
 	}
@@ -90,10 +90,10 @@ func finishRecording(rec *audio.MicRecorder, recordStart, playbackStart time.Tim
 	}
 
 	meta := RecordingMeta{
-		SongFile:           songFile,
+		SongFile:           opts.SongFile,
 		SongTitle:          s.Title,
 		SongArtist:         s.Artist,
-		Timbre:             string(timbre),
+		Timbre:             string(opts.Timbre),
 		SampleRate:         synth.SampleRate,
 		Channels:           1,
 		RecordingStartedAt: recordStart.Format(time.RFC3339),

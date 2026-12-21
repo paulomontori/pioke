@@ -6,7 +6,9 @@ import (
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/ebitenutil"
 	"github.com/hajimehoshi/ebiten/v2/inpututil"
+	"github.com/hajimehoshi/ebiten/v2/text/v2"
 
+	"pioke/pkg/model"
 	"pioke/pkg/playback"
 	"pioke/pkg/song"
 	"pioke/pkg/synth"
@@ -16,6 +18,7 @@ type screenState int
 
 const (
 	screenSelect screenState = iota
+	screenLoading
 	screenPlayback
 )
 
@@ -31,8 +34,17 @@ type App struct {
 	timbre synth.Timbre
 	record bool
 
+	loadCh <-chan loadedSong
 	doneCh <-chan struct{}
 	stopFn func()
+}
+
+// loadedSong é o resultado de carregar e sintetizar uma música em segundo plano.
+type loadedSong struct {
+	song *model.Song
+	pcm  []byte
+	opts playback.Options
+	err  error
 }
 
 // NewApp cria a aplicação GUI, que varre songsDir em busca de músicas quando Run é chamado.
@@ -73,6 +85,8 @@ func (a *App) Update() error {
 	switch a.state {
 	case screenSelect:
 		a.updateSelect()
+	case screenLoading:
+		a.updateLoading()
 	case screenPlayback:
 		a.updatePlayback()
 	}
@@ -85,17 +99,46 @@ func (a *App) updateSelect() {
 		return
 	}
 
-	s, err := a.library.GetSong(chosen.FilePath)
-	if err != nil {
-		log.Printf("erro ao carregar música %s: %v", chosen.FilePath, err)
+	a.startLoading(chosen.FilePath)
+}
+
+// startLoading carrega e sintetiza a música fora do loop do Ebiten: a síntese pode levar alguns
+// segundos num Raspberry Pi e congelaria a janela.
+func (a *App) startLoading(filePath string) {
+	opts := playback.Options{Timbre: a.sel.Timbre(), Record: a.record, SongFile: filePath}
+	// Com buffer: se a pessoa cancelar, ninguém lê o resultado e a goroutine ainda termina.
+	ch := make(chan loadedSong, 1)
+	go func() {
+		s, err := a.library.GetSong(filePath)
+		if err != nil {
+			ch <- loadedSong{opts: opts, err: err}
+			return
+		}
+		ch <- loadedSong{song: s, pcm: playback.Render(s, opts), opts: opts}
+	}()
+	a.loadCh = ch
+	a.state = screenLoading
+}
+
+func (a *App) updateLoading() {
+	if inpututil.IsKeyJustPressed(ebiten.KeyEscape) {
+		a.backToSelect()
 		return
 	}
 
-	a.player.DisplayHeader(s)
-	_, done, stop := playback.Start(s, a.player, a.sel.Timbre(), a.record, chosen.FilePath)
-	a.doneCh = done
-	a.stopFn = stop
-	a.state = screenPlayback
+	select {
+	case loaded := <-a.loadCh:
+		if loaded.err != nil {
+			log.Printf("erro ao carregar música %s: %v", loaded.opts.SongFile, loaded.err)
+			a.backToSelect()
+			return
+		}
+		a.player.DisplayHeader(loaded.song)
+		a.doneCh, a.stopFn = playback.Start(loaded.song, a.player, loaded.pcm, loaded.opts)
+		a.loadCh = nil
+		a.state = screenPlayback
+	default:
+	}
 }
 
 func (a *App) updatePlayback() {
@@ -118,6 +161,7 @@ func (a *App) backToSelect() {
 		a.stopFn()
 		a.stopFn = nil
 	}
+	a.loadCh = nil // um carregamento em andamento é descartado
 	a.doneCh = nil
 	a.state = screenSelect
 }
@@ -126,6 +170,9 @@ func (a *App) Draw(screen *ebiten.Image) {
 	switch a.state {
 	case screenSelect:
 		a.sel.Draw(screen)
+	case screenLoading:
+		screen.Fill(ColorBackground)
+		drawTextAt(screen, "Preparando a música...", a.sel.fonts.Preview, ColorHeader, screenWidth/2, screenHeight/2, text.AlignCenter, text.AlignCenter)
 	case screenPlayback:
 		a.player.Draw(screen)
 		ebitenutil.DebugPrintAt(screen, "Esc: voltar à seleção", 20, 690)
