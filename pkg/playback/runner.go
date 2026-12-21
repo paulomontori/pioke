@@ -58,6 +58,8 @@ type Session struct {
 	// que done fecha.
 	lateStart lateStart
 
+	countdownStep time.Duration // cópia de countdownStep feita em Start
+
 	pauseMu   sync.Mutex
 	countdown chan struct{} // fechado para cancelar a contagem em andamento; nil fora dela
 
@@ -111,7 +113,7 @@ func (s *Session) resumeAfterCountdown(cancel chan struct{}) {
 		select {
 		case <-cancel:
 			return
-		case <-time.After(countdownStep):
+		case <-time.After(s.countdownStep):
 		}
 	}
 
@@ -234,7 +236,7 @@ func Start(s *model.Song, renderer ui.Renderer, pcm []byte, opts Options) *Sessi
 
 	session := &Session{
 		song: s, opts: opts, eng: eng, synth: audioSynth, mic: micRecorder,
-		done: make(chan struct{}), countdownTicks: make(chan int), recordStart: recordStart, playbackStart: playbackStart,
+		done: make(chan struct{}), countdownTicks: make(chan int), countdownStep: countdownStep, recordStart: recordStart, playbackStart: playbackStart,
 	}
 	go session.forwardEvents(eng.Events(), renderer)
 	return session
