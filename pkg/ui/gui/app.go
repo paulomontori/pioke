@@ -32,7 +32,8 @@ type App struct {
 	player  *GUIRenderer
 	state   screenState
 
-	opts playback.Options // valores padrão; o timbre pode ser trocado na tela de seleção
+	// Valores iniciais, vindos da linha de comando; a tela de seleção permite mudar.
+	opts playback.Options
 
 	loadCh  <-chan loadedSong
 	preset  scoring.ScoringPreset
@@ -71,7 +72,12 @@ func (a *App) Run() error {
 	if err != nil {
 		log.Printf("aviso: erro ao varrer biblioteca de músicas: %v", err)
 	}
-	a.sel = NewSelectScreen(items, a.opts.Timbre)
+	a.sel = NewSelectScreen(items, Settings{
+		Timbre: a.opts.Timbre,
+		Record: a.opts.Record,
+		Guide:  !a.opts.NoGuide,
+		Preset: a.preset,
+	})
 
 	err = ebiten.RunGame(a)
 	// Fechar a janela no meio de uma música também precisa encerrar a reprodução: é isso que
@@ -114,8 +120,7 @@ func (a *App) updateSelect() {
 // startLoading carrega e sintetiza a música fora do loop do Ebiten: a síntese pode levar alguns
 // segundos num Raspberry Pi e congelaria a janela.
 func (a *App) startLoading(filePath string) {
-	opts := a.opts
-	opts.Timbre = a.sel.Timbre()
+	opts := a.sel.Settings().apply(a.opts)
 	opts.SongFile = filePath
 	// Com buffer: se a pessoa cancelar, ninguém lê o resultado e a goroutine ainda termina.
 	ch := make(chan loadedSong, 1)
@@ -176,12 +181,19 @@ func (a *App) updatePlayback() {
 func (a *App) finishSong() {
 	session := a.session
 	a.backToSelect()
+	settings := a.sel.Settings()
+	if !settings.Record {
+		return
+	}
 	recording := session.FinishedRecording()
 	if recording == nil {
+		a.result = NewResultScreen(a.sel.fonts, session.Song().Title)
+		a.result.SetProblem("Não consegui gravar sua voz", "Confira se há um microfone ligado e se o PioKe pode usá-lo.")
+		a.state = screenResult
 		return
 	}
 
-	preset := a.preset
+	preset := settings.Preset
 	ch := make(chan scoring.Result, 1) // com buffer, pelo mesmo motivo de startLoading
 	go func() { ch <- recording.Score(preset) }()
 	a.scoreCh = ch

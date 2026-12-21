@@ -6,6 +6,8 @@ import (
 
 	"github.com/hajimehoshi/ebiten/v2/text/v2"
 
+	"pioke/pkg/playback"
+	"pioke/pkg/scoring"
 	"pioke/pkg/song"
 	"pioke/pkg/synth"
 )
@@ -19,7 +21,7 @@ func testItems() []song.SongMetadata {
 }
 
 func newTestSelectScreen(items []song.SongMetadata) *SelectScreen {
-	return NewSelectScreen(items, synth.TimbreAdditive)
+	return NewSelectScreen(items, Settings{Timbre: synth.TimbreAdditive, Guide: true, Preset: scoring.PresetMedium})
 }
 
 func TestSelectScreenMoveSelectionWrapsAround(t *testing.T) {
@@ -92,20 +94,65 @@ func TestSelectScreenHitTest(t *testing.T) {
 	}
 }
 
-func TestSelectScreenToggleTimbre(t *testing.T) {
+// press simula uma sequência de teclas e informa se alguma confirmou uma música.
+func press(s *SelectScreen, keys ...navKey) bool {
+	confirmed := false
+	for _, k := range keys {
+		confirmed = s.Navigate(k) || confirmed
+	}
+	return confirmed
+}
+
+// Tudo precisa ser alcançável só com as setas e OK de um controle remoto.
+func TestOptionsReachableWithRemote(t *testing.T) {
 	s := newTestSelectScreen(testItems())
-	if s.Timbre() != synth.TimbreAdditive {
-		t.Fatalf("esperado timbre inicial additive, obtido %v", s.Timbre())
+
+	if press(s, navUp, navConfirm, navRight, navConfirm, navRight, navConfirm, navRight, navConfirm) {
+		t.Error("mudar opções não deveria tocar uma música")
+	}
+	got := s.Settings()
+	if got.Timbre != synth.TimbreKarplus || got.Guide || !got.Record || got.Preset != scoring.PresetHard {
+		t.Errorf("escolhas = %+v", got)
+	}
+	press(s, navRight) // já está na última
+	if s.focusedOption != len(options)-1 {
+		t.Errorf("foco saiu da barra: %d", s.focusedOption)
 	}
 
-	s.ToggleTimbre()
-	if s.Timbre() != synth.TimbreKarplus {
-		t.Errorf("esperado karplus após alternar, obtido %v", s.Timbre())
+	press(s, navConfirm)
+	if s.Settings().Preset != scoring.PresetEasy {
+		t.Error("o nível deveria dar a volta para fácil")
 	}
 
-	s.ToggleTimbre()
-	if s.Timbre() != synth.TimbreAdditive {
-		t.Errorf("esperado voltar a additive após alternar de novo, obtido %v", s.Timbre())
+	press(s, navDown)
+	if s.focusedOption != -1 || s.selected != 0 {
+		t.Errorf("descer deveria voltar à primeira música: foco %d, música %d", s.focusedOption, s.selected)
+	}
+	if !press(s, navDown, navConfirm) || s.Confirm().Title != "B" {
+		t.Error("de volta à lista, OK deveria tocar a música selecionada")
+	}
+}
+
+func TestOptionsWithMouse(t *testing.T) {
+	s := newTestSelectScreen(testItems())
+	x, y := optionX(2)+10, optionsY+10
+	if s.PointAt(x, y, true) || !s.Settings().Record {
+		t.Errorf("clicar em DAR NOTA deveria só ligar a opção: %+v", s.Settings())
+	}
+	s.PointAt(100, selectListStartY+5, false)
+	if s.focusedOption != -1 {
+		t.Error("mover o mouse para a lista deveria tirar o foco das opções")
+	}
+	if optionAt(optionX(0)-1, y) != -1 || optionAt(x, optionsY+optionH) != -1 {
+		t.Error("fora da barra não há opção")
+	}
+}
+
+func TestSettingsApplyToPlayback(t *testing.T) {
+	got := Settings{Timbre: synth.TimbreKarplus, Record: true}.apply(playback.Options{SongFile: "x"})
+	want := playback.Options{Timbre: synth.TimbreKarplus, Record: true, NoGuide: true, SongFile: "x"}
+	if got != want {
+		t.Errorf("opções = %+v, esperado %+v", got, want)
 	}
 }
 
@@ -171,7 +218,7 @@ func TestTruncateToWidthShrinksLongStrings(t *testing.T) {
 
 func TestIdleMouseDoesNotOverrideKeyboard(t *testing.T) {
 	items := []song.SongMetadata{{Title: "A"}, {Title: "B"}, {Title: "C"}}
-	s := NewSelectScreen(items, synth.TimbreAdditive)
+	s := newTestSelectScreen(items)
 	const x, y = 100, selectListStartY + 5 // sobre a primeira linha
 
 	s.PointAt(x, y, false)

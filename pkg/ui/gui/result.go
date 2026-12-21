@@ -35,6 +35,8 @@ type ResultScreen struct {
 
 	best, worst  scoring.Passage
 	showPassages bool
+
+	problem, problemHint string // no lugar da nota, quando não há uma
 }
 
 func NewResultScreen(fonts *Fonts, title string) *ResultScreen {
@@ -45,6 +47,12 @@ func NewResultScreen(fonts *Fonts, title string) *ResultScreen {
 func (r *ResultScreen) SetResult(result scoring.Result) {
 	r.result = result
 	r.best, r.worst, r.showPassages = result.BestAndWorst()
+	r.SetProblem(problemMessage(result.Verdict()))
+}
+
+// SetProblem mostra uma explicação no lugar da nota.
+func (r *ResultScreen) SetProblem(title, hint string) {
+	r.problem, r.problemHint = title, hint
 }
 
 // headline resume a nota em uma frase.
@@ -69,7 +77,7 @@ func problemMessage(v scoring.Verdict) (title, hint string) {
 	case scoring.VerdictNoVoice:
 		return "Não ouvi sua voz", "Confira se o microfone certo está ligado."
 	case scoring.VerdictGuideOnly:
-		return "Só ouvi a melodia guia", "O microfone captou a caixa de som. Use fone ou abra com -guide=false."
+		return "Só ouvi a melodia guia", "O microfone captou a caixa de som. Use fone ou desligue a melodia guia."
 	default:
 		return "", ""
 	}
@@ -85,9 +93,9 @@ func (r *ResultScreen) Draw(screen *ebiten.Image) {
 	centered(r.title, r.fonts.Preview, ColorHeader, 70)
 	centered("Enter: escolher outra música", r.fonts.Small, ColorProgressText, 690)
 
-	if title, hint := problemMessage(r.result.Verdict()); title != "" {
-		centered(title, r.fonts.Line, ColorCurrent, 310)
-		centered(hint, r.fonts.Preview, ColorHeader, 380)
+	if r.problem != "" {
+		centered(r.problem, r.fonts.Line, ColorCurrent, 310)
+		centered(r.problemHint, r.fonts.Preview, ColorHeader, 380)
 		return
 	}
 

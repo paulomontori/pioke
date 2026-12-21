@@ -152,7 +152,9 @@ As flags podem vir em qualquer posição em relação ao caminho da música.
 
 ### Sua nota
 
-Cantando com `-record`, a nota aparece quando a música termina: na janela gráfica, uma tela com a pontuação e os melhores e piores trechos; no terminal, o relatório completo. Ela não aparece se a música for interrompida no meio.
+Na janela gráfica, as opções ficam no topo da tela de músicas: timbre, melodia guia, dar nota e nível. Suba a partir da primeira música para chegar nelas, use ← → para escolher e Enter para mudar, ou clique. As flags definem só os valores iniciais.
+
+Com "Dar nota" ligada (ou `-record`), a nota aparece quando a música termina: na janela gráfica, uma tela com a pontuação e os melhores e piores trechos; no terminal, o relatório completo. Ela não aparece se a música for interrompida no meio.
 
 * `-level easy|medium|hard`: nível de dificuldade da nota (padrão `medium`).
 

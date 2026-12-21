@@ -72,6 +72,9 @@ const resumeCountdown = 3
 
 var countdownStep = time.Second // variável só para os testes não esperarem
 
+// Song retorna a música em reprodução.
+func (s *Session) Song() *model.Song { return s.song }
+
 // Done retorna um canal fechado quando a reprodução termina, por ter chegado ao fim da música ou
 // por Stop.
 func (s *Session) Done() <-chan struct{} { return s.done }
