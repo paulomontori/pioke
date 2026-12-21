@@ -386,6 +386,16 @@ var mxKindSuffix = map[string]string{
 	"augmented":           "aug",
 	"half-diminished":     "m7b5",
 	"minor-major-seventh": "m(maj7)",
+	"diminished-seventh":  "dim7",
+	"augmented-seventh":   "7#5",
+	"major-sixth":         "6",
+	"minor-sixth":         "m6",
+	"dominant-ninth":      "9",
+	"major-ninth":         "maj9",
+	"minor-ninth":         "m9",
+	"dominant-11th":       "11",
+	"dominant-13th":       "13",
+	"power":               "5",
 }
 
 // harmonyToChordString converte um <harmony> (root + kind) para uma cifra curta, ex: "Am7".
