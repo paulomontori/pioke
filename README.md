@@ -8,8 +8,8 @@ PioKe é uma engine de karaokê e sintetizador de acordes em tempo real, leve e 
 
 ## 🚀 Funcionalidades Implementadas
 
-* **Parsing de Arquivos de Música:** Suporte para carregamento e validação de arquivos de música em formato **JSON** e **YAML**.
-* **Motor de Sincronização de Alta Precisão:** Loop de reprodução baseado em `time.Ticker` com precisão de milissegundos.
+* **Parsing de Arquivos de Música:** Suporte para carregamento e validação de arquivos de música em formato **JSON**, **YAML** e **MusicXML** (`.musicxml`, `.xml` e `.mxl`).
+* **Motor de Sincronização de Alta Precisão:** Loop de reprodução baseado em `time.Ticker` que acompanha a posição real do áudio, para a letra não se afastar do som.
 * **Sintetizador de Áudio Polifônico com Timbre Selecionável:** cálculo de frequências musicais baseado em afinação A4 (440Hz), com envelope de attack/release para evitar picotado entre notas adjacentes. Dois motores de síntese, escolhíveis em tempo de execução (flag `-timbre`): **aditivo** (fundamental + harmônicos com peso decrescente — padrão) e **Karplus-Strong** (corda dedilhada, cada nota dedilha sua própria corda do zero).
 * **Pipeline de Áudio Multiplataforma:** Reprodução de amostras PCM em tempo real via **Oto v3** (`github.com/ebitengine/oto/v3`).
 * **Camada de UI Desacoplada:** Interface `Renderer` no pacote `pkg/ui` pronta para suportar interfaces de terminal (TUI) e interfaces gráficas (GUI).
@@ -55,13 +55,14 @@ PioKe é uma engine de karaokê e sintetizador de acordes em tempo real, leve e 
 │   └── sample.json        # Arquivo de exemplo de música (Evidências)
 ├── pkg/
 │   ├── audio/             # Gerenciamento do dispositivo de áudio (Oto v3)
+│   ├── cli/               # Linha de comando compartilhada pelos pontos de entrada
 │   ├── engine/            # Motor de reprodução e emissão de eventos
 │   ├── model/             # Estruturas de dados (Song, TimelineEvent, Metadata)
-│   ├── parser/            # Leitor e validador de arquivos JSON/YAML
+│   ├── parser/            # Leitor e validador de arquivos JSON/YAML/MusicXML
 │   ├── playback/          # Orquestra a reprodução ao vivo + gravação opcional do microfone
 │   ├── scoring/           # Avaliação de canto: detecção de pitch (YIN) e pontuação nota-a-nota
-│   ├── synth/             # Sintetizador ADSR e cálculo de frequências
-│   └── ui/                # Abstração da UI e renderizador de terminal
+│   ├── synth/             # Síntese aditiva e Karplus-Strong, acordes e mixagem
+│   └── ui/                # Abstração da UI, com terminal (tui) e janela gráfica (gui)
 ├── doc.md                 # Documentação e especificação do projeto
 ├── tasks.md               # Roadmap de tarefas e implementação
 ├── go.mod                 # Dependências do Go
@@ -101,7 +102,8 @@ PioKe é uma engine de karaokê e sintetizador de acordes em tempo real, leve e 
 ## 💻 Como Executar
 
 ### Pré-requisitos
-* **Go 1.21** ou superior instalado.
+* **Go 1.25** ou superior instalado.
+* Compilador C (`gcc`) com CGO habilitado. No Linux, também os pacotes de desenvolvimento de áudio e vídeo: `sudo apt install libasound2-dev libgl1-mesa-dev libxrandr-dev libxcursor-dev libxinerama-dev libxi-dev libxxf86vm-dev`.
 * Dispositivo de saída de áudio configurado.
 
 ### Executando a Aplicação
@@ -120,7 +122,13 @@ go run main.go caminho/para/sua_musica.json
 Você também pode compilar e rodar a CLI diretamente:
 
 ```bash
-go run cmd/pioke-cli/main.go
+go run ./cmd/pioke-cli
+```
+
+Para abrir a interface gráfica, com seleção de músicas:
+
+```bash
+go run main.go -ui gui
 ```
 
 ### Flags
@@ -131,9 +139,9 @@ go run cmd/pioke-cli/main.go
 
   > **Cantando com caixa de som?** O microfone também capta a melodia guia, e ela pode contar como canto. Use fone de ouvido ou `-guide=false`. O comando `score` avisa quando a gravação parece conter só o guia, mas não separa o guia de uma voz cantando junto.
 
-* `-guide=false`: toca só o acompanhamento (ou os acordes, se a música não tiver acompanhamento), sem a melodia guia.
-
   > **Build com CGO:** a captura de microfone usa [`malgo`](https://github.com/gen2brain/malgo), que depende de CGO — é preciso ter um compilador C instalado (`gcc`) e `CGO_ENABLED=1` (padrão do Go quando há compilador disponível) para compilar o projeto. No Windows, uma forma simples de instalar: `winget install -e --id BrechtSanders.WinLibs.POSIX.UCRT` (adicione a pasta `mingw64\bin` da instalação ao PATH). No Raspberry Pi/Linux, o `gcc` costuma já estar disponível ou é um `apt install build-essential`.
+
+* `-guide=false`: toca só o acompanhamento (ou os acordes, se a música não tiver acompanhamento), sem a melodia guia.
 
 As flags podem vir em qualquer posição em relação ao caminho da música.
 
