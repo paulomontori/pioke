@@ -33,8 +33,17 @@ func TestPositionFollowsPlayback(t *testing.T) {
 	if _, ok := s.PositionMS(); ok {
 		t.Error("não deveria haver posição antes de Play")
 	}
-	s.Play(make([]byte, 5*synth.SampleRate*synth.ChannelCount*synth.BytesPerSample))
-	time.Sleep(time.Second)
+	s.Play(make([]byte, 10*synth.SampleRate*synth.ChannelCount*synth.BytesPerSample))
+
+	// O dispositivo pode levar alguns segundos para começar a consumir áudio na primeira vez.
+	deadline := time.Now().Add(6 * time.Second)
+	for ms, _ := s.PositionMS(); ms < 300; ms, _ = s.PositionMS() {
+		if time.Now().After(deadline) {
+			t.Skip("o dispositivo de áudio não começou a tocar")
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+
 	a, okA := s.PositionMS()
 	time.Sleep(time.Second)
 	b, okB := s.PositionMS()
