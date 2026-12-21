@@ -62,7 +62,7 @@ func startRecording(record bool) (*audio.MicRecorder, time.Time) {
 
 // finishRecording para a captura e salva o WAV + metadados em recordings/.
 // opts.SongFile vai nos metadados pra permitir recarregar a timeline esperada depois.
-func finishRecording(rec *audio.MicRecorder, recordStart, playbackStart time.Time, s *model.Song, opts Options) {
+func finishRecording(rec *audio.MicRecorder, recordStart time.Time, offsetMS int64, s *model.Song, opts Options) {
 	if rec == nil {
 		return
 	}
@@ -97,7 +97,7 @@ func finishRecording(rec *audio.MicRecorder, recordStart, playbackStart time.Tim
 		SampleRate:         synth.SampleRate,
 		Channels:           1,
 		RecordingStartedAt: recordStart.Format(time.RFC3339),
-		PlaybackOffsetMS:   playbackStart.Sub(recordStart).Milliseconds(),
+		PlaybackOffsetMS:   offsetMS,
 	}
 	metaBytes, err := json.MarshalIndent(meta, "", "  ")
 	if err != nil {

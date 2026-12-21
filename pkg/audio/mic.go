@@ -11,6 +11,8 @@ import (
 // MicRecorder captura áudio do microfone padrão em PCM mono 16-bit, acumulando em memória a
 // partir do instante em que NewMicRecorder retorna, até Stop ser chamado.
 type MicRecorder struct {
+	sampleRate int
+
 	ctx    *malgo.AllocatedContext
 	device *malgo.Device
 
@@ -26,7 +28,7 @@ func NewMicRecorder(sampleRate int) (*MicRecorder, error) {
 		return nil, fmt.Errorf("erro ao inicializar contexto de áudio: %w", err)
 	}
 
-	r := &MicRecorder{ctx: ctx}
+	r := &MicRecorder{ctx: ctx, sampleRate: sampleRate}
 
 	deviceConfig := malgo.DefaultDeviceConfig(malgo.Capture)
 	deviceConfig.Capture.Format = malgo.FormatS16
@@ -67,6 +69,14 @@ func (r *MicRecorder) SetPaused(paused bool) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.paused = paused
+}
+
+// PositionMS retorna quantos milissegundos já foram gravados.
+func (r *MicRecorder) PositionMS() int64 {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	const bytesPerSample = 2
+	return int64(r.buf.Len()/bytesPerSample) * 1000 / int64(r.sampleRate)
 }
 
 // Stop encerra a captura e libera o dispositivo, retornando o PCM mono 16-bit gravado até aqui.

@@ -50,6 +50,10 @@ type Session struct {
 
 	recordStart, playbackStart time.Time
 
+	// lateStart percebe se o som demorou a começar. Só forwardEvents mexe nele, e só se lê depois
+	// que done fecha.
+	lateStart lateStart
+
 	pauseMu   sync.Mutex
 	countdown chan struct{} // fechado para cancelar a contagem em andamento; nil fora dela
 
@@ -134,6 +138,14 @@ func (s *Session) showCountdownLocked(n int) {
 	}
 }
 
+// recordingOffsetMS retorna o ponto da gravação que corresponde ao início da música.
+func (s *Session) recordingOffsetMS() int64 {
+	if s.lateStart.found {
+		return s.lateStart.offsetMS
+	}
+	return s.playbackStart.Sub(s.recordStart).Milliseconds()
+}
+
 // forwardEvents repassa ao renderer os eventos do motor e a contagem da volta da pausa, até o motor
 // encerrar. Tudo passa por aqui para o renderer nunca receber os dois fora de ordem.
 func (s *Session) forwardEvents(events <-chan model.PlaybackEvent, renderer ui.Renderer) {
@@ -148,8 +160,15 @@ func (s *Session) forwardEvents(events <-chan model.PlaybackEvent, renderer ui.R
 			last.Current = ev.ActiveEvent
 			last.Position = ev.CurrentTimeMS
 			last.Paused = ev.State == model.PAUSED
-			if !last.Paused {
+			if last.Paused {
+				s.lateStart.pause()
+			} else {
 				last.Countdown = 0
+				if s.mic != nil {
+					if pos, ok := s.synth.PositionMS(); ok {
+						s.lateStart.observe(time.Now(), pos, s.mic.PositionMS())
+					}
+				}
 			}
 		case n := <-s.countdownTicks:
 			last.Paused = true
@@ -170,7 +189,7 @@ func (s *Session) Stop() {
 		s.eng.Stop()
 		s.synth.Stop()
 		<-s.done
-		finishRecording(s.mic, s.recordStart, s.playbackStart, s.song, s.opts)
+		finishRecording(s.mic, s.recordStart, s.recordingOffsetMS(), s.song, s.opts)
 	})
 }
 
