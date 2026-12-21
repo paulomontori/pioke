@@ -44,6 +44,10 @@ type SelectScreen struct {
 	selected     int
 	scrollOffset int
 
+	// última posição conhecida do mouse (ver PointAt)
+	mouseX, mouseY int
+	mouseSeen      bool
+
 	timbre synth.Timbre
 	fonts  *Fonts
 }
@@ -153,6 +157,23 @@ func (s *SelectScreen) HitTest(x, y int) int {
 	return row
 }
 
+// PointAt atualiza a seleção a partir do mouse em (x, y) e informa se o clique confirmou uma
+// música. Só passar o mouse seleciona a linha, mas um mouse parado não mexe na seleção: senão ele
+// desfaria, a cada frame, o que a pessoa escolheu pelas setas.
+func (s *SelectScreen) PointAt(x, y int, clicked bool) bool {
+	moved := s.mouseSeen && (x != s.mouseX || y != s.mouseY)
+	s.mouseX, s.mouseY, s.mouseSeen = x, y, true
+	if !moved && !clicked {
+		return false
+	}
+	row := s.HitTest(x, y)
+	if row < 0 {
+		return false
+	}
+	s.selected = row
+	return clicked
+}
+
 // Update lê teclado e mouse; retorna a música escolhida quando o usuário confirma a seleção (Enter
 // ou clique em uma linha), e nil em qualquer outro caso (inclusive quando só o timbre foi trocado).
 func (s *SelectScreen) Update() *song.SongMetadata {
@@ -170,11 +191,8 @@ func (s *SelectScreen) Update() *song.SongMetadata {
 	}
 
 	mx, my := ebiten.CursorPosition()
-	if row := s.HitTest(mx, my); row >= 0 {
-		s.selected = row
-		if inpututil.IsMouseButtonJustPressed(ebiten.MouseButtonLeft) {
-			return s.Confirm()
-		}
+	if s.PointAt(mx, my, inpututil.IsMouseButtonJustPressed(ebiten.MouseButtonLeft)) {
+		return s.Confirm()
 	}
 
 	if inpututil.IsKeyJustPressed(ebiten.KeyEnter) {

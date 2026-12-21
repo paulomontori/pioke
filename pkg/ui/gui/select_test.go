@@ -168,3 +168,29 @@ func TestTruncateToWidthShrinksLongStrings(t *testing.T) {
 		t.Errorf("texto truncado ainda excede maxWidth: %q", got)
 	}
 }
+
+func TestIdleMouseDoesNotOverrideKeyboard(t *testing.T) {
+	items := []song.SongMetadata{{Title: "A"}, {Title: "B"}, {Title: "C"}}
+	s := NewSelectScreen(items, synth.TimbreAdditive)
+	const x, y = 100, selectListStartY + 5 // sobre a primeira linha
+
+	s.PointAt(x, y, false)
+	s.MoveSelection(2)
+	s.PointAt(x, y, false)
+	if s.selected != 2 {
+		t.Errorf("mouse parado mudou a seleção para %d", s.selected)
+	}
+
+	s.PointAt(x, y+rowHeight, false)
+	if s.selected != 1 {
+		t.Errorf("mover o mouse deveria selecionar a linha 1, obtido %d", s.selected)
+	}
+
+	s.MoveSelection(1)
+	if !s.PointAt(x, y+rowHeight, true) || s.selected != 1 {
+		t.Errorf("clique com o mouse parado deveria confirmar a linha 1, obtido %d", s.selected)
+	}
+	if s.PointAt(x, 5, true) {
+		t.Error("clique fora da lista não deveria confirmar")
+	}
+}
