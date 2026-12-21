@@ -61,6 +61,9 @@ func TestPlayOrder(t *testing.T) {
 		{"D.C. al Fine", "- F - D", []int{0, 1, 2, 3, 0, 1}},
 		{"D.C. não refaz repetições", "[ 1] 2F D", []int{0, 1, 0, 2, 3, 0, 2}},
 		{"D.S. al Coda", "- S t d C -", []int{0, 1, 2, 3, 1, 2, 4, 5}},
+		// Refrão com três finais, Fine no refrão e uma estrofe por passagem (como em "Je te veux").
+		{"casas em dois grupos com Fine", "[ 1 2 3 F 1] 2]", []int{0, 1, 4, 5, 0, 2, 4, 6, 0, 3, 4}},
+		{"Fine antes da última casa", "[ F 1] 2 -", []int{0, 1, 2, 0, 1, 3, 4}},
 		{"repetição depois da Coda", "S t d C[ ] -", []int{0, 1, 2, 0, 1, 3, 4, 3, 4, 5}},
 	}
 	for _, tt := range tests {
@@ -164,6 +167,17 @@ func TestVersesFollowRepeats(t *testing.T) {
 	}
 }
 
+func TestElidedSyllables(t *testing.T) {
+	for want, l := range map[string]mxLyric{
+		"que é": {Texts: []string{"que \u035C é"}},
+		"de o":  {Texts: []string{"de", "o"}},
+	} {
+		if got := l.text(); got != want {
+			t.Errorf("%q, esperado %q", got, want)
+		}
+	}
+}
+
 func TestTempoFromMetronomeAndMidMeasureChange(t *testing.T) {
 	s := parseScore(t, []string{"Voz",
 		`<attributes><divisions>1</divisions></attributes>` +
@@ -205,6 +219,18 @@ func TestChordSymbolsBecomeAccompaniment(t *testing.T) {
 	s = parseScore(t, []string{"Voz", fourFour + c + xmlNote("C", "5", "4", "")}, []string{"Baixo", xmlNote("C", "2", "4", "")})
 	if got := pitches(s.Timeline[0].Accompaniment); !slices.Equal(got, []string{"C2"}) {
 		t.Errorf("acompanhamento = %v", got)
+	}
+}
+
+func TestTitleAndArtistChoice(t *testing.T) {
+	const note = `<part id="A"><measure><note><pitch><step>C</step><octave>4</octave></pitch><duration>1</duration></note></measure></part>`
+	s, err := parseMusicXMLBytes([]byte(`<score-partwise><work><work-title>Op.52</work-title></work><movement-title>Ave Maria</movement-title>`+
+		`<identification><creator type="arranger">Transcrito por Fulano</creator><creator type="composer">Franz Schubert</creator></identification>`+note+`</score-partwise>`), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s.Title != "Ave Maria" || s.Artist != "Franz Schubert" {
+		t.Errorf("título %q, artista %q", s.Title, s.Artist)
 	}
 }
 

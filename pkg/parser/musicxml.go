@@ -141,7 +141,8 @@ func parseMusicXMLBytes(data []byte, fallbackTitle string) (*model.Song, error) 
 	}
 
 	s := &model.Song{
-		Title:  collapseWhitespace(firstNonEmpty(doc.Work.WorkTitle, doc.MovementTitle, fallbackTitle)),
+		// Quando há os dois, <movement-title> é a música e <work-title> a coleção (ex: "Op.52").
+		Title:  collapseWhitespace(firstNonEmpty(doc.MovementTitle, doc.Work.WorkTitle, fallbackTitle)),
 		Artist: collapseWhitespace(doc.Identification.creatorName()),
 	}
 	buildTimeline(s, doc)
@@ -340,12 +341,12 @@ type mxCreator struct {
 	Name string `xml:",chardata"`
 }
 
-// creatorName escolhe o(a) compositor(a)/artista mais relevante para exibição; cai para o
-// primeiro <creator> encontrado se nenhum tipo reconhecido existir.
+// creatorName escolhe o crédito mais relevante para exibição: compositor, depois letrista, depois
+// arranjador; sem nenhum deles, o primeiro <creator>.
 func (id mxIdentification) creatorName() string {
-	for _, c := range id.Creators {
-		if c.Type == "composer" || c.Type == "lyricist" || c.Type == "arranger" {
-			if name := strings.TrimSpace(c.Name); name != "" {
+	for _, kind := range []string{"composer", "lyricist", "arranger"} {
+		for _, c := range id.Creators {
+			if name := strings.TrimSpace(c.Name); c.Type == kind && name != "" {
 				return name
 			}
 		}
@@ -597,7 +598,13 @@ type mxLyric struct {
 	Texts    []string `xml:"text"`
 }
 
-func (l mxLyric) text() string { return strings.TrimSpace(strings.Join(l.Texts, " ")) }
+// elisionMarks são os arcos usados para ligar duas sílabas cantadas na mesma nota ("que͜é"). Não
+// existem em boa parte das fontes e apareceriam como um quadrado na tela.
+var elisionMarks = strings.NewReplacer("\u035C", " ", "\u0361", " ", "\u203F", " ")
+
+func (l mxLyric) text() string {
+	return collapseWhitespace(elisionMarks.Replace(strings.Join(l.Texts, " ")))
+}
 
 // mxlContainer decodifica META-INF/container.xml, o manifesto que aponta para o documento
 // MusicXML principal dentro de um arquivo .mxl.
