@@ -66,6 +66,10 @@ func (a *App) Run() error {
 }
 
 func (a *App) Update() error {
+	// Só no instante em que a tecla desce: segurar F11 não pode ficar alternando a cada frame.
+	if inpututil.IsKeyJustPressed(ebiten.KeyF11) {
+		ebiten.SetFullscreen(!ebiten.IsFullscreen())
+	}
 	switch a.state {
 	case screenSelect:
 		a.updateSelect()
@@ -106,8 +110,6 @@ func (a *App) updatePlayback() {
 		return
 	default:
 	}
-
-	_ = a.player.Update()
 }
 
 // backToSelect para a reprodução em andamento (se houver) e volta pra tela de seleção.

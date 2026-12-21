@@ -14,7 +14,6 @@ type GUIRenderer struct {
 	activeEvent *model.TimelineEvent
 	positionMS  int64
 	view        *View
-	fullscreen  bool
 }
 
 func NewGUIRenderer() *GUIRenderer {
@@ -48,15 +47,6 @@ func (g *GUIRenderer) RenderTick(event ui.PlaybackEvent) error {
 	return nil
 }
 
-func (g *GUIRenderer) Update() error {
-	// Alterna tela cheia com F11
-	if ebiten.IsKeyPressed(ebiten.KeyF11) {
-		g.fullscreen = !g.fullscreen
-		ebiten.SetFullscreen(g.fullscreen)
-	}
-	return nil
-}
-
 func (g *GUIRenderer) Draw(screen *ebiten.Image) {
 	g.mu.Lock()
 	song := g.song
@@ -67,17 +57,8 @@ func (g *GUIRenderer) Draw(screen *ebiten.Image) {
 	g.view.Render(screen, song, active, pos)
 }
 
-func (g *GUIRenderer) Layout(outsideWidth, outsideHeight int) (int, int) {
-	return 1280, 720
-}
-
-func (g *GUIRenderer) Run() error {
-	return ebiten.RunGame(g)
-}
-
 func (g *GUIRenderer) Close() error {
 	return nil
 }
 
 var _ ui.Renderer = (*GUIRenderer)(nil)
-var _ ebiten.Game = (*GUIRenderer)(nil)
