@@ -16,6 +16,7 @@ import (
 
 	"pioke/pkg/audio"
 	"pioke/pkg/model"
+	"pioke/pkg/scoring"
 	"pioke/pkg/synth"
 )
 
@@ -60,18 +61,37 @@ func startRecording(record bool) (*audio.MicRecorder, time.Time) {
 	return rec, time.Now()
 }
 
-// finishRecording para a captura e salva o WAV + metadados em recordings/.
-// opts.SongFile vai nos metadados pra permitir recarregar a timeline esperada depois.
-func finishRecording(rec *audio.MicRecorder, recordStart time.Time, offsetMS int64, s *model.Song, opts Options) {
+// Recording é o canto gravado durante uma música, pronto para ser avaliado.
+type Recording struct {
+	Song     *model.Song
+	PCM      []byte // mono, 16 bits, synth.SampleRate
+	OffsetMS int64  // ver RecordingMeta.PlaybackOffsetMS
+}
+
+// Score avalia a gravação no nível de dificuldade informado. Pode levar alguns segundos: não chame
+// no loop de uma interface gráfica.
+func (r *Recording) Score(preset scoring.ScoringPreset) scoring.Result {
+	return scoring.Score(r.Song, r.PCM, synth.SampleRate, r.OffsetMS, preset)
+}
+
+// finishRecording para a captura, salva o WAV + metadados em recordings/ e retorna a gravação, ou
+// nil se nada foi gravado. Um erro ao salvar não impede a avaliação.
+func finishRecording(rec *audio.MicRecorder, recordStart time.Time, offsetMS int64, s *model.Song, opts Options) *Recording {
 	if rec == nil {
-		return
+		return nil
 	}
 	pcm := rec.Stop()
 	if len(pcm) == 0 {
 		fmt.Println("\n[gravação] nenhum áudio foi captado do microfone.")
-		return
+		return nil
 	}
+	saveRecording(pcm, recordStart, offsetMS, s, opts)
+	return &Recording{Song: s, PCM: pcm, OffsetMS: offsetMS}
+}
 
+// saveRecording salva o WAV + metadados. opts.SongFile vai nos metadados pra permitir recarregar a
+// timeline esperada depois.
+func saveRecording(pcm []byte, recordStart time.Time, offsetMS int64, s *model.Song, opts Options) {
 	if err := os.MkdirAll("recordings", 0o755); err != nil {
 		fmt.Printf("\n[gravação] erro ao criar diretório recordings/: %v\n", err)
 		return
@@ -117,7 +137,7 @@ func finishRecording(rec *audio.MicRecorder, recordStart time.Time, offsetMS int
 
 // enforceRecordingLimit mantém no máximo maxRecordings gravações no diretório dir, apagando as
 // mais antigas (por data de modificação do .wav) quando o limite é excedido. Cada gravação é um
-// par <base>.wav + <base>.json com o mesmo nome base (ver finishRecording); os dois arquivos do
+// par <base>.wav + <base>.json com o mesmo nome base (ver saveRecording); os dois arquivos do
 // par são sempre removidos juntos.
 func enforceRecordingLimit(dir string) {
 	entries, err := os.ReadDir(dir)

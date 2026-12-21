@@ -1,0 +1,125 @@
+package gui
+
+import (
+	"fmt"
+	"image/color"
+
+	"github.com/hajimehoshi/ebiten/v2"
+	"github.com/hajimehoshi/ebiten/v2/text/v2"
+	"github.com/hajimehoshi/ebiten/v2/vector"
+
+	"pioke/pkg/scoring"
+)
+
+const (
+	resultScoreY     = 190
+	resultHeadlineY  = 285
+	resultBarsY      = 345
+	resultBarStep    = 44
+	resultBarX       = 480
+	resultBarW       = 400
+	resultPassagesY  = 510
+	resultPassageGap = 62
+)
+
+var (
+	ColorGood = color.RGBA{R: 90, G: 210, B: 130, A: 255}
+	ColorWeak = color.RGBA{R: 240, G: 140, B: 90, A: 255}
+)
+
+// ResultScreen mostra a nota de quem cantou, no fim da música.
+type ResultScreen struct {
+	fonts  *Fonts
+	title  string
+	result scoring.Result
+
+	best, worst  scoring.Passage
+	showPassages bool
+}
+
+func NewResultScreen(fonts *Fonts, title string) *ResultScreen {
+	return &ResultScreen{fonts: fonts, title: title}
+}
+
+// SetResult define a avaliação a mostrar.
+func (r *ResultScreen) SetResult(result scoring.Result) {
+	r.result = result
+	r.best, r.worst, r.showPassages = result.BestAndWorst()
+}
+
+// headline resume a nota em uma frase.
+func headline(score float64) string {
+	switch {
+	case score >= 90:
+		return "Show! Você arrasou!"
+	case score >= 70:
+		return "Mandou muito bem!"
+	case score >= 50:
+		return "Boa! Dá para ir mais longe."
+	default:
+		return "Valeu! Tente de novo que melhora."
+	}
+}
+
+// problemMessage explica por que não há nota para mostrar, ou retorna "" quando há.
+func problemMessage(v scoring.Verdict) (title, hint string) {
+	switch v {
+	case scoring.VerdictNoMelody:
+		return "Sem nota desta vez", "Esta música não tem a melodia cadastrada para comparar."
+	case scoring.VerdictNoVoice:
+		return "Não ouvi sua voz", "Confira se o microfone certo está ligado."
+	case scoring.VerdictGuideOnly:
+		return "Só ouvi a melodia guia", "O microfone captou a caixa de som. Use fone ou abra com -guide=false."
+	default:
+		return "", ""
+	}
+}
+
+func (r *ResultScreen) Draw(screen *ebiten.Image) {
+	screen.Fill(ColorBackground)
+	const center = float64(screenWidth) / 2
+	centered := func(s string, face *text.GoTextFace, col color.Color, y float64) {
+		drawTextAt(screen, truncateToWidth(s, face, lyricAreaMaxWidth), face, col, center, y, text.AlignCenter, text.AlignCenter)
+	}
+
+	centered(r.title, r.fonts.Preview, ColorHeader, 70)
+	centered("Enter: escolher outra música", r.fonts.Small, ColorProgressText, 690)
+
+	if title, hint := problemMessage(r.result.Verdict()); title != "" {
+		centered(title, r.fonts.Line, ColorCurrent, 310)
+		centered(hint, r.fonts.Preview, ColorHeader, 380)
+		return
+	}
+
+	centered(fmt.Sprintf("%.0f", r.result.FinalScore), r.fonts.Countdown, ColorCurrent, resultScoreY)
+	centered(headline(r.result.FinalScore), r.fonts.Preview, ColorSung, resultHeadlineY)
+
+	for i, bar := range []struct {
+		label string
+		score float64
+	}{
+		{"Afinação", r.result.PitchScore},
+		{"Ritmo", r.result.RhythmScore},
+		{"Notas cantadas", r.result.CoverageScore},
+	} {
+		y := float64(resultBarsY + i*resultBarStep)
+		drawTextAt(screen, bar.label, r.fonts.Header, ColorHeader, resultBarX-20, y, text.AlignEnd, text.AlignCenter)
+		vector.FillRect(screen, resultBarX, float32(y)-6, resultBarW, 12, ColorProgressTrack, false)
+		vector.FillRect(screen, resultBarX, float32(y)-6, float32(resultBarW*bar.score/100), 12, ColorProgressFill, false)
+		drawTextAt(screen, fmt.Sprintf("%.0f", bar.score), r.fonts.Header, ColorSung, resultBarX+resultBarW+20, y, text.AlignStart, text.AlignCenter)
+	}
+
+	if r.showPassages {
+		r.drawPassage(screen, "Melhor trecho", r.best, ColorGood, resultPassagesY)
+		r.drawPassage(screen, "Para melhorar", r.worst, ColorWeak, resultPassagesY+resultPassageGap)
+	}
+}
+
+func (r *ResultScreen) drawPassage(screen *ebiten.Image, label string, p scoring.Passage, col color.Color, y float64) {
+	lyric := p.Lyric
+	if lyric == "" {
+		lyric = "aos " + formatMS(p.StartMS)
+	}
+	drawTextAt(screen, fmt.Sprintf("%s (%.0f)", label, p.Score), r.fonts.Header, col, resultBarX-20, y, text.AlignEnd, text.AlignCenter)
+	drawTextAt(screen, truncateToWidth(lyric, r.fonts.Preview, screenWidth-sidePadding-resultBarX), r.fonts.Preview, ColorSung, resultBarX, y, text.AlignStart, text.AlignCenter)
+}

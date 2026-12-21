@@ -67,7 +67,11 @@ func runScore(args []string) {
 	}
 
 	result := scoring.Score(s, pcm, sampleRate, meta.PlaybackOffsetMS, preset)
-	printScoreReport(wavPath, meta, result)
+	title := meta.SongTitle
+	if title == "" {
+		title = wavPath
+	}
+	printScoreReport(title, result)
 }
 
 // loadRecordingMeta lê o .json de metadados salvo ao lado do .wav pelo modo -record (mesmo nome
@@ -88,13 +92,16 @@ func loadRecordingMeta(wavPath string) (playback.RecordingMeta, error) {
 // printScoreReport imprime o resultado da avaliação no terminal: pontuação final, os três
 // componentes que a compõem, e o detalhamento por nota (sílaba, se coberta, desvio de afinação em
 // cents e desvio de onset em ms).
-func printScoreReport(wavPath string, meta playback.RecordingMeta, result scoring.Result) {
-	title := meta.SongTitle
-	if title == "" {
-		title = wavPath
-	}
-
+func printScoreReport(title string, result scoring.Result) {
 	fmt.Printf("\n%s — nível %s\n", title, result.Preset.Name)
+	switch result.Verdict() {
+	case scoring.VerdictNoMelody:
+		fmt.Println("Esta música não tem a melodia cadastrada, então não dá para avaliar o canto.")
+		return
+	case scoring.VerdictNoVoice:
+		fmt.Println("Nenhuma voz foi captada. Confira se o microfone certo está ligado.")
+		return
+	}
 	fmt.Printf("Pontuação final: %.0f/100\n", result.FinalScore)
 	fmt.Printf("  Afinação:  %5.1f  (peso %.0f%%)\n", result.PitchScore, result.Preset.WeightPitch)
 	fmt.Printf("  Ritmo:     %5.1f  (peso %.0f%%)\n", result.RhythmScore, result.Preset.WeightRhythm)
@@ -105,8 +112,9 @@ func printScoreReport(wavPath string, meta playback.RecordingMeta, result scorin
 		fmt.Println("Essa nota não é confiável. Use fone de ouvido ou grave com -guide=false.")
 	}
 
-	if len(result.Notes) == 0 {
-		return
+	if best, worst, ok := result.BestAndWorst(); ok {
+		fmt.Printf("\nMelhor trecho:  %q (%.0f)\n", best.Lyric, best.Score)
+		fmt.Printf("Para melhorar:  %q (%.0f)\n", worst.Lyric, worst.Score)
 	}
 
 	fmt.Println("\nDetalhamento por nota (* = começo mais tolerante):")

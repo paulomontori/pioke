@@ -150,6 +150,16 @@ go run main.go -ui gui
 
 As flags podem vir em qualquer posição em relação ao caminho da música.
 
+### Sua nota
+
+Cantando com `-record`, a nota aparece quando a música termina: na janela gráfica, uma tela com a pontuação e os melhores e piores trechos; no terminal, o relatório completo. Ela não aparece se a música for interrompida no meio.
+
+* `-level easy|medium|hard`: nível de dificuldade da nota (padrão `medium`).
+
+```bash
+go run main.go -ui gui -record -level easy
+```
+
 ### Subcomando `score`
 
 Avalia uma gravação feita com `-record` contra a melodia de referência da música original: pontuação de afinação (com detecção de pitch YIN), ritmo e cobertura, além do detalhamento nota-a-nota.

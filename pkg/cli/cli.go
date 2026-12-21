@@ -11,6 +11,7 @@ import (
 
 	"pioke/pkg/cliflags"
 	"pioke/pkg/playback"
+	"pioke/pkg/scoring"
 	"pioke/pkg/song"
 	"pioke/pkg/synth"
 	"pioke/pkg/ui/gui"
@@ -54,6 +55,7 @@ type playConfig struct {
 	ui         string
 	outputFile string
 	opts       playback.Options
+	preset     scoring.ScoringPreset
 }
 
 func parsePlayArgs(args []string, output io.Writer) (playConfig, error) {
@@ -63,6 +65,7 @@ func parsePlayArgs(args []string, output io.Writer) (playConfig, error) {
 	timbreName := fs.String("timbre", "", "Timbre de síntese: additive (padrão, harmônicos aditivos) ou karplus (corda dedilhada)")
 	record := fs.Bool("record", false, "Grava o microfone durante a reprodução (salvo em recordings/), para avaliar a qualidade do canto depois")
 	guide := fs.Bool("guide", true, "Toca a melodia guia; use -guide=false para gravar com caixa de som, sem o guia vazar no microfone")
+	level := fs.String("level", "medium", "Nível de dificuldade da nota mostrada depois de cantar com -record: easy, medium ou hard")
 	uiName := fs.String("ui", uiTUI, "Interface: tui (terminal) ou gui (janela gráfica com seleção de músicas)")
 	fs.Usage = func() {
 		fmt.Fprintln(output, "uso: pioke [flags] [musica]\n     pioke score <gravacao.wav> [flags]")
@@ -77,11 +80,16 @@ func parsePlayArgs(args []string, output io.Writer) (playConfig, error) {
 	if err != nil {
 		return playConfig{}, err
 	}
+	preset, err := scoring.PresetByName(*level)
+	if err != nil {
+		return playConfig{}, err
+	}
 
 	cfg := playConfig{
 		ui:         *uiName,
 		outputFile: *out,
 		opts:       playback.Options{Timbre: timbre, Record: *record, NoGuide: !*guide, SongFile: defaultSong},
+		preset:     preset,
 	}
 	switch {
 	case cfg.ui != uiTUI && cfg.ui != uiGUI:
@@ -99,12 +107,17 @@ func parsePlayArgs(args []string, output io.Writer) (playConfig, error) {
 
 func play(cfg playConfig) error {
 	if cfg.ui == uiGUI {
-		return gui.NewApp(songsDir, cfg.opts).Run()
+		return gui.NewApp(songsDir, cfg.opts, cfg.preset).Run()
 	}
 
 	s, err := song.LoadSong(cfg.opts.SongFile)
 	if err != nil {
 		return fmt.Errorf("erro ao carregar a música %s: %w", cfg.opts.SongFile, err)
 	}
-	return playback.Run(s, tui.NewTUI(), cfg.outputFile, cfg.opts)
+	recording, err := playback.Run(s, tui.NewTUI(), cfg.outputFile, cfg.opts)
+	if recording != nil {
+		fmt.Println("\nCalculando sua nota...")
+		printScoreReport(s.Title, recording.Score(cfg.preset))
+	}
+	return err
 }
