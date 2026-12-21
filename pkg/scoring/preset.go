@@ -1,6 +1,9 @@
 package scoring
 
-import "fmt"
+import (
+	"fmt"
+	"strings"
+)
 
 // OctaveErrorMode controla como um erro de oitava (cantar a mesma nota uma ou mais oitavas acima
 // ou abaixo do alvo) é tratado na pontuação de afinação de uma nota.
@@ -98,7 +101,7 @@ var (
 // PresetByName resolve "easy", "medium" ou "hard" (case-insensitive) para o ScoringPreset
 // correspondente.
 func PresetByName(name string) (ScoringPreset, error) {
-	switch name {
+	switch strings.ToLower(name) {
 	case "easy":
 		return PresetEasy, nil
 	case "medium":

@@ -218,7 +218,7 @@ func TestScore_PlaybackOffsetAlignsTimeline(t *testing.T) {
 }
 
 func TestPresetByName(t *testing.T) {
-	for _, name := range []string{"easy", "medium", "hard"} {
+	for _, name := range []string{"easy", "medium", "hard", "HARD"} {
 		if _, err := PresetByName(name); err != nil {
 			t.Errorf("PresetByName(%q) retornou erro inesperado: %v", name, err)
 		}

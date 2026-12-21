@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"pioke/pkg/audio"
+	"pioke/pkg/cliflags"
 	"pioke/pkg/playback"
 	"pioke/pkg/scoring"
 	"pioke/pkg/song"
@@ -27,13 +28,12 @@ func runScore(args []string) {
 		fmt.Fprintln(os.Stderr, "uso: pioke-cli score <gravacao.wav> [-level easy|medium|hard] [-song musica.yaml]")
 		fs.PrintDefaults()
 	}
-	_ = fs.Parse(args)
-
-	if fs.NArg() < 1 {
+	positional, err := cliflags.ParseInterspersed(fs, args)
+	if err != nil || len(positional) != 1 {
 		fs.Usage()
 		os.Exit(1)
 	}
-	wavPath := fs.Arg(0)
+	wavPath := positional[0]
 
 	meta, err := loadRecordingMeta(wavPath)
 	if err != nil {
