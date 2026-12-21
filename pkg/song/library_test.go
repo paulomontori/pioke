@@ -107,3 +107,27 @@ timeline: []
 		t.Errorf("Título esperado 'Test YAML Song', obtido '%s'", songYAML.Title)
 	}
 }
+
+// evidencias_2.json não informa tempos: sem a validação do parser, todos os eventos caíam em 0ms.
+func TestLoadSongFillsMissingTimesAndMetadata(t *testing.T) {
+	s, err := LoadSong(filepath.Join("..", "..", "songs", "evidencias_2.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s.Title != "Evidências" || s.BPM != 99 || s.Key != "E" || s.TimeSig != "4/4" {
+		t.Errorf("metadados não promovidos: %q bpm=%d tom=%q compasso=%q", s.Title, s.BPM, s.Key, s.TimeSig)
+	}
+	for i := 1; i < len(s.Timeline); i++ {
+		if s.Timeline[i].TimeMS <= s.Timeline[i-1].TimeMS {
+			t.Fatalf("evento %d em %dms não vem depois do anterior", i, s.Timeline[i].TimeMS)
+		}
+	}
+}
+
+func TestLoadSongRejectsInvalidTimestamp(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "ruim.yaml")
+	_ = os.WriteFile(path, []byte("title: X\ntimeline:\n  - timestamp: abc\n"), 0o644)
+	if _, err := LoadSong(path); err == nil {
+		t.Error("esperava erro para timestamp inválido")
+	}
+}

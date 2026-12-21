@@ -58,17 +58,18 @@ func validateAndProcessSong(s *model.Song) error {
 		return fmt.Errorf("metadado obrigatório 'title' está ausente")
 	}
 
-	// Obtém BPM
+	// Promove os demais metadados aninhados para a raiz, que é onde o resto do app os lê
+	if s.BPM == 0 {
+		s.BPM = s.Metadata.BPM
+	}
+	if s.Key == "" {
+		s.Key = s.Metadata.Key
+	}
+	if s.TimeSig == "" {
+		s.TimeSig = s.Metadata.TimeSig
+	}
 	bpm := s.BPM
-	if bpm == 0 {
-		bpm = s.Metadata.BPM
-	}
-
-	// Obtém Time Signature (Fórmula de Compasso)
 	timeSig := s.TimeSig
-	if timeSig == "" {
-		timeSig = s.Metadata.TimeSig
-	}
 
 	// Define batidas por compasso padrão (4/4)
 	beatsPerMeasure := 4
@@ -93,9 +94,10 @@ func validateAndProcessSong(s *model.Song) error {
 		event := &s.Timeline[i]
 		if event.TimeMS == 0 && event.Timestamp != "" {
 			d, err := parseTimestamp(event.Timestamp)
-			if err == nil {
-				event.TimeMS = d.Milliseconds()
+			if err != nil {
+				return fmt.Errorf("evento %d: timestamp %q: %w", i+1, event.Timestamp, err)
 			}
+			event.TimeMS = d.Milliseconds()
 		}
 	}
 

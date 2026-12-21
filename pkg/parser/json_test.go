@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-func TestLoadJSON(t *testing.T) {
+func TestParseSongEvidencias(t *testing.T) {
 	// Localiza o arquivo evidencias.json a partir da raiz do projeto ou diretório de testes
 	path := filepath.Join("..", "..", "songs", "evidencias.json")
 	if _, err := os.Stat(path); os.IsNotExist(err) {
@@ -14,9 +14,9 @@ func TestLoadJSON(t *testing.T) {
 		path = filepath.Join("songs", "evidencias.json")
 	}
 
-	song, err := LoadJSON(path)
+	song, err := ParseSong(path)
 	if err != nil {
-		t.Fatalf("Erro ao carregar LoadJSON: %v", err)
+		t.Fatalf("Erro ao carregar evidencias.json: %v", err)
 	}
 
 	if song.Title != "Evidências" {
@@ -41,8 +41,8 @@ func TestLoadJSON(t *testing.T) {
 	}
 }
 
-func TestLoadJSONInvalidPath(t *testing.T) {
-	_, err := LoadJSON("non_existent_file.json")
+func TestParseSongInvalidPath(t *testing.T) {
+	_, err := ParseSong("non_existent_file.json")
 	if err == nil {
 		t.Error("Esperava erro ao tentar carregar arquivo inexistente, obtido nil")
 	}

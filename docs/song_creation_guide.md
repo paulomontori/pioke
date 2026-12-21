@@ -128,4 +128,5 @@ timeline:
 1. **Validação do Título**: O campo `title` é obrigatório. Se um arquivo for criado sem título, a biblioteca do Pioke irá ignorá-lo automaticamente ao escanear a pasta.
 2. **Nomes de Acordes**: Utilize notação de cifra padrão (ex: `C`, `C#`, `Db`, `Dm`, `E`, `Em`, `G7`).
 3. **Ordenação Temporal**: Certifique-se de que os valores de `time_ms` estão em ordem crescente na lista `timeline`.
-4. **Fallback de Sílabas**: Se o campo `syllables` não for fornecido, o Pioke criará automaticamente uma sílaba única usando o texto do campo `lyric` e a duração total do evento.
+4. **Eventos sem Sílabas**: Se o campo `syllables` não for fornecido, o Pioke exibe o campo `lyric` durante todo o evento e toca o acorde de `chord`.
+5. **Tempos Ausentes**: Eventos sem `time_ms` nem `timestamp` começam no fim do evento anterior; sem `duration_ms`, a duração é inferida pelo próximo evento, pelo anterior ou por um compasso no BPM da música. Um `timestamp` inválido impede o carregamento.
