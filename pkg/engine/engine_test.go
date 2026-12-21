@@ -195,3 +195,23 @@ func TestEngineKeepsGoingWithoutClockReference(t *testing.T) {
 	}
 	eng.Stop()
 }
+
+// Um dispositivo de áudio que abre mas nunca toca não pode congelar a letra.
+func TestEngineIgnoresStalledClock(t *testing.T) {
+	eng := NewEngine(longSong())
+	eng.SetClock(func() (int64, bool) { return 0, true })
+	eng.Play()
+	defer eng.Stop()
+	go func() {
+		for range eng.Events() {
+		}
+	}()
+	time.Sleep(2 * time.Second)
+	if got := eng.Position(); got > maxDriftMS+100 {
+		t.Errorf("deveria esperar o áudio começar, mas já está em %dms", got)
+	}
+	time.Sleep(2 * time.Second)
+	if got := eng.Position(); got < 700 {
+		t.Errorf("letra congelada em %dms com o áudio travado", got)
+	}
+}

@@ -41,6 +41,9 @@ type Engine struct {
 	baseTime time.Time
 
 	clock Clock
+	// Último valor lido de clock e quando ele mudou, para perceber um clock travado.
+	clockPos     int64
+	clockMovedAt time.Time
 }
 
 // Clock informa a posição real da música em ms, tipicamente a do áudio que está tocando. ok é
@@ -49,6 +52,11 @@ type Clock func() (ms int64, ok bool)
 
 // maxDriftMS é a diferença para o Clock a partir da qual a posição é corrigida de uma vez.
 const maxDriftMS = 250
+
+// clockStallTimeout é quanto tempo o Clock pode ficar parado antes de ser ignorado. Dispositivos de
+// áudio levam até uns 2s para começar, e vale esperar por eles; mas um que não funciona nunca
+// avança, e aí a letra precisa seguir sozinha pelo relógio do sistema.
+const clockStallTimeout = 3 * time.Second
 
 // SetClock faz o motor acompanhar clock em vez de só o relógio do sistema, para a letra não se
 // afastar do áudio. Chame antes de Play.
@@ -67,6 +75,12 @@ func (e *Engine) syncToClockLocked() {
 	}
 	clockPos, ok := e.clock()
 	if !ok {
+		return
+	}
+	if clockPos != e.clockPos {
+		e.clockPos = clockPos
+		e.clockMovedAt = time.Now()
+	} else if time.Since(e.clockMovedAt) > clockStallTimeout {
 		return
 	}
 	drift := clockPos - e.currentPositionLocked()
@@ -122,6 +136,7 @@ func (e *Engine) Play() {
 	e.state = model.PLAYING
 	e.basePos = e.positionMS
 	e.baseTime = time.Now()
+	e.clockMovedAt = e.baseTime
 	e.stopChan = make(chan struct{})
 	e.runDone = make(chan struct{})
 

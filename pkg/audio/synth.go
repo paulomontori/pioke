@@ -92,10 +92,10 @@ func (s *Synth) Play(pcm []byte) {
 }
 
 // PositionMS retorna quantos milissegundos do PCM já saíram para o driver de áudio. ok é false
-// quando não há áudio tocando (sem dispositivo, ou o PCM já acabou), e aí a posição não serve de
+// quando não há áudio tocando (sem dispositivo, com o dispositivo em erro, ou o PCM já acabou), e aí a posição não serve de
 // referência de tempo.
 func (s *Synth) PositionMS() (ms int64, ok bool) {
-	if s.player == nil || !s.player.IsPlaying() {
+	if s.player == nil || s.ctx.Err() != nil || !s.player.IsPlaying() {
 		return 0, false
 	}
 	// O que o player leu mas ainda guarda no buffer não foi tocado.
