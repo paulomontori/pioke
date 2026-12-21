@@ -3,8 +3,10 @@ package audio
 import (
 	"bytes"
 	"fmt"
+	"io"
 	"os"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"pioke/pkg/synth"
@@ -21,7 +23,20 @@ import (
 type Synth struct {
 	ctx     *oto.Context
 	player  *oto.Player
+	source  *countingReader
 	enabled bool
+}
+
+// countingReader conta quantos bytes o player já leu do PCM.
+type countingReader struct {
+	r    io.Reader
+	read atomic.Int64
+}
+
+func (c *countingReader) Read(p []byte) (int, error) {
+	n, err := c.r.Read(p)
+	c.read.Add(int64(n))
+	return n, err
 }
 
 var audioDebug = os.Getenv("PIOKE_AUDIO_DEBUG") != ""
@@ -60,7 +75,8 @@ func (s *Synth) Play(pcm []byte) {
 		return
 	}
 
-	player := s.ctx.NewPlayer(bytes.NewReader(pcm))
+	s.source = &countingReader{r: bytes.NewReader(pcm)}
+	player := s.ctx.NewPlayer(s.source)
 	player.Play()
 	s.player = player
 
@@ -73,6 +89,19 @@ func (s *Synth) Play(pcm []byte) {
 			}
 		}()
 	}
+}
+
+// PositionMS retorna quantos milissegundos do PCM já saíram para o driver de áudio. ok é false
+// quando não há áudio tocando (sem dispositivo, ou o PCM já acabou), e aí a posição não serve de
+// referência de tempo.
+func (s *Synth) PositionMS() (ms int64, ok bool) {
+	if s.player == nil || !s.player.IsPlaying() {
+		return 0, false
+	}
+	// O que o player leu mas ainda guarda no buffer não foi tocado.
+	played := max(s.source.read.Load()-int64(s.player.BufferedSize()), 0)
+	const bytesPerSecond = synth.SampleRate * synth.ChannelCount * synth.BytesPerSample
+	return played * 1000 / bytesPerSecond, true
 }
 
 // Stop pausa a reprodução em andamento, se houver.

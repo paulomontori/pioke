@@ -39,6 +39,42 @@ type Engine struct {
 	// drift por contagem de ticks.
 	basePos  int64
 	baseTime time.Time
+
+	clock Clock
+}
+
+// Clock informa a posição real da música em ms, tipicamente a do áudio que está tocando. ok é
+// false quando não há referência disponível no momento.
+type Clock func() (ms int64, ok bool)
+
+// maxDriftMS é a diferença para o Clock a partir da qual a posição é corrigida de uma vez.
+const maxDriftMS = 250
+
+// SetClock faz o motor acompanhar clock em vez de só o relógio do sistema, para a letra não se
+// afastar do áudio. Chame antes de Play.
+func (e *Engine) SetClock(clock Clock) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	e.clock = clock
+}
+
+// syncToClockLocked aproxima a posição da informada pelo Clock. O áudio avança em blocos, então
+// seguir seu valor exato faria a letra andar aos trancos: diferenças pequenas são corrigidas aos
+// poucos, sobre o relógio do sistema, e só as grandes de uma vez.
+func (e *Engine) syncToClockLocked() {
+	if e.clock == nil {
+		return
+	}
+	clockPos, ok := e.clock()
+	if !ok {
+		return
+	}
+	drift := clockPos - e.currentPositionLocked()
+	if drift > maxDriftMS || drift < -maxDriftMS {
+		e.basePos += drift
+	} else {
+		e.basePos += drift / 20
+	}
 }
 
 // NewEngine cria uma nova instância de Engine para a música informada
@@ -99,7 +135,7 @@ func (e *Engine) Pause() {
 		e.mu.Unlock()
 		return
 	}
-	e.positionMS = e.currentPositionLocked()
+	e.positionMS = max(e.currentPositionLocked(), e.positionMS)
 	e.state = model.PAUSED
 	close(e.stopChan)
 	done := e.runDone
@@ -165,7 +201,8 @@ func (e *Engine) run(events chan<- model.PlaybackEvent, stop <-chan struct{}, do
 			e.mu.Unlock()
 			return
 		}
-		pos := e.currentPositionLocked()
+		e.syncToClockLocked()
+		pos := max(e.currentPositionLocked(), e.positionMS) // correções não fazem a letra voltar
 		e.positionMS = pos
 		e.mu.Unlock()
 

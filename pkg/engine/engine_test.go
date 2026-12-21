@@ -160,3 +160,38 @@ func TestEngineSeekWhilePlaying(t *testing.T) {
 	}
 	eng.Stop()
 }
+
+func TestEngineFollowsClock(t *testing.T) {
+	// Áudio que começou 200ms atrasado e corre 10% mais devagar que o relógio do sistema.
+	start := time.Now()
+	audio := func() int64 { return max(0, (time.Since(start).Milliseconds()-200)*9/10) }
+	eng := NewEngine(longSong())
+	eng.SetClock(func() (int64, bool) { return audio(), true })
+	eng.Play()
+
+	var last int64
+	for ev := range eng.Events() {
+		if ev.CurrentTimeMS < last {
+			t.Fatalf("tempo voltou: %d depois de %d", ev.CurrentTimeMS, last)
+		}
+		last = ev.CurrentTimeMS
+		if last > 1500 {
+			break
+		}
+	}
+	if diff := eng.Position() - audio(); diff < -60 || diff > 60 {
+		t.Errorf("letra %dms distante do áudio", diff)
+	}
+	eng.Stop()
+}
+
+func TestEngineKeepsGoingWithoutClockReference(t *testing.T) {
+	eng := NewEngine(longSong())
+	eng.SetClock(func() (int64, bool) { return 0, false })
+	eng.Play()
+	time.Sleep(100 * time.Millisecond)
+	if eng.Position() < 50 {
+		t.Errorf("posição parou em %dms sem referência de áudio", eng.Position())
+	}
+	eng.Stop()
+}

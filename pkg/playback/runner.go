@@ -56,6 +56,7 @@ func Start(s *model.Song, renderer ui.Renderer, pcm []byte, opts Options) (done 
 	audioSynth.Play(pcm)
 
 	eng := engine.NewEngine(s)
+	eng.SetClock(audioSynth.PositionMS) // a letra segue o áudio, não um relógio à parte
 	eng.Play()
 
 	events := eng.Events()
