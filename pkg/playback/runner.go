@@ -1,5 +1,5 @@
 // Package playback conduz a reprodução ao vivo de uma música (TUI + áudio) e, opcionalmente,
-// grava o resultado sintetizado em um arquivo WAV. É a lógica compartilhada usada por todos os
+// grava o resultado sintetizado em um arquivo MP3 ou WAV. É a lógica compartilhada usada por todos os
 // entrypoints de CLI do PioKe, para que não haja duas cópias divergentes do mesmo comportamento.
 package playback
 
@@ -247,8 +247,8 @@ func Start(s *model.Song, renderer ui.Renderer, pcm []byte, opts Options) *Sessi
 }
 
 // Run inicializa a TUI e a reprodução (ver Start) para a música informada. Bloqueia até o
-// encerramento da TUI. Se outputFile não for vazio, grava o mesmo áudio sintetizado em um arquivo
-// WAV ao final. Retorna o canto gravado, se houver (ver Session.FinishedRecording).
+// encerramento da TUI. Se outputFile não for vazio, grava o mesmo áudio sintetizado nele ao
+// final, em MP3 ou WAV conforme a extensão. Retorna o canto gravado, se houver (ver Session.FinishedRecording).
 func Run(s *model.Song, termUI *tui.TerminalUI, outputFile string, opts Options) (*Recording, error) {
 	var session *Session // definida antes de termUI.Run, que é quando teclas começam a chegar
 	termUI.OnTogglePause(func() { session.TogglePause() })
@@ -282,7 +282,7 @@ func Run(s *model.Song, termUI *tui.TerminalUI, outputFile string, opts Options)
 		return recording, nil
 	}
 
-	if err := audio.WriteWAV(outputFile, pcm, synth.SampleRate, synth.ChannelCount); err != nil {
+	if err := audio.Export(outputFile, pcm, synth.SampleRate, s.Title, s.Artist); err != nil {
 		return recording, fmt.Errorf("erro ao salvar arquivo de áudio: %w", err)
 	}
 	fmt.Printf("\nÁudio gravado com sucesso em: %s\n", outputFile)

@@ -24,6 +24,7 @@ func TestParsePlayArgs(t *testing.T) {
 		{"", playConfig{"tui", "", standard, scoring.PresetMedium}},
 		{"a.yaml -timbre karplus -record", playConfig{"tui", "", playback.Options{Timbre: synth.TimbreKarplus, Record: true, SongFile: "a.yaml"}, scoring.PresetMedium}},
 		{"-out=x.wav a.yaml", playConfig{"tui", "x.wav", with(func(o *playback.Options) { o.SongFile = "a.yaml" }), scoring.PresetMedium}},
+		{"-out musica a.yaml", playConfig{"tui", "musica.mp3", with(func(o *playback.Options) { o.SongFile = "a.yaml" }), scoring.PresetMedium}},
 		{"karplus -timbre karplus", playConfig{"tui", "", playback.Options{Timbre: synth.TimbreKarplus, SongFile: "karplus"}, scoring.PresetMedium}},
 		{"--ui gui -guide=false", playConfig{"gui", "", with(func(o *playback.Options) { o.NoGuide = true }), scoring.PresetMedium}},
 	}
@@ -38,7 +39,7 @@ func TestParsePlayArgs(t *testing.T) {
 		t.Errorf("-level hard = %+v (err %v)", got.preset, err)
 	}
 
-	for _, args := range []string{"-ui web", "-level impossivel", "-soundfont naoexiste.sf2", "-timbre flauta", "a.yaml b.yaml", "a.yaml -nope", "-ui gui -out x.wav"} {
+	for _, args := range []string{"-ui web", "-level impossivel", "-soundfont naoexiste.sf2", "-out x.ogg", "-timbre flauta", "a.yaml b.yaml", "a.yaml -nope", "-ui gui -out x.wav"} {
 		if _, err := parsePlayArgs(strings.Fields(args), io.Discard); err == nil {
 			t.Errorf("%q deveria dar erro", args)
 		}

@@ -154,7 +154,7 @@ Partituras no formato `.mscz` podem ser exportadas para MusicXML pelo [MuseScore
 
 * `-timbre real|additive|karplus`: escolhe o som. `real` (padrão) usa instrumentos gravados; `additive` é um sintetizador e `karplus` uma corda dedilhada simples. Os dois últimos preparam a música bem mais rápido, o que ajuda em computadores fracos. Ex: `go run main.go -timbre additive musica.mxl`.
 * `-soundfont arquivo.sf2`: troca os instrumentos embutidos, que são uma versão reduzida, por outro SoundFont General MIDI, como o [FluidR3 completo](https://packages.debian.org/stable/fluid-soundfont-gm).
-* `-out caminho.wav` — além de tocar ao vivo, grava o áudio sintetizado (com o timbre escolhido) em um arquivo WAV.
+* `-out musica.mp3`: além de tocar ao vivo, salva o áudio (com o timbre escolhido) quando a música termina. A extensão escolhe o formato: `.mp3` (256 kbps, com título e artista) para ouvir e compartilhar, ou `.wav` (sem compressão, cerca de 5 vezes maior) para editar. Sem extensão, sai em MP3.
 * `-record` — grava o microfone durante a reprodução (quem estiver cantando junto), salvando em `recordings/<música>_<data-hora>.wav` mais um `.json` com metadados (música, timbre, e o offset em ms entre o início da gravação e o início real da reprodução, pra alinhar com a timeline da música depois). Requer um microfone disponível no sistema; se a captura falhar, a música toca normalmente mesmo assim, só sem gravar. Avalie a gravação depois com o subcomando `score` (abaixo). No máximo 10 gravações são mantidas em `recordings/` — ao salvar uma nova além do limite, as mais antigas (por data de modificação) são apagadas automaticamente.
 
   > **Cantando com caixa de som?** O microfone também capta a música, e ela pode atrapalhar a nota. Use fone de ouvido ou cante perto do microfone. O PioKe avisa quando a gravação parece ter só o som da caixa, sem ninguém cantando, mas não separa a caixa de uma voz cantando junto.
@@ -196,4 +196,4 @@ go run ./cmd/pioke-cli score recordings/minha-musica_20260812-140750.wav -level 
 
 Este projeto está sob a licença **GNU General Public License v3.0 (GPLv3)**. Veja o arquivo `LICENSE` para mais detalhes.
 
-Os instrumentos embutidos são uma seleção do SoundFont **Fluid R3 GM**, de Frank Wen, sob a licença MIT (ver [`pkg/soundfont/LICENSE-FluidR3.txt`](pkg/soundfont/LICENSE-FluidR3.txt)), tocados com a biblioteca [go-meltysynth](https://github.com/sinshu/go-meltysynth) (MIT).
+Os instrumentos embutidos são uma seleção do SoundFont **Fluid R3 GM**, de Frank Wen, sob a licença MIT (ver [`pkg/soundfont/LICENSE-FluidR3.txt`](pkg/soundfont/LICENSE-FluidR3.txt)), tocados com a biblioteca [go-meltysynth](https://github.com/sinshu/go-meltysynth) (MIT). A exportação em MP3 usa a [shine-mp3](https://github.com/braheezy/shine-mp3) (LGPL).

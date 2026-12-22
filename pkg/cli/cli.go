@@ -9,6 +9,7 @@ import (
 	"io"
 	"os"
 
+	"pioke/pkg/audio"
 	"pioke/pkg/cliflags"
 	"pioke/pkg/playback"
 	"pioke/pkg/scoring"
@@ -62,7 +63,7 @@ type playConfig struct {
 func parsePlayArgs(args []string, output io.Writer) (playConfig, error) {
 	fs := flag.NewFlagSet("pioke", flag.ContinueOnError)
 	fs.SetOutput(output)
-	out := fs.String("out", "", "Caminho do arquivo WAV de saída para salvar o áudio gerado (ex: output.wav)")
+	out := fs.String("out", "", "Salva o áudio gerado neste arquivo, em MP3 ou WAV conforme a extensão (ex: musica.mp3)")
 	timbreName := fs.String("timbre", "", "Timbre: real (padrão, instrumentos gravados), additive (sintetizador, mais leve) ou karplus (corda dedilhada)")
 	font := fs.String("soundfont", "", "Arquivo .sf2 com outros instrumentos para o timbre real")
 	record := fs.Bool("record", false, "Grava o microfone durante a reprodução (salvo em recordings/), para avaliar a qualidade do canto depois")
@@ -81,6 +82,11 @@ func parsePlayArgs(args []string, output io.Writer) (playConfig, error) {
 	timbre, err := synth.ParseTimbre(*timbreName)
 	if err != nil {
 		return playConfig{}, err
+	}
+	if *out != "" {
+		if *out, err = audio.ExportPath(*out); err != nil {
+			return playConfig{}, err
+		}
 	}
 	if *font != "" {
 		if err := soundfont.Use(*font); err != nil {
