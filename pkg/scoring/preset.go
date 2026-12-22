@@ -39,6 +39,13 @@ type ScoringPreset struct {
 	// partir do qual a pontuação de ritmo daquela nota chega a zero (cai linearmente até lá).
 	TimeToleranceMS int64
 
+	// PitchFloor e RhythmFloor são o mínimo que uma nota cantada recebe em cada componente, por pior
+	// que seja; Generosity (0 a 1) diz quanto a pontuação das notas razoáveis é puxada para cima. Ver
+	// ease.
+	PitchFloor  float64
+	RhythmFloor float64
+	Generosity  float64
+
 	OctaveErrorMode OctaveErrorMode
 	// OctavePenaltyFactor multiplica a pontuação de afinação da nota quando uma correção de
 	// oitava foi aplicada (só usado com OctavePenalize).
@@ -50,51 +57,66 @@ type ScoringPreset struct {
 	WeightCoverage float64
 }
 
-// PresetEasy, PresetMedium e PresetHard implementam a tabela de dificuldade combinada:
+// PresetEasy, PresetMedium e PresetHard são os níveis de dificuldade. O PioKe é uma brincadeira: cantar mal
+// dá uma nota perto de 50, cantar razoavelmente bem passa de 80, e só quem não canta quase nada fica bem
+// abaixo disso. Perto de 100, só cantando bem mesmo. TestSingersGetFairScores confere essas faixas com
+// cantores simulados.
 //
 //	                          easy         medium        hard
-//	Cents p/ score máximo     ±50          ±25           ±10
-//	Cents p/ score zero       ±150         ±100          ±50
-//	Tolerância de tempo       ±350ms       ±180ms        ±80ms
-//	Erro de oitava            ignorado     ignorado,     não ignorado
-//	                                       penalidade
-//	                                       parcial (50%)
-//	Peso afinação/ritmo/cob.  60/20/20     70/20/10      80/15/5
+//	Cents p/ score máximo     ±40          ±30           ±15
+//	Cents p/ score zero       ±220         ±200          ±120
+//	Tolerância de tempo       ±500ms       ±400ms        ±200ms
+//	Mínimo afinação/ritmo     18/20        12/15         0/0
+//	Generosidade              0,6          0,5           0,15
+//	Erro de oitava            ignorado em todos os níveis
+//	Peso afinação/ritmo/cob.  70/15/15     70/15/15      80/10/10
+//
+// A oitava não conta como erro porque cada voz canta na sua: um homem normalmente canta uma oitava abaixo
+// da melodia escrita.
 var (
 	PresetEasy = ScoringPreset{
 		Name:                "easy",
-		CentsFullScoreAbs:   50,
-		CentsZeroScoreAbs:   150,
-		TimeToleranceMS:     350,
+		CentsFullScoreAbs:   40,
+		CentsZeroScoreAbs:   220,
+		TimeToleranceMS:     500,
+		PitchFloor:          18,
+		RhythmFloor:         20,
+		Generosity:          0.6,
 		OctaveErrorMode:     OctaveIgnore,
 		OctavePenaltyFactor: 1.0,
-		WeightPitch:         60,
-		WeightRhythm:        20,
-		WeightCoverage:      20,
+		WeightPitch:         70,
+		WeightRhythm:        15,
+		WeightCoverage:      15,
 	}
 
 	PresetMedium = ScoringPreset{
 		Name:                "medium",
-		CentsFullScoreAbs:   25,
-		CentsZeroScoreAbs:   100,
-		TimeToleranceMS:     180,
-		OctaveErrorMode:     OctavePenalize,
-		OctavePenaltyFactor: 0.5,
+		CentsFullScoreAbs:   30,
+		CentsZeroScoreAbs:   200,
+		TimeToleranceMS:     400,
+		PitchFloor:          12,
+		RhythmFloor:         15,
+		Generosity:          0.5,
+		OctaveErrorMode:     OctaveIgnore,
+		OctavePenaltyFactor: 1.0,
 		WeightPitch:         70,
-		WeightRhythm:        20,
-		WeightCoverage:      10,
+		WeightRhythm:        15,
+		WeightCoverage:      15,
 	}
 
 	PresetHard = ScoringPreset{
 		Name:                "hard",
-		CentsFullScoreAbs:   10,
-		CentsZeroScoreAbs:   50,
-		TimeToleranceMS:     80,
-		OctaveErrorMode:     OctaveStrict,
+		CentsFullScoreAbs:   15,
+		CentsZeroScoreAbs:   120,
+		TimeToleranceMS:     200,
+		PitchFloor:          0,
+		RhythmFloor:         0,
+		Generosity:          0.15,
+		OctaveErrorMode:     OctaveIgnore,
 		OctavePenaltyFactor: 1.0,
 		WeightPitch:         80,
-		WeightRhythm:        15,
-		WeightCoverage:      5,
+		WeightRhythm:        10,
+		WeightCoverage:      10,
 	}
 )
 

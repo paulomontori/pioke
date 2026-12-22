@@ -19,7 +19,7 @@ func warmupSong() *model.Song {
 func TestWarmupReducesPenaltyBy20Percent(t *testing.T) {
 	s := warmupSong()
 	notes := ExtractReferenceNotes(s)
-	offKey := math.Pow(2, 60.0/1200) // 60 cents acima: perde parte dos pontos no medium
+	offKey := math.Pow(2, 120.0/1200) // 120 cents acima: perde parte dos pontos no medium
 	pcm := buildRecording(notes, func(i int) float64 { return notes[i].FreqHz * offKey })
 	r := Score(s, pcm, testSampleRate, 0, PresetMedium, nil)
 
