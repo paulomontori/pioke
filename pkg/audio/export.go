@@ -84,10 +84,15 @@ func encodeMP3(pcm []byte, sampleRate int) ([]byte, error) {
 	enc.Mpeg.SlotLag = -enc.Mpeg.FracSlotsPerFrame
 
 	var out bytes.Buffer
+	size := 0
 	for i := 0; i < len(samples); i += frame {
 		data, written := enc.EncodeBufferInterleaved(samples[i : i+frame])
 		out.Write(data[:written])
+		size += int(enc.Mpeg.WholeSlotsPerFrame + enc.Mpeg.Padding)
 	}
+	// O codificador só entrega múltiplos de 4 bytes e retém o resto do último quadro, que é silêncio:
+	// completa com zeros para o arquivo não terminar cortado.
+	out.Write(make([]byte, max(size-out.Len(), 0)))
 	return out.Bytes(), nil
 }
 

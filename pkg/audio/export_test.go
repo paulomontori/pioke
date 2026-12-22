@@ -43,13 +43,16 @@ func TestExportMP3(t *testing.T) {
 	tag := 10 + int(data[6])<<21 + int(data[7])<<14 + int(data[8])<<7 + int(data[9])
 
 	// Percorre os quadros até o fim: cada um começa com o cabeçalho de 256 kbps, 44,1 kHz, estéreo.
-	frames := 0
-	for pos := tag; pos < len(data); frames++ {
+	frames, pos := 0, tag
+	for ; pos < len(data); frames++ {
 		h := data[pos:]
 		if len(h) < 4 || h[0] != 0xFF || h[1] != 0xFB || h[2]&0xFC != 0xD0 || h[3]>>6 != 0 {
 			t.Fatalf("quadro %d inválido: % x", frames, h[:min(4, len(h))])
 		}
 		pos += 144*256000/44100 + int(h[2]>>1&1)
+	}
+	if pos != len(data) {
+		t.Errorf("o último quadro termina em %d, mas o arquivo tem %d bytes", pos, len(data))
 	}
 	if got := float64(frames) * 1152 / 44100; got < 2 || got > 2.1 {
 		t.Errorf("MP3 com %.2fs, esperado pouco mais de 2s", got)
