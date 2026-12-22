@@ -27,6 +27,8 @@ COMO USAR
   Setas          escolher a música; subir a partir da primeira leva às opções
   Enter          tocar ou mudar a opção
   Digitar        buscar pelo título ou artista
+  Tab            ver por música ou por artista
+  Mouse          clicar para tocar; a roda rola a lista e, na música, muda o volume
   Espaço         pausar
   Durante a música:
     Cima, baixo        volume

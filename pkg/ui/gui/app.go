@@ -7,7 +7,6 @@ import (
 	"math"
 	"os"
 	"path/filepath"
-	"slices"
 
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/inpututil"
@@ -123,6 +122,7 @@ func (a *App) Run() error {
 		Speed:     a.opts.Speed,
 
 		LyricsOnly: a.profile.Preferences != nil && a.profile.Preferences.LyricsOnly,
+		ByArtist:   a.profile.Preferences != nil && a.profile.Preferences.ByArtist,
 	})
 	a.sel.best = a.profile.Best
 
@@ -160,7 +160,7 @@ func (a *App) savePreferences() {
 	s := a.sel.Settings()
 	a.profile.Preferences = &profile.Preferences{
 		Timbre: string(s.Timbre), GuideVolume: s.Guide, Record: s.Record, Level: s.Preset.Name, Volume: a.volume,
-		LyricsOnly: s.LyricsOnly,
+		LyricsOnly: s.LyricsOnly, ByArtist: s.ByArtist,
 	}
 	if err := a.profile.Save(); err != nil {
 		log.Printf("aviso: %v", err)
@@ -196,7 +196,8 @@ func (a *App) Update() error {
 	case screenExporting:
 		a.updateExporting()
 	case screenResult:
-		if inpututil.IsKeyJustPressed(ebiten.KeyEnter) || inpututil.IsKeyJustPressed(ebiten.KeyEscape) || inpututil.IsKeyJustPressed(ebiten.KeySpace) {
+		if inpututil.IsKeyJustPressed(ebiten.KeyEnter) || inpututil.IsKeyJustPressed(ebiten.KeyEscape) || inpututil.IsKeyJustPressed(ebiten.KeySpace) ||
+			inpututil.IsMouseButtonJustPressed(ebiten.MouseButtonLeft) {
 			a.backToSelect()
 		}
 	}
@@ -325,14 +326,26 @@ func (a *App) updateLoading() {
 }
 
 func (a *App) updatePlayback() {
-	if inpututil.IsKeyJustPressed(ebiten.KeyEscape) {
-		a.finishSong()
-		return
-	}
-
-	// Enter também vale: é o "OK" dos controles remotos de TV, que não têm barra de espaço.
-	if inpututil.IsKeyJustPressed(ebiten.KeySpace) || inpututil.IsKeyJustPressed(ebiten.KeyP) || inpututil.IsKeyJustPressed(ebiten.KeyEnter) {
-		a.session.TogglePause()
+	for _, c := range a.player.pressedControls() {
+		switch c {
+		case controlStop:
+			a.finishSong()
+			return
+		case controlPause:
+			a.session.TogglePause()
+		case controlVolumeUp:
+			a.changeVolume(volumeStep)
+		case controlVolumeDown:
+			a.changeVolume(-volumeStep)
+		case controlToneUp:
+			a.changeAndRestart(optionTone, 1)
+		case controlToneDown:
+			a.changeAndRestart(optionTone, -1)
+		case controlFaster:
+			a.changeAndRestart(optionSpeed, 1)
+		case controlSlower:
+			a.changeAndRestart(optionSpeed, -1)
+		}
 	}
 
 	// Reconhecer a nota custa algum processamento, então não a cada quadro.
@@ -343,28 +356,6 @@ func (a *App) updatePlayback() {
 		}
 	}
 
-	if inpututil.IsKeyJustPressed(ebiten.KeyUp) {
-		a.changeVolume(volumeStep)
-	}
-	if inpututil.IsKeyJustPressed(ebiten.KeyDown) {
-		a.changeVolume(-volumeStep)
-	}
-
-	for _, c := range []struct {
-		keys   []ebiten.Key
-		option string
-		step   int
-	}{
-		{[]ebiten.Key{ebiten.KeyRight}, optionTone, 1},
-		{[]ebiten.Key{ebiten.KeyLeft}, optionTone, -1},
-		{[]ebiten.Key{ebiten.KeyEqual, ebiten.KeyNumpadAdd}, optionSpeed, 1},
-		{[]ebiten.Key{ebiten.KeyMinus, ebiten.KeyNumpadSubtract}, optionSpeed, -1},
-	} {
-		if slices.ContainsFunc(c.keys, inpututil.IsKeyJustPressed) {
-			a.player.ShowMessage(a.sel.changeOption(c.option, c.step) + " (a música vai recomeçar)")
-			a.restart = restartDelayTicks
-		}
-	}
 	if a.restart > 0 {
 		if a.restart--; a.restart == 0 {
 			a.restartSong()
@@ -378,6 +369,12 @@ func (a *App) updatePlayback() {
 		return
 	default:
 	}
+}
+
+// changeAndRestart muda o tom ou a velocidade e agenda o recomeço da música (ver restartDelayTicks).
+func (a *App) changeAndRestart(option string, step int) {
+	a.player.ShowMessage(a.sel.changeOption(option, step) + " (a música vai recomeçar)")
+	a.restart = restartDelayTicks
 }
 
 // restartDelayTicks é a espera (cerca de 1s) para a pessoa terminar de escolher o tom ou a velocidade antes

@@ -20,7 +20,7 @@ const (
 	logoDisplayWidth  = 52 // ~168/178 de logoDisplayHeight, arredondado
 
 	selectHeaderY    = 20
-	selectListStartY = 130
+	selectListStartY = 144
 	selectListBottom = 660
 
 	// rowHeight é o espaçamento vertical, em pixels, entre cada linha visível da lista de músicas
@@ -32,6 +32,8 @@ const (
 	exportLabel = "Exportar MP3"
 	exportW     = 150
 	exportX     = screenWidth - sidePadding - exportW
+
+	artistTitleX = 400 // onde começam os títulos na visão por artista
 )
 
 // visibleRows é quantas linhas da lista cabem na área reservada pra ela — o resto rola por cima
@@ -47,7 +49,9 @@ type SelectScreen struct {
 	all    []song.SongMetadata // a biblioteca inteira; items são as que passam pelos filtros
 	query  string
 	items  []song.SongMetadata
-	labels []string // "Título · Artista", já truncado pra largura da tela
+	labels []string // "Título · Artista", ou só o título na visão por artista, já truncado pra largura da tela
+	// artists é o nome do artista de cada música, já truncado; nil fora da visão por artista.
+	artists []string
 
 	selected     int
 	scrollOffset int
@@ -55,6 +59,10 @@ type SelectScreen struct {
 	// última posição conhecida do mouse (ver PointAt)
 	mouseX, mouseY int
 	mouseSeen      bool
+
+	pressed     scrollPart // parte da barra de rolagem sob o botão do mouse apertado
+	wheelRest   float64    // fração de linha que a roda do mouse ainda deve
+	enteredList bool       // a seta para baixo segurada foi a que saiu das opções: não rola a lista
 
 	settings      Settings
 	focusedOption int  // opção em foco, ou -1 com o foco na lista
@@ -99,32 +107,66 @@ func (s *SelectScreen) SetQuery(query string) {
 // filter refaz a lista com a busca e as opções atuais.
 func (s *SelectScreen) filter() {
 	words := strings.Fields(plain(s.query))
-
-	maxLabelWidth := float64(exportX - sidePadding - 160)
-	s.items, s.labels = nil, nil
+	s.items = nil
 	for _, item := range s.all {
 		if s.settings.LyricsOnly && !item.HasLyrics {
 			continue
 		}
-		label := buildSongLabel(item)
-		searchable := plain(label)
+		searchable := plain(buildSongLabel(item))
 		if slices.ContainsFunc(words, func(w string) bool { return !strings.Contains(searchable, w) }) {
 			continue
 		}
 		s.items = append(s.items, item)
-		s.labels = append(s.labels, truncateToWidth(label, s.fonts.Preview, maxLabelWidth))
+	}
+
+	const right = exportX - 160 // onde começa o recorde
+	s.labels, s.artists = nil, nil
+	if !s.settings.ByArtist {
+		for _, item := range s.items {
+			s.labels = append(s.labels, truncateToWidth(buildSongLabel(item), s.fonts.Preview, right-sidePadding))
+		}
+		return
+	}
+	slices.SortStableFunc(s.items, func(a, b song.SongMetadata) int { // as do mesmo artista seguem por título
+		ka, kb := artistKey(a), artistKey(b)
+		if (ka == "") != (kb == "") { // sem artista vai para o fim
+			return strings.Compare(kb, ka)
+		}
+		return strings.Compare(ka, kb)
+	})
+	for _, item := range s.items {
+		title := buildSongLabel(song.SongMetadata{Title: item.Title})
+		artist := strings.Join(strings.Fields(item.Artist), " ")
+		if artist == "" {
+			artist = "Sem artista"
+		}
+		s.labels = append(s.labels, truncateToWidth(title, s.fonts.Preview, right-artistTitleX))
+		s.artists = append(s.artists, truncateToWidth(artist, s.fonts.Header, artistTitleX-sidePadding-20))
 	}
 }
 
+// artistKey agrupa as músicas do mesmo artista, sem diferenciar acentos, maiúsculas e espaços.
+func artistKey(item song.SongMetadata) string {
+	return strings.Join(strings.Fields(plain(item.Artist)), " ")
+}
+
+// startsArtist informa se a linha i é a primeira visível do artista dela, onde o nome aparece.
+func (s *SelectScreen) startsArtist(i int) bool {
+	return i == s.scrollOffset || artistKey(s.items[i]) != artistKey(s.items[i-1])
+}
+
 // setOption muda a opção i e, se ela afeta a lista, a refaz, mantendo a música selecionada se ela continuar
-// lá.
+// lá e não for a primeira.
 func (s *SelectScreen) setOption(i, step int) {
-	before := s.settings.LyricsOnly
+	before := s.settings
 	options[i].change(&s.settings, step)
-	if s.settings.LyricsOnly == before {
+	if s.settings.LyricsOnly == before.LyricsOnly && s.settings.ByArtist == before.ByArtist {
 		return
 	}
 	current := s.Confirm()
+	if s.selected == 0 {
+		current = nil // quem está no topo continua no topo
+	}
 	s.filter()
 	s.selected, s.scrollOffset, s.exportFocused = 0, 0, false
 	if current != nil {
@@ -300,6 +342,7 @@ func (s *SelectScreen) Navigate(key navKey) action {
 		s.setOption(s.focusedOption, -1)
 	case navDown, navBack:
 		s.focusedOption = -1
+		s.enteredList = key == navDown
 	}
 	return actionNone
 }
@@ -307,7 +350,7 @@ func (s *SelectScreen) Navigate(key navKey) action {
 // HitTest converte uma posição de mouse (x, y) no índice (absoluto, em s.items) da linha da lista
 // sob o cursor, ou -1 se não houver nenhuma linha visível naquela posição.
 func (s *SelectScreen) HitTest(x, y int) int {
-	if y < selectListStartY {
+	if y < selectListStartY || x < 0 || x >= screenWidth-sidePadding {
 		return -1
 	}
 	row := (y-selectListStartY)/rowHeight + s.scrollOffset
@@ -325,6 +368,12 @@ func (s *SelectScreen) PointAt(x, y int, clicked bool) action {
 	s.mouseX, s.mouseY, s.mouseSeen = x, y, true
 	if !moved && !clicked {
 		return actionNone
+	}
+	if clicked && (s.pressScroll(x, y) || s.clickSearch(x, y)) {
+		return actionNone
+	}
+	if s.pressed != scrollNone {
+		return actionNone // arrastando a barra, o mouse pode passar por cima da lista
 	}
 	if i := optionAt(x, y); i >= 0 {
 		s.focusedOption = i
@@ -358,24 +407,14 @@ var navKeys = map[ebiten.Key]navKey{
 	ebiten.KeyNumpadSubtract: navPrevious,
 }
 
-// typeQuery lê o que foi digitado na lista para a busca.
-func (s *SelectScreen) typeQuery() {
-	if s.focusedOption >= 0 {
-		return
-	}
-	typed := strings.TrimLeft(s.query+string(ebiten.AppendInputChars(nil)), " ")
-	if inpututil.IsKeyJustPressed(ebiten.KeyBackspace) && typed != "" {
-		r := []rune(typed)
-		typed = string(r[:len(r)-1])
-	}
-	if typed != s.query {
-		s.SetQuery(typed)
-	}
+// toggleView alterna entre ver por música e por artista.
+func (s *SelectScreen) toggleView() {
+	s.setOption(slices.IndexFunc(options, func(o option) bool { return o.label == optionView }), 1)
 }
 
 // Update lê teclado e mouse e retorna o que fazer com a música selecionada (ver Confirm).
 func (s *SelectScreen) Update() action {
-	s.typeQuery()
+	s.updateSearch()
 	for _, key := range inpututil.AppendJustPressedKeys(nil) {
 		if nav, ok := navKeys[key]; ok {
 			if act := s.Navigate(nav); act != actionNone {
@@ -384,7 +423,14 @@ func (s *SelectScreen) Update() action {
 		}
 	}
 
+	if inpututil.IsKeyJustPressed(ebiten.KeyTab) {
+		s.toggleView()
+	}
+	s.updateHeld()
+
 	mx, my := ebiten.CursorPosition()
+	_, dy := ebiten.Wheel()
+	s.wheel(dy, mx, my)
 	if i := optionAt(mx, my); i >= 0 && inpututil.IsMouseButtonJustPressed(ebiten.MouseButtonRight) {
 		s.focusedOption = i
 		return s.Navigate(navPrevious)
@@ -397,7 +443,9 @@ func (s *SelectScreen) Draw(screen *ebiten.Image) {
 
 	s.drawHeader(screen)
 	drawOptions(screen, s.fonts, s.settings, s.focusedOption)
+	s.drawSearch(screen)
 	s.drawList(screen)
+	s.drawScrollbar(screen)
 	s.drawFooter(screen)
 }
 
@@ -412,10 +460,6 @@ func (s *SelectScreen) drawHeader(screen *ebiten.Image) {
 	textX := float64(sidePadding + logoDisplayWidth + 20)
 	drawTextAt(screen, "PioKe", s.fonts.Line, ColorSung, textX, selectHeaderY, text.AlignStart, text.AlignStart)
 	drawTextAt(screen, songCount(len(s.items)), s.fonts.Header, ColorHeader, textX, selectHeaderY+52, text.AlignStart, text.AlignStart)
-	if s.query != "" {
-		query := tailToWidth("Busca: "+s.query+"_", s.fonts.Header, screenWidth-2*sidePadding)
-		drawTextAt(screen, query, s.fonts.Header, ColorCurrent, sidePadding, selectListStartY-28, text.AlignStart, text.AlignStart)
-	}
 }
 
 func songCount(n int) string {
@@ -446,7 +490,17 @@ func (s *SelectScreen) drawList(screen *ebiten.Image) {
 			col = ColorCurrent
 			s.drawExportButton(screen, float32(y))
 		}
-		drawTextAt(screen, s.labels[i], s.fonts.Preview, col, sidePadding, float64(y), text.AlignStart, text.AlignStart)
+		labelX := float64(sidePadding)
+		if s.settings.ByArtist {
+			labelX = artistTitleX
+			if s.startsArtist(i) {
+				if i > s.scrollOffset {
+					vector.StrokeLine(screen, sidePadding, float32(y)-2, screenWidth-sidePadding, float32(y)-2, 1, ColorOptionBG, false)
+				}
+				drawTextAt(screen, s.artists[i], s.fonts.Header, ColorProgressText, sidePadding, float64(y)+(rowHeight-4)/2, text.AlignStart, text.AlignCenter)
+			}
+		}
+		drawTextAt(screen, s.labels[i], s.fonts.Preview, col, labelX, float64(y), text.AlignStart, text.AlignStart)
 		if s.best != nil {
 			if best, ok := s.best(s.items[i].FilePath, s.settings.Preset.Name); ok {
 				drawTextAt(screen, fmt.Sprintf("Recorde %d", best), s.fonts.Small, ColorGood, exportX-20, float64(y)+(rowHeight-4)/2, text.AlignEnd, text.AlignCenter)
@@ -467,7 +521,7 @@ func (s *SelectScreen) drawExportButton(screen *ebiten.Image, y float32) {
 }
 
 func (s *SelectScreen) drawFooter(screen *ebiten.Image) {
-	hint := "Digite para buscar   ↑ ↓ navegar   Enter tocar   → exportar   ↑ na primeira música: opções"
+	hint := "Digite para buscar   Tab ver por música ou artista   ↑ ↓ navegar   Enter tocar   → exportar   ↑ na primeira música: opções"
 	if s.query != "" {
 		hint = "Esc limpar a busca   ↑ ↓ navegar   Enter tocar   → exportar"
 	}

@@ -115,7 +115,7 @@ func (r *ResultScreen) Draw(screen *ebiten.Image) {
 	}
 
 	centered(r.title, r.fonts.Preview, ColorHeader, 70)
-	centered("Enter: escolher outra música", r.fonts.Small, ColorProgressText, 690)
+	centered("Enter ou clique: escolher outra música", r.fonts.Small, ColorProgressText, 690)
 
 	if r.message != "" {
 		centered(r.message, r.fonts.Line, ColorCurrent, 310)
