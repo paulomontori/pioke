@@ -129,7 +129,7 @@ func TestScore_PerfectPitch(t *testing.T) {
 	notes := ExtractReferenceNotes(song)
 	pcm := buildRecording(notes, func(i int) float64 { return notes[i].FreqHz })
 
-	result := Score(song, pcm, testSampleRate, 0, PresetMedium)
+	result := Score(song, pcm, testSampleRate, 0, PresetMedium, nil)
 
 	if result.FinalScore < 90 {
 		t.Errorf("FinalScore = %.1f, esperado >= 90 para canto afinado e no tempo", result.FinalScore)
@@ -153,7 +153,7 @@ func TestScore_OffKeyLowersScore(t *testing.T) {
 	// canta um tom inteiro (200 cents) acima do alvo em toda nota — bem além do limiar even do easy.
 	pcm := buildRecording(notes, func(i int) float64 { return notes[i].FreqHz * math.Pow(2, 200.0/1200.0) })
 
-	result := Score(song, pcm, testSampleRate, 0, PresetHard)
+	result := Score(song, pcm, testSampleRate, 0, PresetHard, nil)
 
 	if result.PitchScore > easeWarmup(0)+0.1 {
 		t.Errorf("PitchScore = %.1f, esperado baixo para desvio de 200 cents no nível hard", result.PitchScore)
@@ -165,7 +165,7 @@ func TestScore_SilenceGivesZeroCoverage(t *testing.T) {
 	notes := ExtractReferenceNotes(song)
 	pcm := buildRecording(notes, func(i int) float64 { return -1 }) // silêncio nas duas notas
 
-	result := Score(song, pcm, testSampleRate, 0, PresetEasy)
+	result := Score(song, pcm, testSampleRate, 0, PresetEasy, nil)
 
 	if result.CoverageScore != 0 {
 		t.Errorf("CoverageScore = %.1f, esperado 0 para gravação silenciosa", result.CoverageScore)
@@ -181,18 +181,18 @@ func TestScore_OctaveErrorModes(t *testing.T) {
 	// canta uma oitava acima em toda nota.
 	pcm := buildRecording(notes, func(i int) float64 { return notes[i].FreqHz * 2 })
 
-	easy := Score(song, pcm, testSampleRate, 0, PresetEasy)
+	easy := Score(song, pcm, testSampleRate, 0, PresetEasy, nil)
 	if easy.PitchScore < 90 {
 		t.Errorf("easy (oitava ignorada): PitchScore = %.1f, esperado alto", easy.PitchScore)
 	}
 
-	hard := Score(song, pcm, testSampleRate, 0, PresetHard)
+	hard := Score(song, pcm, testSampleRate, 0, PresetHard, nil)
 	// A música de teste cabe inteira no começo mais tolerante, onde errar tudo vale 20, não 0.
 	if hard.PitchScore > easeWarmup(0)+0.1 {
 		t.Errorf("hard (oitava não corrigida): PitchScore = %.1f, esperado baixo", hard.PitchScore)
 	}
 
-	medium := Score(song, pcm, testSampleRate, 0, PresetMedium)
+	medium := Score(song, pcm, testSampleRate, 0, PresetMedium, nil)
 	if medium.PitchScore <= hard.PitchScore || medium.PitchScore >= easy.PitchScore {
 		t.Errorf("medium (penalidade parcial): PitchScore = %.1f, esperado entre hard (%.1f) e easy (%.1f)", medium.PitchScore, hard.PitchScore, easy.PitchScore)
 	}
@@ -211,7 +211,7 @@ func TestScore_PlaybackOffsetAlignsTimeline(t *testing.T) {
 	samples = append(samples, DecodePCM16Mono(rec)...)
 	pcm := encodePCM16Mono(samples)
 
-	result := Score(song, pcm, testSampleRate, offsetMS, PresetMedium)
+	result := Score(song, pcm, testSampleRate, offsetMS, PresetMedium, nil)
 	if result.CoverageScore != 100 {
 		t.Errorf("CoverageScore = %.1f, esperado 100 quando o offset é aplicado corretamente", result.CoverageScore)
 	}

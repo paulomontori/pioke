@@ -46,9 +46,9 @@ type Result struct {
 
 	Notes []NoteBreakdown
 
-	// GuideOnly indica que a gravação parece conter só a melodia guia captada da caixa de som, sem
-	// ninguém cantando (ver looksLikeGuide). A pontuação não é confiável nesse caso.
-	GuideOnly bool
+	// SpeakerOnly indica que a gravação só tem o que a caixa de som tocou, sem ninguém cantando (ver
+	// isSpeakerOnly). A pontuação não é confiável nesse caso.
+	SpeakerOnly bool
 }
 
 // Score compara a gravação (recordingPCM: PCM mono 16-bit little-endian, o mesmo formato salvo por
@@ -59,10 +59,14 @@ type Result struct {
 // pkg/playback.RecordingMeta): quantos ms depois do início da gravação a reprodução da música
 // realmente começou — usado para converter o tempo da timeline (relativo ao início da música) em
 // tempo da gravação (relativo ao início do WAV captado).
-func Score(song *model.Song, recordingPCM []byte, sampleRate int, playbackOffsetMS int64, preset ScoringPreset) Result {
+//
+// playbackPCM é o áudio que tocou durante a gravação (PCM estéreo 16-bit), usado para perceber quando
+// o microfone captou só a caixa de som. Pode ser nil, se não for conhecido.
+func Score(song *model.Song, recordingPCM []byte, sampleRate int, playbackOffsetMS int64, preset ScoringPreset, playbackPCM []byte) Result {
 	notes := ExtractReferenceNotes(song)
 	cfg := DefaultAnalysisConfig(sampleRate)
-	frames := AnalyzePCM(DecodePCM16Mono(recordingPCM), cfg)
+	recording := DecodePCM16Mono(recordingPCM)
+	frames := AnalyzePCM(recording, cfg)
 
 	breakdown := make([]NoteBreakdown, len(notes))
 	var sumPitch, sumRhythm float64
@@ -92,7 +96,7 @@ func Score(song *model.Song, recordingPCM []byte, sampleRate int, playbackOffset
 		}
 	}
 
-	result := Result{Preset: preset, Notes: breakdown, GuideOnly: looksLikeGuide(notes, frames, playbackOffsetMS)}
+	result := Result{Preset: preset, Notes: breakdown, SpeakerOnly: isSpeakerOnly(recording, playbackPCM, sampleRate, playbackOffsetMS)}
 	if len(notes) == 0 {
 		return result
 	}

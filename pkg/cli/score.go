@@ -12,9 +12,11 @@ import (
 
 	"pioke/pkg/audio"
 	"pioke/pkg/cliflags"
+	"pioke/pkg/model"
 	"pioke/pkg/playback"
 	"pioke/pkg/scoring"
 	"pioke/pkg/song"
+	"pioke/pkg/synth"
 )
 
 // runScore implementa o subcomando "score": avalia uma gravação salva por -record (ver
@@ -66,12 +68,25 @@ func runScore(args []string) {
 		log.Fatalf("gravação %s tem %d canais; esperado mono (1 canal)", wavPath, channels)
 	}
 
-	result := scoring.Score(s, pcm, sampleRate, meta.PlaybackOffsetMS, preset)
+	result := scoring.Score(s, pcm, sampleRate, meta.PlaybackOffsetMS, preset, playedAudio(s, meta))
 	title := meta.SongTitle
 	if title == "" {
 		title = wavPath
 	}
 	printScoreReport(title, result)
+}
+
+// playedAudio refaz o áudio que tocou durante a gravação, ou retorna nil se os metadados não dizem com
+// que timbre foi.
+func playedAudio(s *model.Song, meta playback.RecordingMeta) []byte {
+	if meta.Timbre == "" {
+		return nil
+	}
+	timbre, err := synth.ParseTimbre(meta.Timbre)
+	if err != nil {
+		return nil
+	}
+	return playback.Render(s, playback.Options{Timbre: timbre, NoGuide: meta.NoGuide})
 }
 
 // loadRecordingMeta lê o .json de metadados salvo ao lado do .wav pelo modo -record (mesmo nome
@@ -107,9 +122,9 @@ func printScoreReport(title string, result scoring.Result) {
 	fmt.Printf("  Ritmo:     %5.1f  (peso %.0f%%)\n", result.RhythmScore, result.Preset.WeightRhythm)
 	fmt.Printf("  Cobertura: %5.1f  (peso %.0f%%)\n", result.CoverageScore, result.Preset.WeightCoverage)
 
-	if result.GuideOnly {
-		fmt.Println("\nAviso: a gravação parece conter só a melodia guia captada da caixa de som, sem canto.")
-		fmt.Println("Essa nota não é confiável. Use fone de ouvido ou grave com -guide=false.")
+	if result.SpeakerOnly {
+		fmt.Println("\nAviso: a gravação parece ter só o som da caixa, sem ninguém cantando.")
+		fmt.Println("Essa nota não é confiável. Cante mais perto do microfone ou use fone de ouvido.")
 	}
 
 	if best, worst, ok := result.BestAndWorst(); ok {

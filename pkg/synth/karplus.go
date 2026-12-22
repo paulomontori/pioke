@@ -17,7 +17,7 @@ var KarplusStrongDecay = 0.996
 // da média suaviza o ruído a cada volta pela linha — o resultado é um ataque brilhante/percussivo
 // decaindo pra um tom mais redondo, igual a uma corda dedilhada de verdade, sem precisar de
 // envoltória ADSR desenhada à mão.
-func karplusStrongPluck(freq float64, numSamples int) []float64 {
+func karplusStrongPluck(rng *rand.Rand, freq float64, numSamples int) []float64 {
 	if freq <= 0 || numSamples <= 0 {
 		return nil
 	}
@@ -37,7 +37,7 @@ func karplusStrongPluck(freq float64, numSamples int) []float64 {
 
 	buf := make([]float64, period)
 	for i := range buf {
-		buf[i] = rand.Float64()*2 - 1
+		buf[i] = rng.Float64()*2 - 1
 	}
 
 	out := make([]float64, numSamples)
@@ -65,6 +65,9 @@ func RenderSequenceKS(segments []Segment) []byte { return renderAlone(segments, 
 const karplusReleaseMS = 12
 
 func addSequenceKS(out []float32, segments []Segment, gain float64) {
+	// Semente fixa: a mesma música sai sempre igual, e a pontuação pode comparar a gravação com o que
+	// tocou.
+	rng := rand.New(rand.NewSource(1))
 	var cursorMS int64
 	for _, seg := range segments {
 		if seg.DurationMS <= 0 {
@@ -79,7 +82,7 @@ func addSequenceKS(out []float32, segments []Segment, gain float64) {
 		releaseN := min(sampleAt(karplusReleaseMS), n)
 		for _, f := range seg.Freqs {
 			scale := gain * noteLevel / float64(len(seg.Freqs))
-			for i, v := range karplusStrongPluck(f, n) {
+			for i, v := range karplusStrongPluck(rng, f, n) {
 				if left := n - i; left < releaseN {
 					v *= float64(left) / float64(releaseN)
 				}

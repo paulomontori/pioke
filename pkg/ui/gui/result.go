@@ -76,8 +76,8 @@ func problemMessage(v scoring.Verdict) (title, hint string) {
 		return "Sem nota desta vez", "Esta música não tem a melodia cadastrada para comparar."
 	case scoring.VerdictNoVoice:
 		return "Não ouvi sua voz", "Confira se o microfone certo está ligado."
-	case scoring.VerdictGuideOnly:
-		return "Só ouvi a melodia guia", "O microfone captou a caixa de som. Use fone ou desligue a melodia guia."
+	case scoring.VerdictSpeakerOnly:
+		return "Só ouvi a caixa de som", "Cante mais perto do microfone ou use fone de ouvido."
 	default:
 		return "", ""
 	}

@@ -21,7 +21,7 @@ func TestWarmupReducesPenaltyBy20Percent(t *testing.T) {
 	notes := ExtractReferenceNotes(s)
 	offKey := math.Pow(2, 60.0/1200) // 60 cents acima: perde parte dos pontos no medium
 	pcm := buildRecording(notes, func(i int) float64 { return notes[i].FreqHz * offKey })
-	r := Score(s, pcm, testSampleRate, 0, PresetMedium)
+	r := Score(s, pcm, testSampleRate, 0, PresetMedium, nil)
 
 	for i, nb := range r.Notes {
 		if want := i < 6; nb.Warmup != want { // 6 notas de 500ms = 3s, contados depois da introdução
@@ -38,7 +38,7 @@ func TestWarmupReducesPenaltyBy20Percent(t *testing.T) {
 func TestWarmupDoesNotRewardSilence(t *testing.T) {
 	s := warmupSong()
 	pcm := buildRecording(ExtractReferenceNotes(s), func(int) float64 { return -1 })
-	if r := Score(s, pcm, testSampleRate, 0, PresetEasy); r.FinalScore != 0 {
+	if r := Score(s, pcm, testSampleRate, 0, PresetEasy, nil); r.FinalScore != 0 {
 		t.Errorf("silêncio tirou %.1f", r.FinalScore)
 	}
 }

@@ -41,6 +41,7 @@ func Render(s *model.Song, opts Options) []byte {
 // Session é uma música em reprodução, iniciada por Start.
 type Session struct {
 	song    *model.Song
+	pcm     []byte
 	opts    Options
 	eng     *engine.Engine
 	synth   *audio.Synth
@@ -199,7 +200,7 @@ func (s *Session) Stop() {
 		s.eng.Stop()
 		s.synth.Stop()
 		<-s.done
-		s.recording = finishRecording(s.mic, s.recordStart, s.recordingOffsetMS(), s.song, s.opts)
+		s.recording = finishRecording(s.mic, s.recordStart, s.recordingOffsetMS(), s.song, s.pcm, s.opts)
 	})
 }
 
@@ -238,7 +239,7 @@ func Start(s *model.Song, renderer ui.Renderer, pcm []byte, opts Options) *Sessi
 	eng.Play()
 
 	session := &Session{
-		song: s, opts: opts, eng: eng, synth: audioSynth, mic: micRecorder,
+		song: s, pcm: pcm, opts: opts, eng: eng, synth: audioSynth, mic: micRecorder,
 		done: make(chan struct{}), countdownTicks: make(chan int), countdownStep: countdownStep, recordStart: recordStart, playbackStart: playbackStart,
 	}
 	go session.forwardEvents(eng.Events(), renderer)
