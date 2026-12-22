@@ -35,13 +35,20 @@ func newPartSounds(list mxPartList, partID string) partSounds {
 			continue
 		}
 		name := sp.PartName
+		pieces := map[string]string{}
 		for _, inst := range sp.Instruments {
 			name += " " + inst.Name
+			pieces[inst.ID] = inst.Name
 		}
 		s.fallback = mxMidiInstrument{Program: programByName(name)}
 		for i, midi := range sp.Midi {
 			if midi.Program == 0 && midi.Channel != drumChannel {
 				midi.Program = s.fallback.Program
+			}
+			if midi.Channel == drumChannel && !slices.Contains(drumKits, midi.Program) {
+				if key := drumByName(pieces[midi.ID]); key > 0 {
+					midi.Unpitched = key + 1
+				}
 			}
 			s.byID[midi.ID] = midi
 			if i == 0 {
@@ -77,6 +84,32 @@ func (s partSounds) apply(note *scoreNote, n *mxNote, pitched bool) bool {
 	}
 	note.midi, note.name = 0, ""
 	return note.drum > 0
+}
+
+// drumKits são os programas General MIDI do canal de bateria (1 a 128) em que cada tecla é a peça
+// padrão; 0 é quando o arquivo não informa. Os outros são kits próprios de um programa, como os de
+// fanfarra que o MuseScore usa para zabumba e bumbos de marcha, em que a tecla 49 pode ser um bumbo, e
+// não um prato.
+var drumKits = []int{0, 1, 9, 17, 25, 26, 33, 41, 49}
+
+// drumByName deduz a peça da bateria pelo nome dela; retorna 0 se não souber.
+func drumByName(name string) int {
+	name = strings.ToLower(name)
+	for _, e := range []struct {
+		keyword string
+		key     int
+	}{
+		{"rim", 37}, {"stick", 37}, {"click", 37},
+		{"bass drum 1", 36}, {"bass drum 2", 41}, {"bass drum 3", 43}, {"bass drum 4", 45}, {"bass drum 5", 47},
+		{"bass", 36}, {"bumbo", 36}, {"kick", 36}, {"zabumba", 36}, {"simultaneous", 36},
+		{"snare", 38}, {"caixa", 38}, {"hi-hat", 42}, {"ride", 51}, {"cymbal", 49}, {"prato", 49},
+		{"tom", 45}, {"tenor", 45}, {"cowbell", 56}, {"triangle", 81}, {"triângulo", 81},
+	} {
+		if strings.Contains(name, e.keyword) {
+			return e.key
+		}
+	}
+	return 0
 }
 
 // drumByStaffPosition é a convenção mais comum de escrita para bateria.

@@ -1,6 +1,7 @@
 package parser
 
 import (
+	"encoding/xml"
 	"fmt"
 	"slices"
 	"testing"
@@ -157,5 +158,33 @@ func TestProgramByName(t *testing.T) {
 		if got := programByName(name); got != want {
 			t.Errorf("programByName(%q) = %d, esperado %d", name, got, want)
 		}
+	}
+}
+
+// O MuseScore toca a zabumba com um kit de fanfarra, em que as teclas não são as da bateria comum.
+func TestMarchingKitUsesPieceNames(t *testing.T) {
+	list := mxPartList{ScoreParts: []mxScorePart{{
+		ID: "Z", PartName: "Zabumba",
+		Instruments: []mxScoreInstrument{{"Z1", "Bass Drum 1"}, {"Z2", "Bass Drum 2"}, {"Z3", "Bass Drum 5 Rim Knock"}, {"Z4", "Outra"}},
+		Midi:        []mxMidiInstrument{{"Z1", 10, 60, 38}, {"Z2", 10, 60, 50}, {"Z3", 10, 60, 88}, {"Z4", 10, 60, 61}},
+	}, {
+		ID: "B", PartName: "Bateria",
+		Instruments: []mxScoreInstrument{{"B1", "Bass Drum 2"}},
+		Midi:        []mxMidiInstrument{{"B1", 10, 1, 50}},
+	}}}
+	drum := func(part, id string) int {
+		var n scoreNote
+		note := mxNote{Unpitched: &mxUnpitched{}}
+		if err := xml.Unmarshal([]byte(`<note><instrument id="`+id+`"/></note>`), &note); err != nil {
+			t.Fatal(err)
+		}
+		newPartSounds(list, part).apply(&n, &note, false)
+		return n.drum
+	}
+	if got := []int{drum("Z", "Z1"), drum("Z", "Z2"), drum("Z", "Z3"), drum("Z", "Z4")}; !slices.Equal(got, []int{36, 41, 37, 60}) {
+		t.Errorf("zabumba = %v", got)
+	}
+	if got := drum("B", "B1"); got != 49 {
+		t.Errorf("num kit comum vale a tecla do arquivo: %d", got)
 	}
 }

@@ -79,3 +79,19 @@ func TestRealTimbreIsRepeatable(t *testing.T) {
 		}
 	}
 }
+
+func TestEveryDrumPieceSounds(t *testing.T) {
+	for key := 27; key <= 87; key++ {
+		// A nota aguda no fim serve de referência de volume.
+		pcm, err := renderReal(accompanied(
+			model.Syllable{DurationMS: 300, Drum: key, Velocity: 90},
+			model.Syllable{OffsetMS: 1000, DurationMS: 300, Pitch: "C5", Program: 1, Velocity: 90},
+		), false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if levelBetween(pcm, 0, 200) < 100 {
+			t.Errorf("a peça %d não soou", key)
+		}
+	}
+}

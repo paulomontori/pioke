@@ -77,6 +77,20 @@ func Closest(program int) int {
 	return closest[program]
 }
 
+// ClosestDrum retorna, entre as peças da bateria embutida, a mais parecida com key.
+func ClosestDrum(key int) int {
+	if c, ok := closestDrum[key]; ok {
+		return c
+	}
+	return key
+}
+
+// closestDrum cobre as peças que o arquivo embutido não tem; ele vai da tecla 35 à 81.
+var closestDrum = map[int]int{
+	27: 76, 28: 39, 29: 73, 30: 73, 31: 37, 32: 37, 33: 37, 34: 56, // efeitos e metrônomo
+	82: 70, 83: 54, 84: 81, 85: 75, 86: 43, 87: 41, // chocalho, guizos, sinos, castanholas, surdos
+}
+
 // closest tem uma linha por família de oito instrumentos General MIDI.
 var closest = [128]int{
 	0, 0, 0, 0, 4, 4, 0, 24, // pianos, cravo

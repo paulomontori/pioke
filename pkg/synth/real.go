@@ -24,6 +24,9 @@ const (
 	melodyVolume        = 112 // volume do canal da melodia, 0 a 127
 	accompanimentVolume = 78
 	backingVolume       = 105
+	// drumGain aumenta o volume da bateria em relação ao resto do acompanhamento: as batidas são curtas e
+	// sumiriam atrás das notas sustentadas.
+	drumGain = 1.4
 
 	drumChannel = 9
 	// tailMS é quanto o som ainda ressoa depois da última nota.
@@ -129,7 +132,7 @@ func scheduleEvents(syn *meltysynth.Synthesizer, notes []realNote, accompaniment
 		syn.ProcessMidiMessage(ch, controlChange, volumeController, int32(volume))
 		return ch
 	}
-	syn.ProcessMidiMessage(drumChannel, 0xB0, 7, int32(accompanimentVolume))
+	syn.ProcessMidiMessage(drumChannel, 0xB0, 7, min(int32(float64(accompanimentVolume)*drumGain), 127))
 
 	// Duas vozes podem tocar a mesma tecla do mesmo instrumento ao mesmo tempo; a tecla só é solta
 	// quando a última delas termina.
@@ -138,6 +141,9 @@ func scheduleEvents(syn *meltysynth.Synthesizer, notes []realNote, accompaniment
 
 	events := make([]synthEvent, 0, 2*len(notes))
 	for _, n := range notes {
+		if n.drum && !complete {
+			n.key = soundfont.ClosestDrum(n.key)
+		}
 		k := key{channelOf(n), int32(n.key)}
 		velocity := int32(n.velocity)
 		events = append(events,
