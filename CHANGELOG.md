@@ -1,40 +1,38 @@
-# Registro de Commits e Alterações — Pioke
+# Changelog
 
-Histórico sequencial das implementações e commits realizados no projeto:
+O que mudou em cada versão do PioKe. O histórico completo está nos [commits](https://github.com/paulomontori/pioke/commits/main).
 
-## Commits Realizados
+## v0.1.0-beta.1 (2026-12-22)
 
-1. **`8557c9d`** - `feat: adiciona parser de JSON para músicas e testes`
-   - Implementação de `pkg/parser/json.go` para carregar e validar músicas em formato JSON.
-   - Criação da música de exemplo `songs/evidencias.json`.
-   - Adição dos testes unitários em `pkg/parser/json_test.go`.
+Primeira versão com pacotes prontos, para teste.
 
-2. **`5ccdb48`** - `feat: atualizar motor de reproducao e modelo de eventos`
-   - Criação da estrutura `PlaybackEvent` e enumeração de estados `PlaybackState` em `pkg/model/event.go`.
-   - Atualização do motor de reprodução `pkg/engine/engine.go` com métodos `Play`, `Pause`, `Stop`, `Seek` e loop via `time.Ticker`.
-   - Atualização dos testes unitários do engine em `pkg/engine/engine_test.go`.
+### Músicas
 
-3. **`8b1e485`** - `feat: implementa sintetizador de áudio e motor PCM`
-   - Implementação de geradores de onda, envelope ADSR e sintetizador polifônico em `pkg/synth/wave.go`, `pkg/synth/chord.go` e `pkg/synth/synth.go`.
-   - Criação da conversão PCM e reprodutor de eventos de áudio em `pkg/audio/engine.go` e `pkg/audio/player.go`.
-   - Adição dos testes para sintetizador e motor de áudio em `pkg/synth/synth_test.go` e `pkg/audio/audio_test.go`.
+- Leitura de JSON, YAML e MusicXML (`.musicxml`, `.xml` e `.mxl`).
+- Partituras tocadas inteiras: todas as partes, repetições, casas, D.C., D.S., Coda e Fine, com dinâmica, enfeites, instrumentos e percussão.
+- 19 partituras de exemplo em domínio público, duas delas com percussão.
 
-4. **`ff9c8d1`** - `feat: adiciona executável CLI para teste de reprodução`
-   - Implementação da aplicação de linha de comando em `cmd/pioke-cli/main.go` para teste de reprodução integrada com encerramento gracioso via sinais do sistema.
+### Som
 
-5. **`5cbc6d0`** - `fix: corrige sintaxe das flags no CLI e caminho de importação`
-   - Correção de sintaxe na inicialização da flag `-no-audio` em `cmd/pioke-cli/main.go`.
-   - Ajuste nos pacotes de importação em `pkg/parser/json.go`.
+- Três timbres: instrumentos gravados (padrão), sintetizador aditivo e corda Karplus-Strong. Aceita outro SoundFont com `-soundfont`.
+- Melodia guia com volume ajustável, ou desligada.
+- Tom de -12 a 12 semitons e velocidade de 50 a 150%.
+- Exportação em MP3 e WAV, sem precisar tocar a música.
+- Letra sincronizada pela posição real do áudio.
 
-6. **`4a5722c`** - `feat: implementar abstração e estrutura do Terminal UI com Bubble Tea`
-   - Abstração da interface visual `Renderer` em `pkg/ui/renderer.go`.
-   - Implementação da interface TUI usando Lipgloss e Bubble Tea em `pkg/ui/tui/styles.go`, `pkg/ui/tui/model.go` e `pkg/ui/tui/tui.go`.
-   - Adição dos testes unitários em `pkg/ui/tui/tui_test.go`.
+### Nota
 
-7. **`130b550`** - `feat: adiciona interface gráfica 2D usando Ebitengine`
-   - Implementação da Fase 6 do projeto em `pkg/ui/gui/font.go`, `pkg/ui/gui/view.go` e `pkg/ui/gui/ebiten.go`.
-   - Suporte a renderização 2D, redimensionamento de janela, alternância em tela cheia (F11) e testes em `pkg/ui/gui/gui_test.go`.
+- Gravação do microfone e avaliação de afinação, ritmo e cobertura, em três níveis.
+- Nota mais generosa, sem descontar por oitava, microfone baixo ou atraso do som.
+- Nota parcial quando a música é interrompida.
+- Aviso quando a gravação parece ter só o som da caixa.
+- Subcomando `score` para reavaliar gravações.
 
-8. **`Fase 7`** - `feat: adiciona biblioteca e gerenciador de músicas`
-   - Criação do pacote `pkg/song` para varredura de diretórios e carregamento dinâmico de faixas em `pkg/song/library.go` e `pkg/song/loader.go`.
-   - Adição dos testes unitários de biblioteca em `pkg/song/library_test.go`.
+### Interface
+
+- Terminal e janela gráfica, com pausa e contagem antes de cantar.
+- Na janela: busca, visão por artista, filtro de músicas com letra, uso pelo mouse, afinação ao vivo, recordes e preferências salvas.
+
+### Pacotes
+
+- Windows (x64), Linux (x64) e Raspberry Pi (64 bits), montados e conferidos automaticamente.
