@@ -9,6 +9,7 @@ import (
 
 	"pioke/pkg/model"
 	"pioke/pkg/playback"
+	"pioke/pkg/scoring"
 	"pioke/pkg/song"
 )
 
@@ -18,6 +19,8 @@ const (
 	screenSelect screenState = iota
 	screenLoading
 	screenPlayback
+	screenScoring
+	screenResult
 )
 
 // App é o ponto de entrada da GUI: mantém a biblioteca de músicas, a tela de seleção e a tela de
@@ -32,6 +35,10 @@ type App struct {
 	opts playback.Options // valores padrão; o timbre pode ser trocado na tela de seleção
 
 	loadCh  <-chan loadedSong
+	preset  scoring.ScoringPreset
+	scoreCh <-chan scoring.Result
+	result  *ResultScreen
+
 	session *playback.Session // nil fora da tela de reprodução
 }
 
@@ -44,11 +51,12 @@ type loadedSong struct {
 }
 
 // NewApp cria a aplicação GUI, que varre songsDir em busca de músicas quando Run é chamado.
-func NewApp(songsDir string, opts playback.Options) *App {
+func NewApp(songsDir string, opts playback.Options, preset scoring.ScoringPreset) *App {
 	return &App{
 		library: song.NewLibrary(songsDir),
 		player:  NewGUIRenderer(),
 		opts:    opts,
+		preset:  preset,
 	}
 }
 
@@ -84,6 +92,12 @@ func (a *App) Update() error {
 		a.updateLoading()
 	case screenPlayback:
 		a.updatePlayback()
+	case screenScoring:
+		a.updateScoring()
+	case screenResult:
+		if inpututil.IsKeyJustPressed(ebiten.KeyEnter) || inpututil.IsKeyJustPressed(ebiten.KeyEscape) || inpututil.IsKeyJustPressed(ebiten.KeySpace) {
+			a.backToSelect()
+		}
 	}
 	return nil
 }
@@ -151,8 +165,40 @@ func (a *App) updatePlayback() {
 
 	select {
 	case <-a.session.Done():
+		a.finishSong()
+		return
+	default:
+	}
+}
+
+// finishSong encerra uma música que tocou até o fim e, se o canto foi gravado, começa a calcular a
+// nota.
+func (a *App) finishSong() {
+	session := a.session
+	a.backToSelect()
+	recording := session.FinishedRecording()
+	if recording == nil {
+		return
+	}
+
+	preset := a.preset
+	ch := make(chan scoring.Result, 1) // com buffer, pelo mesmo motivo de startLoading
+	go func() { ch <- recording.Score(preset) }()
+	a.scoreCh = ch
+	a.result = NewResultScreen(a.sel.fonts, recording.Song.Title)
+	a.state = screenScoring
+}
+
+func (a *App) updateScoring() {
+	if inpututil.IsKeyJustPressed(ebiten.KeyEscape) {
 		a.backToSelect()
 		return
+	}
+	select {
+	case result := <-a.scoreCh:
+		a.result.SetResult(result)
+		a.scoreCh = nil
+		a.state = screenResult
 	default:
 	}
 }
@@ -163,6 +209,8 @@ func (a *App) backToSelect() {
 		a.session.Stop()
 		a.session = nil
 	}
+	a.scoreCh = nil
+	a.result = nil
 	a.loadCh = nil // um carregamento em andamento é descartado
 	a.state = screenSelect
 }
@@ -172,11 +220,19 @@ func (a *App) Draw(screen *ebiten.Image) {
 	case screenSelect:
 		a.sel.Draw(screen)
 	case screenLoading:
-		screen.Fill(ColorBackground)
-		drawTextAt(screen, "Preparando a música...", a.sel.fonts.Preview, ColorHeader, screenWidth/2, screenHeight/2, text.AlignCenter, text.AlignCenter)
+		a.drawWaiting(screen, "Preparando a música...")
+	case screenScoring:
+		a.drawWaiting(screen, "Calculando sua nota...")
+	case screenResult:
+		a.result.Draw(screen)
 	case screenPlayback:
 		a.player.Draw(screen)
 	}
+}
+
+func (a *App) drawWaiting(screen *ebiten.Image, message string) {
+	screen.Fill(ColorBackground)
+	drawTextAt(screen, message, a.sel.fonts.Preview, ColorHeader, screenWidth/2, screenHeight/2, text.AlignCenter, text.AlignCenter)
 }
 
 func (a *App) Layout(outsideWidth, outsideHeight int) (int, int) {

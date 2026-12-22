@@ -1,6 +1,10 @@
 package scoring
 
-import "math"
+import (
+	"math"
+	"runtime"
+	"sync"
+)
 
 // Frame é o resultado da análise de pitch de uma pequena janela de tempo da gravação.
 type Frame struct {
@@ -65,28 +69,40 @@ func AnalyzePCM(samples []float64, cfg AnalysisConfig) []Frame {
 		return nil
 	}
 
-	var frames []Frame
-	for start := 0; start+needed <= len(samples); start += cfg.HopSize {
-		window := samples[start : start+windowSize]
-		rms := rmsOf(window)
-
-		frame := Frame{
-			TimeMS: int64(start) * 1000 / int64(cfg.SampleRate),
-			RMS:    rms,
-		}
-
-		if rms >= cfg.MinRMS {
-			yr := detectPitchYIN(samples[start:start+needed], cfg.SampleRate, cfg.MinFreqHz, cfg.MaxFreqHz, cfg.YINThreshold)
-			if yr.OK {
-				frame.FreqHz = yr.FreqHz
-				frame.Confidence = yr.Confidence
-				frame.Voiced = yr.Confidence >= cfg.MinConfidence
+	// Cada frame é independente dos outros, então a análise se divide entre os núcleos: é a parte
+	// mais pesada da pontuação, e a pessoa espera por ela no fim da música.
+	frames := make([]Frame, (len(samples)-needed)/cfg.HopSize+1)
+	workers := min(runtime.GOMAXPROCS(0), len(frames))
+	var wg sync.WaitGroup
+	for w := range workers {
+		wg.Go(func() {
+			for i := w; i < len(frames); i += workers {
+				start := i * cfg.HopSize
+				frames[i] = analyzeFrame(samples[start:start+needed], windowSize, start, cfg)
 			}
-		}
-
-		frames = append(frames, frame)
+		})
 	}
+	wg.Wait()
 	return frames
+}
+
+// analyzeFrame analisa um frame. samples começa na amostra start da gravação; o RMS considera só as
+// primeiras windowSize amostras, e o YIN olha também as seguintes.
+func analyzeFrame(samples []float64, windowSize, start int, cfg AnalysisConfig) Frame {
+	frame := Frame{
+		TimeMS: int64(start) * 1000 / int64(cfg.SampleRate),
+		RMS:    rmsOf(samples[:windowSize]),
+	}
+	if frame.RMS < cfg.MinRMS {
+		return frame
+	}
+	yr := detectPitchYIN(samples, cfg.SampleRate, cfg.MinFreqHz, cfg.MaxFreqHz, cfg.YINThreshold)
+	if yr.OK {
+		frame.FreqHz = yr.FreqHz
+		frame.Confidence = yr.Confidence
+		frame.Voiced = yr.Confidence >= cfg.MinConfidence
+	}
+	return frame
 }
 
 func rmsOf(window []float64) float64 {

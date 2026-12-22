@@ -189,3 +189,22 @@ func TestStopWhilePaused(t *testing.T) {
 		t.Error("Done deveria estar fechado depois de Stop")
 	}
 }
+
+func TestRecordingOnlyCountsWhenSongFinishes(t *testing.T) {
+	run := func(finish bool) *Session {
+		s := &model.Song{Title: "Curta", Timeline: []model.TimelineEvent{{DurationMS: 100}}}
+		session := Start(s, &fakeRenderer{}, nil, Options{})
+		if finish {
+			<-session.Done()
+		}
+		session.Stop()
+		session.recording = &Recording{Song: s} // sem microfone no teste
+		return session
+	}
+	if run(false).FinishedRecording() != nil {
+		t.Error("música interrompida não deveria valer nota")
+	}
+	if run(true).FinishedRecording() == nil {
+		t.Error("música até o fim deveria valer nota")
+	}
+}

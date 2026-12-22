@@ -48,7 +48,17 @@ type Session struct {
 	done    chan struct{}
 	stopped sync.Once
 
+	// Preenchidos por Stop.
+	completed bool
+	recording *Recording
+
 	recordStart, playbackStart time.Time
+
+	// lateStart percebe se o som demorou a começar. Só forwardEvents mexe nele, e só se lê depois
+	// que done fecha.
+	lateStart lateStart
+
+	countdownStep time.Duration // cópia de countdownStep feita em Start
 
 	pauseMu   sync.Mutex
 	countdown chan struct{} // fechado para cancelar a contagem em andamento; nil fora dela
@@ -103,7 +113,7 @@ func (s *Session) resumeAfterCountdown(cancel chan struct{}) {
 		select {
 		case <-cancel:
 			return
-		case <-time.After(countdownStep):
+		case <-time.After(s.countdownStep):
 		}
 	}
 
@@ -134,6 +144,14 @@ func (s *Session) showCountdownLocked(n int) {
 	}
 }
 
+// recordingOffsetMS retorna o ponto da gravação que corresponde ao início da música.
+func (s *Session) recordingOffsetMS() int64 {
+	if s.lateStart.found {
+		return s.lateStart.offsetMS
+	}
+	return s.playbackStart.Sub(s.recordStart).Milliseconds()
+}
+
 // forwardEvents repassa ao renderer os eventos do motor e a contagem da volta da pausa, até o motor
 // encerrar. Tudo passa por aqui para o renderer nunca receber os dois fora de ordem.
 func (s *Session) forwardEvents(events <-chan model.PlaybackEvent, renderer ui.Renderer) {
@@ -148,8 +166,15 @@ func (s *Session) forwardEvents(events <-chan model.PlaybackEvent, renderer ui.R
 			last.Current = ev.ActiveEvent
 			last.Position = ev.CurrentTimeMS
 			last.Paused = ev.State == model.PAUSED
-			if !last.Paused {
+			if last.Paused {
+				s.lateStart.pause()
+			} else {
 				last.Countdown = 0
+				if s.mic != nil {
+					if pos, ok := s.synth.PositionMS(); ok {
+						s.lateStart.observe(time.Now(), pos, s.mic.PositionMS())
+					}
+				}
 			}
 		case n := <-s.countdownTicks:
 			last.Paused = true
@@ -167,11 +192,22 @@ func (s *Session) Stop() {
 		s.pauseMu.Lock()
 		defer s.pauseMu.Unlock()
 		s.cancelCountdownLocked()
+		s.completed = s.eng.State() == model.STOPPED // o motor para sozinho no fim da música
 		s.eng.Stop()
 		s.synth.Stop()
 		<-s.done
-		finishRecording(s.mic, s.recordStart, s.playbackStart, s.song, s.opts)
+		s.recording = finishRecording(s.mic, s.recordStart, s.recordingOffsetMS(), s.song, s.opts)
 	})
+}
+
+// FinishedRecording retorna o canto gravado se a música tocou até o fim, ou nil se não houve gravação
+// ou a música foi interrompida: avaliar uma música pela metade daria uma nota injusta. Só vale
+// depois de Stop.
+func (s *Session) FinishedRecording() *Recording {
+	if !s.completed {
+		return nil
+	}
+	return s.recording
 }
 
 // Start inicia a reprodução de pcm (ver Render) + motor de sincronização (e, opcionalmente, a
@@ -200,7 +236,7 @@ func Start(s *model.Song, renderer ui.Renderer, pcm []byte, opts Options) *Sessi
 
 	session := &Session{
 		song: s, opts: opts, eng: eng, synth: audioSynth, mic: micRecorder,
-		done: make(chan struct{}), countdownTicks: make(chan int), recordStart: recordStart, playbackStart: playbackStart,
+		done: make(chan struct{}), countdownTicks: make(chan int), countdownStep: countdownStep, recordStart: recordStart, playbackStart: playbackStart,
 	}
 	go session.forwardEvents(eng.Events(), renderer)
 	return session
@@ -208,13 +244,13 @@ func Start(s *model.Song, renderer ui.Renderer, pcm []byte, opts Options) *Sessi
 
 // Run inicializa a TUI e a reprodução (ver Start) para a música informada. Bloqueia até o
 // encerramento da TUI. Se outputFile não for vazio, grava o mesmo áudio sintetizado em um arquivo
-// WAV ao final.
-func Run(s *model.Song, termUI *tui.TerminalUI, outputFile string, opts Options) error {
+// WAV ao final. Retorna o canto gravado, se houver (ver Session.FinishedRecording).
+func Run(s *model.Song, termUI *tui.TerminalUI, outputFile string, opts Options) (*Recording, error) {
 	var session *Session // definida antes de termUI.Run, que é quando teclas começam a chegar
 	termUI.OnTogglePause(func() { session.TogglePause() })
 	termUI.DisplayHeader(s)
 	if err := termUI.Init(); err != nil {
-		return fmt.Errorf("erro ao inicializar TUI: %w", err)
+		return nil, fmt.Errorf("erro ao inicializar TUI: %w", err)
 	}
 
 	pcm := Render(s, opts)
@@ -230,20 +266,21 @@ func Run(s *model.Song, termUI *tui.TerminalUI, outputFile string, opts Options)
 	session.Stop()
 
 	if runErr != nil {
-		return fmt.Errorf("erro na interface de terminal: %w", runErr)
+		return nil, fmt.Errorf("erro na interface de terminal: %w", runErr)
 	}
+	recording := session.FinishedRecording()
 	if outputFile == "" {
-		return nil
+		return recording, nil
 	}
 
 	if len(pcm) == 0 {
 		fmt.Println("\nNenhum áudio gerado para gravar.")
-		return nil
+		return recording, nil
 	}
 
 	if err := audio.WriteWAV(outputFile, pcm, synth.SampleRate, synth.ChannelCount); err != nil {
-		return fmt.Errorf("erro ao salvar arquivo de áudio: %w", err)
+		return recording, fmt.Errorf("erro ao salvar arquivo de áudio: %w", err)
 	}
 	fmt.Printf("\nÁudio gravado com sucesso em: %s\n", outputFile)
-	return nil
+	return recording, nil
 }
