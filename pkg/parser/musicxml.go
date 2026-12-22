@@ -372,6 +372,22 @@ type mxPartList struct {
 type mxScorePart struct {
 	ID       string `xml:"id,attr"`
 	PartName string `xml:"part-name"`
+
+	Instruments []mxScoreInstrument `xml:"score-instrument"`
+	Midi        []mxMidiInstrument  `xml:"midi-instrument"`
+}
+
+type mxScoreInstrument struct {
+	ID   string `xml:"id,attr"`
+	Name string `xml:"instrument-name"`
+}
+
+// mxMidiInstrument diz como tocar um instrumento da parte. Todos os números começam em 1.
+type mxMidiInstrument struct {
+	ID        string `xml:"id,attr"`
+	Channel   int    `xml:"midi-channel"`
+	Program   int    `xml:"midi-program"`
+	Unpitched int    `xml:"midi-unpitched"`
 }
 
 type mxPart struct {
@@ -509,6 +525,32 @@ type mxDirectionType struct {
 	Metronome *mxMetronome `xml:"metronome"`
 	Segno     *struct{}    `xml:"segno"`
 	Coda      *struct{}    `xml:"coda"`
+	Dynamics  *mxMarks     `xml:"dynamics"`
+	Wedge     *struct {
+		Type string `xml:"type,attr"`
+	} `xml:"wedge"`
+}
+
+// mxMarks lista elementos identificados só pelo nome, como <p/> ou <staccato/>.
+type mxMarks struct {
+	Items []mxMark `xml:",any"`
+}
+
+type mxMark struct {
+	XMLName xml.Name
+	Type    string `xml:"type,attr"`
+	Value   string `xml:",chardata"`
+}
+
+func (m *mxMarks) names() []string {
+	if m == nil {
+		return nil
+	}
+	var out []string
+	for _, item := range m.Items {
+		out = append(out, item.XMLName.Local)
+	}
+	return out
 }
 
 type mxMetronome struct {
@@ -526,6 +568,7 @@ type mxSound struct {
 	Coda     string  `xml:"coda,attr"`
 	ToCoda   string  `xml:"tocoda,attr"`
 	Fine     string  `xml:"fine,attr"`
+	Dynamics float64 `xml:"dynamics,attr"` // % da intensidade de um "forte" (90)
 }
 
 type mxBarline struct {
@@ -568,6 +611,24 @@ type mxNote struct {
 	Voice    string    `xml:"voice"`
 	Tie      []mxTie   `xml:"tie"`
 	Lyrics   []mxLyric `xml:"lyric"`
+
+	Unpitched  *mxUnpitched `xml:"unpitched"`
+	Instrument *struct {
+		ID string `xml:"id,attr"`
+	} `xml:"instrument"`
+	Notations []mxNotations `xml:"notations"`
+}
+
+// mxUnpitched é uma nota de percussão: a posição na pauta indica a peça, não uma altura.
+type mxUnpitched struct {
+	Step   string `xml:"display-step"`
+	Octave int    `xml:"display-octave"`
+}
+
+type mxNotations struct {
+	Articulations *mxMarks  `xml:"articulations"`
+	Ornaments     *mxMarks  `xml:"ornaments"`
+	Arpeggiate    *struct{} `xml:"arpeggiate"`
 }
 
 // mxBackup/mxForward implementam o "cursor de tempo" do MusicXML: <backup> rebobina a posição

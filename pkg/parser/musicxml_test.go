@@ -167,6 +167,7 @@ func assertSyllables(t *testing.T, label string, got, want []model.Syllable) {
 		t.Fatalf("%s: esperado %d sílabas, obtido %d (%+v)", label, len(want), len(got), got)
 	}
 	for i := range want {
+		got[i].Program, got[i].Velocity = 0, 0 // verificados à parte
 		if got[i] != want[i] {
 			t.Errorf("%s: sílaba %d esperada %+v, obtida %+v", label, i, want[i], got[i])
 		}

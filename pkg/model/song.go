@@ -67,6 +67,13 @@ type Syllable struct {
 	// Tied indica que esta é a continuação da nota anterior (ligadura que atravessa a barra de
 	// compasso): o som segue sem novo ataque e as duas contam como uma nota só.
 	Tied bool `json:"tied,omitempty" yaml:"tied,omitempty"`
+
+	// Program é o instrumento General MIDI (1 a 128) que toca a nota; 0 = não informado.
+	Program int `json:"program,omitempty" yaml:"program,omitempty"`
+	// Velocity é a intensidade da nota (1 a 127); 0 = não informada.
+	Velocity int `json:"velocity,omitempty" yaml:"velocity,omitempty"`
+	// Drum é a peça de percussão General MIDI (ex: 38 = caixa) de uma nota sem altura; 0 = nota comum.
+	Drum int `json:"drum,omitempty" yaml:"drum,omitempty"`
 }
 
 // LyricLine representa uma linha ou palavra da letra e seu tempo

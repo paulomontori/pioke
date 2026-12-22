@@ -24,6 +24,9 @@ type scoreNote struct {
 	part       string
 	lyrics     []mxLyric
 	tieStop    bool
+
+	program, velocity, drum int // ver model.Syllable
+	ornaments               ornaments
 }
 
 // scoreMeasure junta o conteúdo de um compasso em todas as partes.
@@ -38,6 +41,7 @@ type scoreMeasure struct {
 	startChord string  // cifra em vigor no início do compasso
 	beat       float64 // duração de um tempo, em semínimas
 	fullLength float64 // duração segundo a fórmula de compasso; 0 se desconhecida
+	fifths     int     // armadura em vigor
 }
 
 type tempoMark struct{ at, bpm float64 }
@@ -81,7 +85,10 @@ func buildTimeline(s *model.Song, doc mxScorePartwise) {
 	melody := melodyVoice(doc, measures)
 	for i, m := range measures {
 		marks[i] = m.marks
-		hasAccompaniment = hasAccompaniment || slices.ContainsFunc(m.notes, func(n scoreNote) bool { return n.voice != melody })
+		hasAccompaniment = hasAccompaniment || slices.ContainsFunc(m.notes, func(n scoreNote) bool { return n.voice != melody && n.drum == 0 })
+	}
+	for _, m := range measures {
+		m.playOrnaments(melody)
 	}
 	if !hasAccompaniment {
 		addChordAccompaniment(measures)
@@ -98,7 +105,12 @@ func buildTimeline(s *model.Song, doc mxScorePartwise) {
 // readMeasures lê todas as partes, na ordem do documento.
 func readMeasures(s *model.Song, doc mxScorePartwise) []*scoreMeasure {
 	var measures []*scoreMeasure
+	dynamics := map[string]*partDynamics{}
+	fifths := map[int]int{} // mudanças de armadura, por compasso
 	for _, part := range doc.Parts {
+		sounds := newPartSounds(doc.PartList, part.ID)
+		dyn := &partDynamics{}
+		dynamics[part.ID] = dyn
 		divisions := 1.0
 		transpose := 0
 		var ending []int // casa de repetição aberta
@@ -108,6 +120,7 @@ func readMeasures(s *model.Song, doc mxScorePartwise) []*scoreMeasure {
 			}
 			m := measures[mi]
 			pos, lastStart := 0.0, 0.0
+			var grace []scoreNote // apojaturas à espera da nota principal
 			endingCloses := false
 			for _, item := range src.Items {
 				switch {
@@ -119,8 +132,11 @@ func readMeasures(s *model.Song, doc mxScorePartwise) []*scoreMeasure {
 					if a.Transpose != nil {
 						transpose = a.Transpose.semitones()
 					}
-					if a.Key != nil && s.Key == "" {
-						s.Key = fifthsToKeyName(a.Key.Fifths, a.Key.Mode)
+					if a.Key != nil && transpose == 0 {
+						if s.Key == "" {
+							s.Key = fifthsToKeyName(a.Key.Fifths, a.Key.Mode)
+						}
+						fifths[mi] = a.Key.Fifths
 					}
 					if a.Time != nil && a.Time.Beats != "" {
 						if s.TimeSig == "" {
@@ -132,6 +148,7 @@ func readMeasures(s *model.Song, doc mxScorePartwise) []*scoreMeasure {
 					m.applySound(item.Sound, pos)
 				case item.Direction != nil:
 					m.applyDirection(item.Direction, pos)
+					dyn.read(item.Direction, mi, pos)
 				case item.Harmony != nil:
 					m.harmonies = append(m.harmonies, harmonyMark{pos, harmonyToChordString(*item.Harmony)})
 				case item.Backup != nil:
@@ -156,8 +173,12 @@ func readMeasures(s *model.Song, doc mxScorePartwise) []*scoreMeasure {
 					}
 				case item.Note != nil:
 					n := item.Note
-					if n.Grace != nil {
-						continue // apojatura: não ocupa tempo no compasso
+					if n.Grace != nil { // não ocupa tempo no compasso: toca junto da nota seguinte
+						if note, ok := newScoreNote(n, transpose); ok {
+							note.velocity = 0
+							grace = append(grace, note)
+						}
+						continue
 					}
 					dur := n.Duration / divisions
 					start := pos
@@ -168,11 +189,15 @@ func readMeasures(s *model.Song, doc mxScorePartwise) []*scoreMeasure {
 						pos += dur
 					}
 					m.length = max(m.length, start+dur)
-					if n.Rest != nil || n.Pitch == nil || dur <= 0 {
+					if n.Rest != nil || dur <= 0 {
 						continue
 					}
-					if note, ok := newScoreNote(n, transpose); ok {
+					note, ok := newScoreNote(n, transpose)
+					if ok = sounds.apply(&note, n, ok); ok {
 						note.start, note.dur = start, dur
+						if n.Chord == nil {
+							note.ornaments.grace, grace = grace, nil
+						}
 						note.part = part.ID
 						note.voice = part.ID + "/" + firstNonEmpty(n.Voice, "1")
 						m.notes = append(m.notes, note)
@@ -186,6 +211,25 @@ func readMeasures(s *model.Song, doc mxScorePartwise) []*scoreMeasure {
 			if endingCloses {
 				ending = nil
 			}
+		}
+	}
+
+	starts := make([]float64, len(measures)) // início de cada compasso, em semínimas
+	for i := 1; i < len(measures); i++ {
+		starts[i] = starts[i-1] + measures[i-1].length
+	}
+	for _, d := range dynamics {
+		d.resolve(starts)
+	}
+	key := 0
+	for mi, m := range measures {
+		if f, ok := fifths[mi]; ok {
+			key = f
+		}
+		m.fifths = key
+		for i := range m.notes {
+			n := &m.notes[i]
+			n.velocity = clampVelocity(dynamics[n.part].at(starts[mi]+n.start) + float64(n.velocity))
 		}
 	}
 
@@ -215,7 +259,13 @@ func readMeasures(s *model.Song, doc mxScorePartwise) []*scoreMeasure {
 	return measures
 }
 
+// newScoreNote converte uma nota com altura. velocity guarda, por enquanto, só o acréscimo dos
+// acentos; readMeasures soma a dinâmica do trecho depois.
 func newScoreNote(n *mxNote, transpose int) (scoreNote, bool) {
+	orn, accent := readOrnaments(n)
+	if n.Pitch == nil {
+		return scoreNote{lyrics: n.Lyrics, tieStop: hasTieStop(n.Tie), ornaments: orn, velocity: accent}, false
+	}
 	name := pitchName(n.Pitch)
 	freq, ok := synth.NoteNameToFrequency(name)
 	if !ok {
@@ -226,7 +276,7 @@ func newScoreNote(n *mxNote, transpose int) (scoreNote, bool) {
 		midi += transpose
 		name = synth.NoteName(midi)
 	}
-	return scoreNote{midi: midi, name: name, lyrics: n.Lyrics, tieStop: hasTieStop(n.Tie)}, true
+	return scoreNote{midi: midi, name: name, lyrics: n.Lyrics, tieStop: hasTieStop(n.Tie), ornaments: orn, velocity: accent}, true
 }
 
 func (m *scoreMeasure) applySound(snd *mxSound, at float64) {
@@ -313,6 +363,9 @@ func melodyVoice(doc mxScorePartwise, measures []*scoreMeasure) string {
 	melodyPart := selectMelodyPart(doc).ID
 	for _, m := range measures {
 		for _, n := range m.notes {
+			if n.drum > 0 {
+				continue
+			}
 			if first == "" && n.part == melodyPart {
 				first = n.voice
 			}
@@ -357,8 +410,12 @@ func addChordAccompaniment(measures []*scoreMeasure) {
 				notes = append([]int{bass}, upper...)
 			}
 			previous = chord
-			for _, midi := range notes {
-				m.notes = append(m.notes, scoreNote{start: at, dur: min(m.beat, m.length-at), midi: midi, name: synth.NoteName(midi), voice: "cifras"})
+			for i, midi := range notes {
+				program := programGuitar
+				if midi == bass && i == 0 && notes[0] == bass {
+					program = programBass
+				}
+				m.notes = append(m.notes, scoreNote{start: at, dur: min(m.beat, m.length-at), midi: midi, name: synth.NoteName(midi), voice: "cifras", program: program, velocity: defaultVelocity})
 			}
 		}
 	}
@@ -424,6 +481,10 @@ func (b *timelineBuilder) add(m *scoreMeasure, visit int) {
 	melodyStart := math.Inf(-1)
 	for _, n := range notes {
 		start, end := abs(n.start), abs(n.start+n.dur)
+		if n.drum > 0 {
+			event.Accompaniment = append(event.Accompaniment, model.Syllable{OffsetMS: start - eventStart, DurationMS: max(end-start, 1), Drum: n.drum, Velocity: n.velocity})
+			continue
+		}
 		if n.voice == b.melody && n.start > melodyStart+1e-6 {
 			// Se a melodia traz um acorde, a nota mais aguda é a cantada (a ordenação a põe antes);
 			// as outras acompanham.
@@ -438,7 +499,7 @@ func (b *timelineBuilder) add(m *scoreMeasure, visit int) {
 			ref.endMS = end
 			continue
 		}
-		event.Accompaniment = append(event.Accompaniment, model.Syllable{OffsetMS: start - eventStart, DurationMS: end - start, Pitch: n.name})
+		event.Accompaniment = append(event.Accompaniment, model.Syllable{OffsetMS: start - eventStart, DurationMS: end - start, Pitch: n.name, Program: n.program, Velocity: n.velocity})
 		b.tied[key] = &accompanimentRef{ei, len(event.Accompaniment) - 1, end}
 	}
 
@@ -474,6 +535,8 @@ func (b *timelineBuilder) addMelody(ei int, n scoreNote, start, end int64, visit
 		DurationMS: end - start,
 		Pitch:      n.name,
 		Tied:       continues,
+		Program:    n.program,
+		Velocity:   n.velocity,
 	})
 	ref := &melodyRef{ei, len(event.Syllables) - 1, end, n.midi}
 	b.lastNote = ref
