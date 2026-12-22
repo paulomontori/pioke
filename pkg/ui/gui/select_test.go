@@ -94,20 +94,46 @@ func TestSelectScreenHitTest(t *testing.T) {
 	}
 }
 
-// press simula uma sequência de teclas e informa se alguma confirmou uma música.
-func press(s *SelectScreen, keys ...navKey) bool {
-	confirmed := false
+// press simula uma sequência de teclas e retorna a última ação pedida.
+func press(s *SelectScreen, keys ...navKey) action {
+	last := actionNone
 	for _, k := range keys {
-		confirmed = s.Navigate(k) || confirmed
+		if act := s.Navigate(k); act != actionNone {
+			last = act
+		}
 	}
-	return confirmed
+	return last
+}
+
+func TestExportButton(t *testing.T) {
+	s := newTestSelectScreen(testItems())
+	if got := press(s, navDown, navRight, navConfirm); got != actionExport || s.Confirm().Title != "B" {
+		t.Errorf("▶ e OK deveriam exportar a música B: ação %d, música %s", got, s.Confirm().Title)
+	}
+	for _, back := range []navKey{navLeft, navBack, navUp, navDown} {
+		press(s, navRight)
+		if got := press(s, back, navConfirm); got != actionPlay {
+			t.Errorf("tecla %d deveria sair do botão: ação %d", back, got)
+		}
+	}
+
+	y := selectListStartY + rowHeight + 5
+	if got := s.PointAt(exportX+10, y, true); got != actionExport || s.selected != 1 {
+		t.Errorf("clique no botão: ação %d, linha %d", got, s.selected)
+	}
+	if got := s.PointAt(100, y, true); got != actionPlay {
+		t.Errorf("clique no título: ação %d", got)
+	}
+	if got := press(newTestSelectScreen(nil), navRight, navConfirm); got != actionNone {
+		t.Errorf("lista vazia: ação %d", got)
+	}
 }
 
 // Tudo precisa ser alcançável só com as setas e OK de um controle remoto.
 func TestOptionsReachableWithRemote(t *testing.T) {
 	s := newTestSelectScreen(testItems())
 
-	if press(s, navUp, navConfirm, navRight, navConfirm, navRight, navConfirm, navRight, navConfirm) {
+	if press(s, navUp, navConfirm, navRight, navConfirm, navRight, navConfirm, navRight, navConfirm) != actionNone {
 		t.Error("mudar opções não deveria tocar uma música")
 	}
 	got := s.Settings()
@@ -128,7 +154,7 @@ func TestOptionsReachableWithRemote(t *testing.T) {
 	if s.focusedOption != -1 || s.selected != 0 {
 		t.Errorf("descer deveria voltar à primeira música: foco %d, música %d", s.focusedOption, s.selected)
 	}
-	if !press(s, navDown, navConfirm) || s.Confirm().Title != "B" {
+	if press(s, navDown, navConfirm) != actionPlay || s.Confirm().Title != "B" {
 		t.Error("de volta à lista, OK deveria tocar a música selecionada")
 	}
 }
@@ -136,7 +162,7 @@ func TestOptionsReachableWithRemote(t *testing.T) {
 func TestOptionsWithMouse(t *testing.T) {
 	s := newTestSelectScreen(testItems())
 	x, y := optionX(2)+10, optionsY+10
-	if s.PointAt(x, y, true) || !s.Settings().Record {
+	if s.PointAt(x, y, true) != actionNone || !s.Settings().Record {
 		t.Errorf("clicar em DAR NOTA deveria só ligar a opção: %+v", s.Settings())
 	}
 	s.PointAt(100, selectListStartY+5, false)
@@ -234,10 +260,10 @@ func TestIdleMouseDoesNotOverrideKeyboard(t *testing.T) {
 	}
 
 	s.MoveSelection(1)
-	if !s.PointAt(x, y+rowHeight, true) || s.selected != 1 {
+	if s.PointAt(x, y+rowHeight, true) != actionPlay || s.selected != 1 {
 		t.Errorf("clique com o mouse parado deveria confirmar a linha 1, obtido %d", s.selected)
 	}
-	if s.PointAt(x, 5, true) {
+	if s.PointAt(x, 5, true) != actionNone {
 		t.Error("clique fora da lista não deveria confirmar")
 	}
 }

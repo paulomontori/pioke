@@ -27,7 +27,7 @@ var (
 	ColorWeak = color.RGBA{R: 240, G: 140, B: 90, A: 255}
 )
 
-// ResultScreen mostra a nota de quem cantou, no fim da música.
+// ResultScreen mostra a nota de quem cantou, no fim da música, ou o resultado de uma exportação.
 type ResultScreen struct {
 	fonts  *Fonts
 	title  string
@@ -36,7 +36,7 @@ type ResultScreen struct {
 	best, worst  scoring.Passage
 	showPassages bool
 
-	problem, problemHint string // no lugar da nota, quando não há uma
+	message, messageHint string // no lugar da nota, quando não há uma
 }
 
 func NewResultScreen(fonts *Fonts, title string) *ResultScreen {
@@ -47,12 +47,12 @@ func NewResultScreen(fonts *Fonts, title string) *ResultScreen {
 func (r *ResultScreen) SetResult(result scoring.Result) {
 	r.result = result
 	r.best, r.worst, r.showPassages = result.BestAndWorst()
-	r.SetProblem(problemMessage(result.Verdict()))
+	r.SetMessage(problemMessage(result.Verdict()))
 }
 
-// SetProblem mostra uma explicação no lugar da nota.
-func (r *ResultScreen) SetProblem(title, hint string) {
-	r.problem, r.problemHint = title, hint
+// SetMessage mostra uma mensagem no lugar da nota.
+func (r *ResultScreen) SetMessage(title, hint string) {
+	r.message, r.messageHint = title, hint
 }
 
 // headline resume a nota em uma frase.
@@ -93,9 +93,9 @@ func (r *ResultScreen) Draw(screen *ebiten.Image) {
 	centered(r.title, r.fonts.Preview, ColorHeader, 70)
 	centered("Enter: escolher outra música", r.fonts.Small, ColorProgressText, 690)
 
-	if r.problem != "" {
-		centered(r.problem, r.fonts.Line, ColorCurrent, 310)
-		centered(r.problemHint, r.fonts.Preview, ColorHeader, 380)
+	if r.message != "" {
+		centered(r.message, r.fonts.Line, ColorCurrent, 310)
+		centered(r.messageHint, r.fonts.Preview, ColorHeader, 380)
 		return
 	}
 

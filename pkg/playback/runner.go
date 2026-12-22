@@ -1,5 +1,5 @@
-// Package playback conduz a reprodução ao vivo de uma música (TUI + áudio) e, opcionalmente,
-// grava o resultado sintetizado em um arquivo MP3 ou WAV. É a lógica compartilhada usada por todos os
+// Package playback conduz a reprodução ao vivo de uma música (TUI + áudio) e a exportação dela para um
+// arquivo MP3 ou WAV. É a lógica compartilhada usada por todos os
 // entrypoints de CLI do PioKe, para que não haja duas cópias divergentes do mesmo comportamento.
 package playback
 
@@ -247,9 +247,8 @@ func Start(s *model.Song, renderer ui.Renderer, pcm []byte, opts Options) *Sessi
 }
 
 // Run inicializa a TUI e a reprodução (ver Start) para a música informada. Bloqueia até o
-// encerramento da TUI. Se outputFile não for vazio, grava o mesmo áudio sintetizado nele ao
-// final, em MP3 ou WAV conforme a extensão. Retorna o canto gravado, se houver (ver Session.FinishedRecording).
-func Run(s *model.Song, termUI *tui.TerminalUI, outputFile string, opts Options) (*Recording, error) {
+// encerramento da TUI. Retorna o canto gravado, se houver (ver Session.FinishedRecording).
+func Run(s *model.Song, termUI *tui.TerminalUI, opts Options) (*Recording, error) {
 	var session *Session // definida antes de termUI.Run, que é quando teclas começam a chegar
 	termUI.OnTogglePause(func() { session.TogglePause() })
 	termUI.DisplayHeader(s)
@@ -272,19 +271,5 @@ func Run(s *model.Song, termUI *tui.TerminalUI, outputFile string, opts Options)
 	if runErr != nil {
 		return nil, fmt.Errorf("erro na interface de terminal: %w", runErr)
 	}
-	recording := session.FinishedRecording()
-	if outputFile == "" {
-		return recording, nil
-	}
-
-	if len(pcm) == 0 {
-		fmt.Println("\nNenhum áudio gerado para gravar.")
-		return recording, nil
-	}
-
-	if err := audio.Export(outputFile, pcm, synth.SampleRate, s.Title, s.Artist); err != nil {
-		return recording, fmt.Errorf("erro ao salvar arquivo de áudio: %w", err)
-	}
-	fmt.Printf("\nÁudio gravado com sucesso em: %s\n", outputFile)
-	return recording, nil
+	return session.FinishedRecording(), nil
 }

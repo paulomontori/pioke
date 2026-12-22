@@ -39,7 +39,7 @@ func TestParsePlayArgs(t *testing.T) {
 		t.Errorf("-level hard = %+v (err %v)", got.preset, err)
 	}
 
-	for _, args := range []string{"-ui web", "-level impossivel", "-soundfont naoexiste.sf2", "-out x.ogg", "-timbre flauta", "a.yaml b.yaml", "a.yaml -nope", "-ui gui -out x.wav"} {
+	for _, args := range []string{"-ui web", "-level impossivel", "-soundfont naoexiste.sf2", "-out x.ogg", "-out x.mp3 -record", "-timbre flauta", "a.yaml b.yaml", "a.yaml -nope", "-ui gui -out x.wav"} {
 		if _, err := parsePlayArgs(strings.Fields(args), io.Discard); err == nil {
 			t.Errorf("%q deveria dar erro", args)
 		}

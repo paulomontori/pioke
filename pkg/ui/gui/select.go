@@ -6,6 +6,7 @@ import (
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/inpututil"
 	"github.com/hajimehoshi/ebiten/v2/text/v2"
+	"github.com/hajimehoshi/ebiten/v2/vector"
 
 	"pioke/pkg/song"
 )
@@ -22,6 +23,11 @@ const (
 	// — usado tanto pra desenhar quanto pra converter a posição do mouse em índice de linha
 	// (HitTest).
 	rowHeight = 34
+
+	// Botão de exportar, no fim da linha selecionada.
+	exportLabel = "Exportar MP3"
+	exportW     = 150
+	exportX     = screenWidth - sidePadding - exportW
 )
 
 // visibleRows é quantas linhas da lista cabem na área reservada pra ela — o resto rola por cima
@@ -31,7 +37,7 @@ var visibleRows = (selectListBottom - selectListStartY) / rowHeight
 // SelectScreen exibe a lista de músicas da biblioteca e uma barra de opções (ver options), e permite
 // escolher por mouse, teclado ou controle remoto de TV. Um controle só tem setas + OK/voltar, então
 // tudo é alcançável assim: subir a partir da primeira música leva às opções, ◀/▶ andam entre elas,
-// OK muda a opção em foco e descer volta à lista. A navegação é mantida separada da leitura de input
+// OK muda a opção em foco e descer volta à lista. Na lista, ▶ leva ao botão de exportar da música. A navegação é mantida separada da leitura de input
 // do Ebiten (Update) para poder ser testada sem um game loop rodando.
 type SelectScreen struct {
 	items  []song.SongMetadata
@@ -45,7 +51,8 @@ type SelectScreen struct {
 	mouseSeen      bool
 
 	settings      Settings
-	focusedOption int // opção em foco, ou -1 com o foco na lista
+	focusedOption int  // opção em foco, ou -1 com o foco na lista
+	exportFocused bool // com o foco na lista: no botão de exportar, e não na música
 
 	fonts *Fonts
 }
@@ -54,7 +61,7 @@ type SelectScreen struct {
 // song.Library.Scan()), com settings como escolhas iniciais (normalmente vindas das flags da CLI).
 func NewSelectScreen(items []song.SongMetadata, settings Settings) *SelectScreen {
 	fonts := NewFonts()
-	maxLabelWidth := float64(screenWidth - 2*sidePadding)
+	maxLabelWidth := float64(exportX - sidePadding - 20)
 
 	labels := make([]string, len(items))
 	for i, item := range items {
@@ -146,9 +153,34 @@ const (
 	navBack
 )
 
-// Navigate aplica um comando de navegação e informa se ele confirmou a música selecionada.
-func (s *SelectScreen) Navigate(key navKey) bool {
+// action é o que a pessoa pediu para fazer com a música selecionada.
+type action int
+
+const (
+	actionNone action = iota
+	actionPlay
+	actionExport
+)
+
+// confirm retorna a ação do que está em foco na lista.
+func (s *SelectScreen) confirm() action {
+	switch {
+	case len(s.items) == 0:
+		return actionNone
+	case s.exportFocused:
+		return actionExport
+	default:
+		return actionPlay
+	}
+}
+
+// Navigate aplica um comando de navegação e retorna a ação que ele pediu, se pediu alguma.
+func (s *SelectScreen) Navigate(key navKey) action {
 	if s.focusedOption < 0 {
+		if key == navConfirm {
+			return s.confirm()
+		}
+		s.exportFocused = key == navRight && len(s.items) > 0
 		switch key {
 		case navUp:
 			if s.selected == 0 {
@@ -158,10 +190,8 @@ func (s *SelectScreen) Navigate(key navKey) bool {
 			}
 		case navDown:
 			s.MoveSelection(1)
-		case navConfirm:
-			return true
 		}
-		return false
+		return actionNone
 	}
 
 	switch key {
@@ -174,7 +204,7 @@ func (s *SelectScreen) Navigate(key navKey) bool {
 	case navDown, navBack:
 		s.focusedOption = -1
 	}
-	return false
+	return actionNone
 }
 
 // HitTest converte uma posição de mouse (x, y) no índice (absoluto, em s.items) da linha da lista
@@ -190,29 +220,33 @@ func (s *SelectScreen) HitTest(x, y int) int {
 	return row
 }
 
-// PointAt atualiza a seleção a partir do mouse em (x, y) e informa se o clique confirmou uma
-// música. Só passar o mouse seleciona a linha, mas um mouse parado não mexe na seleção: senão ele
+// PointAt atualiza a seleção a partir do mouse em (x, y) e retorna a ação que o clique pediu, se
+// pediu alguma. Só passar o mouse seleciona a linha, mas um mouse parado não mexe na seleção: senão ele
 // desfaria, a cada frame, o que a pessoa escolheu pelas setas.
-func (s *SelectScreen) PointAt(x, y int, clicked bool) bool {
+func (s *SelectScreen) PointAt(x, y int, clicked bool) action {
 	moved := s.mouseSeen && (x != s.mouseX || y != s.mouseY)
 	s.mouseX, s.mouseY, s.mouseSeen = x, y, true
 	if !moved && !clicked {
-		return false
+		return actionNone
 	}
 	if i := optionAt(x, y); i >= 0 {
 		s.focusedOption = i
 		if clicked {
 			options[i].next(&s.settings)
 		}
-		return false
+		return actionNone
 	}
 	row := s.HitTest(x, y)
 	if row < 0 {
-		return false
+		return actionNone
 	}
 	s.focusedOption = -1
 	s.selected = row
-	return clicked
+	s.exportFocused = x >= exportX && x < exportX+exportW
+	if !clicked {
+		return actionNone
+	}
+	return s.confirm()
 }
 
 var navKeys = map[ebiten.Key]navKey{
@@ -224,20 +258,18 @@ var navKeys = map[ebiten.Key]navKey{
 	ebiten.KeyEscape: navBack,
 }
 
-// Update lê teclado e mouse; retorna a música escolhida quando o usuário confirma a seleção (Enter
-// ou clique em uma linha), e nil em qualquer outro caso (inclusive quando só uma opção mudou).
-func (s *SelectScreen) Update() *song.SongMetadata {
+// Update lê teclado e mouse e retorna o que fazer com a música selecionada (ver Confirm).
+func (s *SelectScreen) Update() action {
 	for _, key := range inpututil.AppendJustPressedKeys(nil) {
-		if nav, ok := navKeys[key]; ok && s.Navigate(nav) {
-			return s.Confirm()
+		if nav, ok := navKeys[key]; ok {
+			if act := s.Navigate(nav); act != actionNone {
+				return act
+			}
 		}
 	}
 
 	mx, my := ebiten.CursorPosition()
-	if s.PointAt(mx, my, inpututil.IsMouseButtonJustPressed(ebiten.MouseButtonLeft)) {
-		return s.Confirm()
-	}
-	return nil
+	return s.PointAt(mx, my, inpututil.IsMouseButtonJustPressed(ebiten.MouseButtonLeft))
 }
 
 func (s *SelectScreen) Draw(screen *ebiten.Image) {
@@ -277,13 +309,28 @@ func (s *SelectScreen) drawList(screen *ebiten.Image) {
 		col := ColorHeader
 		if i == s.selected && s.focusedOption < 0 {
 			col = ColorCurrent
+			s.drawExportButton(screen, float32(y))
 		}
 		drawTextAt(screen, s.labels[i], s.fonts.Preview, col, sidePadding, float64(y), text.AlignStart, text.AlignStart)
 	}
 }
 
+func (s *SelectScreen) drawExportButton(screen *ebiten.Image, y float32) {
+	const h = rowHeight - 4
+	vector.FillRect(screen, exportX, y, exportW, h, ColorOptionBG, false)
+	col := ColorSung
+	if s.exportFocused {
+		vector.StrokeRect(screen, exportX, y, exportW, h, 3, ColorCurrent, false)
+		col = ColorCurrent
+	}
+	drawTextAt(screen, exportLabel, s.fonts.Small, col, exportX+exportW/2, float64(y)+h/2, text.AlignCenter, text.AlignCenter)
+}
+
 func (s *SelectScreen) drawFooter(screen *ebiten.Image) {
-	hint := "↑ ↓ navegar   Enter tocar   ↑ na primeira música: opções"
+	hint := "↑ ↓ navegar   Enter tocar   → exportar   ↑ na primeira música: opções"
+	if s.exportFocused {
+		hint = "Enter exportar a música em MP3   ← voltar"
+	}
 	if s.focusedOption >= 0 {
 		hint = "← → escolher opção   Enter mudar   ↓ voltar às músicas"
 	}

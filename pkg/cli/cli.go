@@ -63,7 +63,7 @@ type playConfig struct {
 func parsePlayArgs(args []string, output io.Writer) (playConfig, error) {
 	fs := flag.NewFlagSet("pioke", flag.ContinueOnError)
 	fs.SetOutput(output)
-	out := fs.String("out", "", "Salva o áudio gerado neste arquivo, em MP3 ou WAV conforme a extensão (ex: musica.mp3)")
+	out := fs.String("out", "", "Em vez de tocar, salva a música neste arquivo, em MP3 ou WAV conforme a extensão (ex: musica.mp3)")
 	timbreName := fs.String("timbre", "", "Timbre: real (padrão, instrumentos gravados), additive (sintetizador, mais leve) ou karplus (corda dedilhada)")
 	font := fs.String("soundfont", "", "Arquivo .sf2 com outros instrumentos para o timbre real")
 	record := fs.Bool("record", false, "Grava o microfone durante a reprodução (salvo em recordings/), para avaliar a qualidade do canto depois")
@@ -107,10 +107,12 @@ func parsePlayArgs(args []string, output io.Writer) (playConfig, error) {
 	switch {
 	case cfg.ui != uiTUI && cfg.ui != uiGUI:
 		return playConfig{}, fmt.Errorf("interface desconhecida: %q (use tui ou gui)", cfg.ui)
+	case cfg.outputFile != "" && cfg.opts.Record:
+		return playConfig{}, errors.New("-out só salva a música, sem tocar: não use junto com -record")
 	case len(positional) > 1:
 		return playConfig{}, fmt.Errorf("informe só uma música (recebido: %q)", positional)
 	case cfg.ui == uiGUI && (cfg.outputFile != "" || len(positional) > 0):
-		return playConfig{}, errors.New("com -ui gui a música é escolhida na tela: não use -out nem informe um arquivo")
+		return playConfig{}, errors.New("com -ui gui a música é escolhida na tela: use o botão Exportar MP3 em vez de -out e não informe um arquivo")
 	}
 	if len(positional) == 1 {
 		cfg.opts.SongFile = positional[0]
@@ -127,7 +129,14 @@ func play(cfg playConfig) error {
 	if err != nil {
 		return fmt.Errorf("erro ao carregar a música %s: %w", cfg.opts.SongFile, err)
 	}
-	recording, err := playback.Run(s, tui.NewTUI(), cfg.outputFile, cfg.opts)
+	if cfg.outputFile != "" {
+		if err := playback.Export(s, cfg.outputFile, cfg.opts); err != nil {
+			return fmt.Errorf("erro ao exportar a música: %w", err)
+		}
+		fmt.Println("Música salva em", cfg.outputFile)
+		return nil
+	}
+	recording, err := playback.Run(s, tui.NewTUI(), cfg.opts)
 	if recording != nil {
 		fmt.Println("\nCalculando sua nota...")
 		printScoreReport(s.Title, recording.Score(cfg.preset))
