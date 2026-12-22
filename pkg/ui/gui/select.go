@@ -1,12 +1,15 @@
 package gui
 
 import (
+	"slices"
 	"strings"
+	"unicode"
 
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/inpututil"
 	"github.com/hajimehoshi/ebiten/v2/text/v2"
 	"github.com/hajimehoshi/ebiten/v2/vector"
+	"golang.org/x/text/unicode/norm"
 
 	"pioke/pkg/song"
 )
@@ -40,6 +43,8 @@ var visibleRows = (selectListBottom - selectListStartY) / rowHeight
 // OK muda a opção em foco e descer volta à lista. Na lista, ▶ leva ao botão de exportar da música. A navegação é mantida separada da leitura de input
 // do Ebiten (Update) para poder ser testada sem um game loop rodando.
 type SelectScreen struct {
+	all    []song.SongMetadata // a biblioteca inteira; items são as que combinam com query
+	query  string
 	items  []song.SongMetadata
 	labels []string // "Título · Artista", já truncado pra largura da tela
 
@@ -64,20 +69,50 @@ func NewSelectScreen(items []song.SongMetadata, settings Settings) *SelectScreen
 		settings.Speed = 100
 	}
 	fonts := NewFonts()
-	maxLabelWidth := float64(exportX - sidePadding - 20)
 
-	labels := make([]string, len(items))
-	for i, item := range items {
-		labels[i] = truncateToWidth(buildSongLabel(item), fonts.Preview, maxLabelWidth)
-	}
-
-	return &SelectScreen{
-		items:         items,
-		labels:        labels,
+	s := &SelectScreen{
+		all:           items,
 		settings:      settings,
 		focusedOption: -1,
 		fonts:         fonts,
 	}
+	s.SetQuery("")
+	return s
+}
+
+// SetQuery mostra só as músicas que têm todas as palavras de query no título ou no artista, sem
+// diferenciar maiúsculas nem acentos.
+func (s *SelectScreen) SetQuery(query string) {
+	const maxQuery = 40
+	if r := []rune(query); len(r) > maxQuery {
+		query = string(r[:maxQuery])
+	}
+	s.query = query
+	words := strings.Fields(plain(query))
+
+	maxLabelWidth := float64(exportX - sidePadding - 20)
+	s.items, s.labels = nil, nil
+	for _, item := range s.all {
+		label := buildSongLabel(item)
+		searchable := plain(label)
+		if slices.ContainsFunc(words, func(w string) bool { return !strings.Contains(searchable, w) }) {
+			continue
+		}
+		s.items = append(s.items, item)
+		s.labels = append(s.labels, truncateToWidth(label, s.fonts.Preview, maxLabelWidth))
+	}
+	s.selected, s.scrollOffset, s.exportFocused = 0, 0, false
+}
+
+// plain tira acentos e maiúsculas, para a busca.
+func plain(s string) string {
+	var b strings.Builder
+	for _, r := range norm.NFD.String(strings.ToLower(s)) {
+		if !unicode.Is(unicode.Mn, r) {
+			b.WriteRune(r)
+		}
+	}
+	return b.String()
 }
 
 // buildSongLabel monta o texto de exibição de uma música (só título e artista — BPM/tom não
@@ -108,6 +143,15 @@ func truncateToWidth(s string, face *text.GoTextFace, maxWidth float64) string {
 		}
 	}
 	return "…"
+}
+
+// tailToWidth corta o começo de s até caber em maxWidth: ao digitar, o que importa ver é o fim.
+func tailToWidth(s string, face *text.GoTextFace, maxWidth float64) string {
+	r := []rune(s)
+	for len(r) > 1 && text.Advance(string(r), face) > maxWidth {
+		r = r[1:]
+	}
+	return string(r)
 }
 
 // MoveSelection desloca o item selecionado por delta (positivo desce, negativo sobe), dando a
@@ -185,6 +229,10 @@ func (s *SelectScreen) Navigate(key navKey) action {
 			return s.confirm()
 		}
 		if key == navPrevious {
+			return actionNone
+		}
+		if key == navBack && !s.exportFocused {
+			s.SetQuery("")
 			return actionNone
 		}
 		s.exportFocused = key == navRight && len(s.items) > 0
@@ -270,8 +318,24 @@ var navKeys = map[ebiten.Key]navKey{
 	ebiten.KeyNumpadSubtract: navPrevious,
 }
 
+// typeQuery lê o que foi digitado na lista para a busca.
+func (s *SelectScreen) typeQuery() {
+	if s.focusedOption >= 0 {
+		return
+	}
+	typed := strings.TrimLeft(s.query+string(ebiten.AppendInputChars(nil)), " ")
+	if inpututil.IsKeyJustPressed(ebiten.KeyBackspace) && typed != "" {
+		r := []rune(typed)
+		typed = string(r[:len(r)-1])
+	}
+	if typed != s.query {
+		s.SetQuery(typed)
+	}
+}
+
 // Update lê teclado e mouse e retorna o que fazer com a música selecionada (ver Confirm).
 func (s *SelectScreen) Update() action {
+	s.typeQuery()
 	for _, key := range inpututil.AppendJustPressedKeys(nil) {
 		if nav, ok := navKeys[key]; ok {
 			if act := s.Navigate(nav); act != actionNone {
@@ -307,7 +371,11 @@ func (s *SelectScreen) drawHeader(screen *ebiten.Image) {
 
 	textX := float64(sidePadding + logoDisplayWidth + 20)
 	drawTextAt(screen, "PioKe", s.fonts.Line, ColorSung, textX, selectHeaderY, text.AlignStart, text.AlignStart)
-	drawTextAt(screen, "Escolha uma música", s.fonts.Header, ColorHeader, textX, selectHeaderY+52, text.AlignStart, text.AlignStart)
+	subtitle, col := "Escolha uma música", ColorHeader
+	if s.query != "" {
+		subtitle, col = tailToWidth("Busca: "+s.query+"_", s.fonts.Header, float64(optionX(0))-textX-10), ColorCurrent
+	}
+	drawTextAt(screen, subtitle, s.fonts.Header, col, textX, selectHeaderY+52, text.AlignStart, text.AlignStart)
 }
 
 func (s *SelectScreen) drawList(screen *ebiten.Image) {
@@ -343,7 +411,10 @@ func (s *SelectScreen) drawExportButton(screen *ebiten.Image, y float32) {
 }
 
 func (s *SelectScreen) drawFooter(screen *ebiten.Image) {
-	hint := "↑ ↓ navegar   Enter tocar   → exportar   ↑ na primeira música: opções"
+	hint := "Digite para buscar   ↑ ↓ navegar   Enter tocar   → exportar   ↑ na primeira música: opções"
+	if s.query != "" {
+		hint = "Esc limpar a busca   ↑ ↓ navegar   Enter tocar   → exportar"
+	}
 	if s.exportFocused {
 		hint = "Enter exportar a música em MP3   ← voltar"
 	}

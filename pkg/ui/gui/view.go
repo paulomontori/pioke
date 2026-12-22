@@ -84,13 +84,13 @@ func (v *View) Render(screen *ebiten.Image, song *model.Song, activeEvent *model
 // drawControls mostra os atalhos no rodapé e, acima da letra, o aviso de pausa ou a contagem da
 // volta.
 func (v *View) drawControls(screen *ebiten.Image, paused bool, countdown int) {
-	hint := "Espaço pausar   Esc parar"
+	hint := "Espaço pausar   ↑ ↓ volume   Esc parar"
 	switch {
 	case countdown > 0:
-		hint = "Espaço cancelar   Esc parar"
+		hint = "Espaço cancelar   ↑ ↓ volume   Esc parar"
 		v.drawCentered(screen, strconv.Itoa(countdown), v.fonts.Countdown, ColorCurrent, pausedLabelY)
 	case paused:
-		hint = "Espaço continuar   Esc parar"
+		hint = "Espaço continuar   ↑ ↓ volume   Esc parar"
 		v.drawCentered(screen, "PAUSADO", v.fonts.Chord, ColorCurrent, pausedLabelY)
 	}
 	v.drawText(screen, hint, v.fonts.Small, ColorProgressText, screenWidth-sidePadding, progressBarY+18, text.AlignEnd)

@@ -25,6 +25,8 @@ type Options struct {
 	Record bool
 	// NoGuide toca só o acompanhamento, sem a melodia guia (ver synth.RenderBackingWithTimbre).
 	NoGuide bool
+	// GuideVolume é o volume da melodia guia em relação ao normal, de 1 a 100; 0 = 100.
+	GuideVolume int
 	// Transpose muda o tom, em semitons, e Speed a velocidade, em porcentagem da original (0 = 100);
 	// ver Arrange.
 	Transpose int
@@ -39,7 +41,11 @@ func Render(s *model.Song, opts Options) []byte {
 	if opts.NoGuide {
 		return synth.RenderBackingWithTimbre(s, opts.Timbre)
 	}
-	return synth.RenderSongWithTimbre(s, opts.Timbre)
+	gain := 1.0
+	if opts.GuideVolume > 0 {
+		gain = float64(opts.GuideVolume) / 100
+	}
+	return synth.RenderSongMix(s, opts.Timbre, gain)
 }
 
 // Session é uma música em reprodução, iniciada por Start.
@@ -79,6 +85,9 @@ var countdownStep = time.Second // variável só para os testes não esperarem
 
 // Song retorna a música em reprodução.
 func (s *Session) Song() *model.Song { return s.song }
+
+// SetVolume muda o volume de tudo o que toca, de 0 a 100, inclusive no meio da música.
+func (s *Session) SetVolume(percent int) { s.synth.SetVolume(float64(percent) / 100) }
 
 // Done retorna um canal fechado quando a reprodução termina, por ter chegado ao fim da música ou
 // por Stop.

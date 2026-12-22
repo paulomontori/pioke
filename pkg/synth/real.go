@@ -46,6 +46,15 @@ type realNote struct {
 // renderReal sintetiza a música com amostras de instrumentos gravados, cada parte com o instrumento
 // que a partitura pede. Sem guide, a melodia não toca.
 func renderReal(s *model.Song, guide bool) ([]byte, error) {
+	if guide {
+		return renderRealMix(s, 1)
+	}
+	return renderRealMix(s, 0)
+}
+
+// renderRealMix é renderReal com o volume da melodia guia, de 0 (sem guia) a 1.
+func renderRealMix(s *model.Song, guideGain float64) ([]byte, error) {
+	guide := guideGain > 0
 	font, complete, err := soundfont.Font()
 	if err != nil {
 		return nil, err
@@ -78,7 +87,7 @@ func renderReal(s *model.Song, guide bool) ([]byte, error) {
 	left := make([]float32, sampleAt(end+tailMS))
 	right := make([]float32, len(left))
 	pos := 0
-	for _, e := range scheduleEvents(syn, notes, volume, complete) {
+	for _, e := range scheduleEvents(syn, notes, guideGain, volume, complete) {
 		if at := min(sampleAt(e.ms), len(left)); at > pos {
 			syn.Render(left[pos:at], right[pos:at])
 			pos = at
@@ -96,7 +105,7 @@ type synthEvent struct {
 }
 
 // scheduleEvents distribui as notas pelos canais e as transforma em uma lista de eventos em ordem.
-func scheduleEvents(syn *meltysynth.Synthesizer, notes []realNote, accompanimentVolume int, complete bool) []synthEvent {
+func scheduleEvents(syn *meltysynth.Synthesizer, notes []realNote, guideGain float64, accompanimentVolume int, complete bool) []synthEvent {
 	type voice struct {
 		program int
 		melody  bool
@@ -125,7 +134,8 @@ func scheduleEvents(syn *meltysynth.Synthesizer, notes []realNote, accompaniment
 		}
 		volume := accompanimentVolume
 		if n.melody {
-			volume = melodyVolume
+			// O volume do canal age ao quadrado sobre a amplitude.
+			volume = int(math.Round(melodyVolume * math.Sqrt(guideGain)))
 		}
 		const programChange, controlChange, volumeController = 0xC0, 0xB0, 7
 		syn.ProcessMidiMessage(ch, programChange, int32(program), 0)

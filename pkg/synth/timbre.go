@@ -40,18 +40,21 @@ func ParseTimbre(s string) (Timbre, error) {
 }
 
 // RenderSongWithTimbre sintetiza a música inteira (melodia + acompanhamento) com o timbre escolhido.
-func RenderSongWithTimbre(s *model.Song, timbre Timbre) []byte {
+func RenderSongWithTimbre(s *model.Song, timbre Timbre) []byte { return RenderSongMix(s, timbre, 1) }
+
+// RenderSongMix é RenderSongWithTimbre com o volume da melodia guia, de 0 a 1; o acompanhamento não muda.
+func RenderSongMix(s *model.Song, timbre Timbre, guideGain float64) []byte {
 	switch timbre {
 	case TimbreReal:
-		pcm, err := renderReal(s, true)
+		pcm, err := renderRealMix(s, guideGain)
 		if err == nil {
 			return pcm
 		}
 		log.Printf("timbre %s indisponível, usando %s: %v", TimbreReal, TimbreAdditive, err)
 	case TimbreKarplus:
-		return RenderSongKS(s)
+		return renderSong(s, addSequenceKS, guideGain)
 	}
-	return RenderSong(s)
+	return renderSong(s, addSequence, guideGain)
 }
 
 // HarmonicAmplitudes define o timbre aditivo usado por RenderSequence: cada elemento é o peso

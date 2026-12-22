@@ -22,7 +22,7 @@ func testItems() []song.SongMetadata {
 }
 
 func newTestSelectScreen(items []song.SongMetadata) *SelectScreen {
-	return NewSelectScreen(items, Settings{Timbre: synth.TimbreAdditive, Guide: true, Preset: scoring.PresetMedium})
+	return NewSelectScreen(items, Settings{Timbre: synth.TimbreAdditive, Guide: 100, Preset: scoring.PresetMedium})
 }
 
 func TestSelectScreenMoveSelectionWrapsAround(t *testing.T) {
@@ -138,7 +138,7 @@ func TestOptionsReachableWithRemote(t *testing.T) {
 		t.Error("mudar opções não deveria tocar uma música")
 	}
 	got := s.Settings()
-	if got.Timbre != synth.TimbreKarplus || got.Guide || !got.Record || got.Preset != scoring.PresetHard || got.Transpose != 1 || got.Speed != 80 {
+	if got.Timbre != synth.TimbreKarplus || got.Guide != 0 || !got.Record || got.Preset != scoring.PresetHard || got.Transpose != 1 || got.Speed != 80 {
 		t.Errorf("escolhas = %+v", got)
 	}
 	press(s, navRight) // já está na última
@@ -311,5 +311,31 @@ func TestOptionValuesFitTheirBoxes(t *testing.T) {
 	}
 	if left := float64(sidePadding+logoDisplayWidth+20) + text.Advance("Escolha uma música", fonts.Header); float64(optionX(0)) < left+10 {
 		t.Errorf("a barra começa em %d, por cima do título, que vai até %.0f", optionX(0), left)
+	}
+}
+
+func TestSearch(t *testing.T) {
+	s := newTestSelectScreen([]song.SongMetadata{
+		{Title: "Manhã de Amor", Artist: "Chiquinha Gonzaga"}, {Title: "Roda, Ioiô", Artist: "Chiquinha Gonzaga"}, {Title: "Jingle Bells", Artist: "James Pierpont"},
+	})
+	s.MoveSelection(2)
+	for query, want := range map[string]int{"": 3, "MANHA": 1, "chiquinha": 2, "gonzaga ioio": 1, "bells amor": 0, "  ": 3} {
+		s.SetQuery(query)
+		if len(s.items) != want || len(s.labels) != want || s.selected != 0 {
+			t.Errorf("busca %q achou %d músicas (linha %d), esperado %d", query, len(s.items), s.selected, want)
+		}
+	}
+
+	s.SetQuery("jingle")
+	if press(s, navConfirm) != actionPlay || s.Confirm().Title != "Jingle Bells" {
+		t.Errorf("Enter deveria tocar a música encontrada, e não %v", s.Confirm())
+	}
+	s.SetQuery("nada disso")
+	if press(s, navConfirm) != actionNone || press(s, navRight, navConfirm) != actionNone {
+		t.Error("sem resultado não há o que tocar")
+	}
+	press(s, navBack)
+	if s.query != "" || len(s.items) != 3 {
+		t.Error("Esc deveria limpar a busca")
 	}
 }

@@ -118,6 +118,13 @@ func (s *Synth) Resume() {
 	}
 }
 
+// SetVolume muda o volume da reprodução em andamento, de 0 a 1.
+func (s *Synth) SetVolume(v float64) {
+	if s.player != nil {
+		s.player.SetVolume(v)
+	}
+}
+
 // Stop encerra a reprodução em andamento, se houver.
 func (s *Synth) Stop() {
 	if s.player != nil {

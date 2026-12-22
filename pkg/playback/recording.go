@@ -39,6 +39,8 @@ type RecordingMeta struct {
 	// NoGuide indica que a melodia guia estava desligada. Com o timbre, permite refazer o áudio que
 	// tocou.
 	NoGuide bool `json:"no_guide,omitempty"`
+	// GuideVolume é o volume da melodia guia (ver Options).
+	GuideVolume int `json:"guide_volume,omitempty"`
 	// Transpose e Speed são o tom e a velocidade em que a música tocou (ver Options).
 	Transpose int `json:"transpose,omitempty"`
 	Speed     int `json:"speed,omitempty"`
@@ -129,6 +131,7 @@ func saveRecording(pcm []byte, recordStart time.Time, offsetMS, stoppedAtMS int6
 		SampleRate:         synth.SampleRate,
 		Channels:           1,
 		NoGuide:            opts.NoGuide,
+		GuideVolume:        opts.GuideVolume,
 		Transpose:          opts.Transpose,
 		Speed:              opts.Speed,
 		RecordingStartedAt: recordStart.Format(time.RFC3339),

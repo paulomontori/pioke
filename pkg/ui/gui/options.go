@@ -30,7 +30,7 @@ const (
 type Settings struct {
 	Timbre synth.Timbre
 	Record bool
-	Guide  bool
+	Guide  int // volume da melodia guia, de 0 (desligada) a 100
 	Preset scoring.ScoringPreset
 
 	Transpose int // em semitons
@@ -41,7 +41,8 @@ type Settings struct {
 func (s Settings) apply(opts playback.Options) playback.Options {
 	opts.Timbre = s.Timbre
 	opts.Record = s.Record
-	opts.NoGuide = !s.Guide
+	opts.NoGuide = s.Guide == 0
+	opts.GuideVolume = s.Guide
 	opts.Transpose = s.Transpose
 	opts.Speed = s.Speed
 	return opts
@@ -55,6 +56,28 @@ var levels = []struct {
 	{scoring.PresetEasy, "Fácil"},
 	{scoring.PresetMedium, "Médio"},
 	{scoring.PresetHard, "Difícil"},
+}
+
+// guideLevels são os volumes da melodia guia que a tela alterna.
+var guideLevels = []struct {
+	volume int
+	label  string
+}{
+	{0, "Desligada"},
+	{35, "Baixa"},
+	{100, "Alta"},
+}
+
+// guideIndex retorna o nível mais próximo de volume; só 0 é desligada.
+func guideIndex(volume int) int {
+	switch {
+	case volume <= 0:
+		return 0
+	case volume < 70:
+		return 1
+	default:
+		return 2
+	}
 }
 
 // option é um ajuste da barra de opções: como mostrar o valor atual e mudar para o próximo (step 1) ou o
@@ -104,8 +127,8 @@ var options = []option{
 	{
 		label:  "MELODIA GUIA",
 		width:  148,
-		value:  func(s Settings) string { return either(s.Guide, "Ligada", "Desligada") },
-		change: func(s *Settings, _ int) { s.Guide = !s.Guide },
+		value:  func(s Settings) string { return guideLevels[guideIndex(s.Guide)].label },
+		change: func(s *Settings, step int) { s.Guide = cycle(guideLevels, guideIndex(s.Guide), step).volume },
 	},
 	{
 		label:  "DAR NOTA",

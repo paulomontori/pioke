@@ -10,10 +10,10 @@ import (
 // RenderSong sintetiza a timeline completa de uma música em um único buffer PCM estéreo 16-bit,
 // combinando a melodia (Syllables) e o acompanhamento (Accompaniment). Cada linha é sintetizada
 // separadamente, para manter a fase contínua entre notas vizinhas da mesma linha, e depois somada.
-func RenderSong(s *model.Song) []byte { return renderSong(s, addSequence) }
+func RenderSong(s *model.Song) []byte { return renderSong(s, addSequence, 1) }
 
-func renderSong(s *model.Song, render sequenceRenderer) []byte {
-	return mix(render, BuildSegments(s), buildAccompanimentTracks(s), accompanimentGain, 0)
+func renderSong(s *model.Song, render sequenceRenderer, guideGain float64) []byte {
+	return mix(render, BuildSegments(s), guideGain, buildAccompanimentTracks(s), accompanimentGain, 0)
 }
 
 // RenderBackingWithTimbre sintetiza a música sem a melodia guia, para quem canta com caixa de som e
@@ -33,7 +33,7 @@ func RenderBackingWithTimbre(s *model.Song, timbre Timbre) []byte {
 	if len(accompaniment) == 0 {
 		accompaniment = [][]Segment{buildChordSegments(s)}
 	}
-	return mix(render, nil, accompaniment, backingGain, s.TotalDurationMS())
+	return mix(render, nil, 0, accompaniment, backingGain, s.TotalDurationMS())
 }
 
 // buildChordSegments produz uma linha só com o acorde de cada evento.

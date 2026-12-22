@@ -2,6 +2,7 @@ package gui
 
 import (
 	"errors"
+	"fmt"
 	"log"
 	"os"
 	"path/filepath"
@@ -45,6 +46,7 @@ type App struct {
 	result  *ResultScreen
 
 	exportDir string
+	volume    int        // volume da reprodução, de 0 a 100
 	export    *exportJob // nil fora da tela de exportação
 
 	session *playback.Session // nil fora da tela de reprodução
@@ -77,6 +79,7 @@ func NewApp(songsDir string, opts playback.Options, preset scoring.ScoringPreset
 		player:  NewGUIRenderer(),
 		opts:    opts,
 		preset:  preset,
+		volume:  100,
 
 		exportDir: filepath.Join(filepath.Dir(songsDir), "exports"),
 	}
@@ -96,7 +99,7 @@ func (a *App) Run() error {
 	a.sel = NewSelectScreen(items, Settings{
 		Timbre: a.opts.Timbre,
 		Record: a.opts.Record,
-		Guide:  !a.opts.NoGuide,
+		Guide:  guideVolume(a.opts),
 		Preset: a.preset,
 
 		Transpose: a.opts.Transpose,
@@ -108,6 +111,18 @@ func (a *App) Run() error {
 	// salva a gravação do microfone em andamento.
 	a.backToSelect()
 	return err
+}
+
+// guideVolume retorna o volume da melodia guia pedido em opts, de 0 a 100.
+func guideVolume(opts playback.Options) int {
+	switch {
+	case opts.NoGuide:
+		return 0
+	case opts.GuideVolume == 0:
+		return 100
+	default:
+		return opts.GuideVolume
+	}
 }
 
 func (a *App) Update() error {
@@ -238,6 +253,7 @@ func (a *App) updateLoading() {
 		}
 		a.player.DisplayHeader(loaded.song)
 		a.session = playback.Start(loaded.song, a.player, loaded.pcm, loaded.opts)
+		a.session.SetVolume(a.volume)
 		a.loadCh = nil
 		a.state = screenPlayback
 	default:
@@ -255,12 +271,27 @@ func (a *App) updatePlayback() {
 		a.session.TogglePause()
 	}
 
+	if inpututil.IsKeyJustPressed(ebiten.KeyUp) {
+		a.changeVolume(volumeStep)
+	}
+	if inpututil.IsKeyJustPressed(ebiten.KeyDown) {
+		a.changeVolume(-volumeStep)
+	}
+
 	select {
 	case <-a.session.Done():
 		a.finishSong()
 		return
 	default:
 	}
+}
+
+const volumeStep = 10
+
+func (a *App) changeVolume(delta int) {
+	a.volume = min(max(a.volume+delta, 0), 100)
+	a.session.SetVolume(a.volume)
+	a.player.ShowMessage(fmt.Sprintf("Volume %d%%", a.volume))
 }
 
 // finishSong encerra a música, que tocou até o fim ou foi interrompida, e, se o canto foi gravado,

@@ -154,6 +154,7 @@ Partituras no formato `.mscz` podem ser exportadas para MusicXML pelo [MuseScore
 ### Durante a música
 
 * **Espaço** (ou `P`): pausa. Ao apertar de novo, uma contagem de 3 segundos aparece na tela e a música continua do mesmo ponto; apertar durante a contagem cancela a volta. Na janela gráfica, **Enter** também funciona, para controles remotos. A gravação do microfone pausa junto e segue alinhada com a música.
+* **↑ ↓** na janela gráfica: volume.
 * **q** no terminal ou **Esc** na janela gráfica: encerra a música. Com "Dar nota" ligada, mostra a nota do que foi cantado até ali.
 
 ### Flags
@@ -169,6 +170,7 @@ Partituras no formato `.mscz` podem ser exportadas para MusicXML pelo [MuseScore
 
 * `-transpose -2`: muda o tom, em semitons, de -12 a 12. Som, cifras e nota acompanham.
 * `-speed 80`: muda a velocidade, em porcentagem da original, de 50 a 150, sem mudar o tom.
+* `-guide-volume 35`: volume da melodia guia, de 1 a 100.
 * `-guide=false`: toca só o acompanhamento (ou os acordes, se a música não tiver acompanhamento), sem a melodia guia.
 
 As flags podem vir em qualquer posição em relação ao caminho da música.
@@ -176,6 +178,8 @@ As flags podem vir em qualquer posição em relação ao caminho da música.
 ### Sua nota
 
 Na janela gráfica, as opções ficam no topo da tela de músicas: tom, velocidade, timbre, melodia guia, dar nota e nível. Suba a partir da primeira música para chegar nelas, use ← → para escolher e Enter para mudar (ou `-` para voltar ao valor anterior), ou clique (o botão direito volta). Tom e velocidade valem para todas as músicas até você mudar de novo. As flags definem só os valores iniciais.
+
+Para achar uma música, digite parte do título ou do artista; acentos não fazem diferença e Esc limpa a busca.
 
 Para salvar uma música em MP3, use o botão **Exportar MP3** da linha dela (→ e Enter, ou clique). O arquivo vai para a pasta `exports/`, com o tom, a velocidade, o timbre e a melodia guia que estiverem escolhidos: com a guia desligada, sai só o acompanhamento.
 

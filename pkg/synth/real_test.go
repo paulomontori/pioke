@@ -95,3 +95,19 @@ func TestEveryDrumPieceSounds(t *testing.T) {
 		}
 	}
 }
+
+func TestGuideVolumeChangesOnlyTheGuide(t *testing.T) {
+	s := &model.Song{Timeline: []model.TimelineEvent{{DurationMS: 2000,
+		Syllables:     []model.Syllable{{Text: "la", DurationMS: 800, Pitch: "A4"}},
+		Accompaniment: []model.Syllable{{OffsetMS: 1000, DurationMS: 800, Pitch: "C3", Program: 49, Velocity: 80}},
+	}}}
+	for _, timbre := range []Timbre{TimbreReal, TimbreAdditive} {
+		balance := func(gain float64) float64 { // guia em relação ao acompanhamento
+			pcm := RenderSongMix(s, timbre, gain)
+			return levelBetween(pcm, 200, 700) / levelBetween(pcm, 1200, 1700)
+		}
+		if got := balance(0.35) / balance(1); got < 0.3 || got > 0.4 {
+			t.Errorf("%s: a guia em 35%% ficou em %.2f do normal", timbre, got)
+		}
+	}
+}

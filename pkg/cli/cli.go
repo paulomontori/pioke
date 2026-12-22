@@ -73,6 +73,7 @@ func parsePlayArgs(args []string, output io.Writer) (playConfig, error) {
 	font := fs.String("soundfont", "", "Arquivo .sf2 com outros instrumentos para o timbre real")
 	record := fs.Bool("record", false, "Grava o microfone durante a reprodução (salvo em recordings/), para avaliar a qualidade do canto depois")
 	guide := fs.Bool("guide", true, "Toca a melodia guia; use -guide=false para gravar com caixa de som, sem o guia vazar no microfone")
+	guideVolume := fs.Int("guide-volume", 100, "Volume da melodia guia em relação ao normal, de 1 a 100")
 	level := fs.String("level", "medium", "Nível de dificuldade da nota mostrada depois de cantar com -record: easy, medium ou hard")
 	transpose := fs.Int("transpose", 0, "Muda o tom, em semitons, de -12 a 12 (ex: -2 desce um tom)")
 	speed := fs.Int("speed", 100, "Velocidade da música, em porcentagem da original, de 50 a 150")
@@ -118,7 +119,12 @@ func parsePlayArgs(args []string, output io.Writer) (playConfig, error) {
 		opts:       playback.Options{Timbre: timbre, Record: *record, NoGuide: !*guide, Transpose: *transpose, Speed: *speed, SongFile: defaultSong},
 		preset:     preset,
 	}
+	if *guideVolume != 100 {
+		cfg.opts.GuideVolume = *guideVolume
+	}
 	switch {
+	case *guideVolume < 1 || *guideVolume > 100:
+		return playConfig{}, fmt.Errorf("volume da guia fora do limite: %d (use de 1 a 100, ou -guide=false para desligar)", *guideVolume)
 	case cfg.ui != uiTUI && cfg.ui != uiGUI:
 		return playConfig{}, fmt.Errorf("interface desconhecida: %q (use tui ou gui)", cfg.ui)
 	case *transpose < -playback.MaxTranspose || *transpose > playback.MaxTranspose:

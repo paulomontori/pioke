@@ -89,7 +89,7 @@ func playedAudio(s *model.Song, meta playback.RecordingMeta) []byte {
 	if err != nil {
 		return nil
 	}
-	return playback.Render(s, playback.Options{Timbre: timbre, NoGuide: meta.NoGuide})
+	return playback.Render(s, playback.Options{Timbre: timbre, NoGuide: meta.NoGuide, GuideVolume: meta.GuideVolume})
 }
 
 // loadRecordingMeta lê o .json de metadados salvo ao lado do .wav pelo modo -record (mesmo nome
