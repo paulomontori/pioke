@@ -237,7 +237,7 @@ func (s *Session) Stop() {
 		s.eng.Stop()
 		s.synth.Stop()
 		<-s.done
-		if s.discard || !s.HasSinging() {
+		if s.discard || stoppedBeforeSinging(s.song, s.stoppedAtMS) {
 			if s.mic != nil {
 				s.mic.Stop() // não há canto que valha guardar
 			}
@@ -253,8 +253,8 @@ func (s *Session) Discard() {
 	s.Stop()
 }
 
-// Recording retorna o canto gravado, ou nil se não houve gravação ou se não há o que avaliar (ver
-// HasSinging). Numa música interrompida, vale o que foi cantado até ali. Só vale depois de Stop.
+// Recording retorna o canto a avaliar, ou nil se não houve gravação ou se não há o que avaliar (ver
+// HasSinging; o arquivo de uma música sem letra é salvo mesmo assim). Numa música interrompida, vale o que foi cantado até ali. Só vale depois de Stop.
 func (s *Session) Recording() *Recording {
 	if !s.HasSinging() {
 		return nil
@@ -288,8 +288,6 @@ func Start(s *model.Song, renderer ui.Renderer, pcm []byte, opts Options) *Sessi
 	// A captura do microfone começa antes da reprodução: o offset real entre os dois instantes
 	// (que pode variar por causa da inicialização do dispositivo de captura) é medido e salvo,
 	// em vez de assumir que os dois começam exatamente juntos.
-	// Sem letra não há nota, então nem liga o microfone.
-	opts.Record = opts.Record && Scorable(s)
 	micRecorder, recordStart := startRecording(opts.Record)
 
 	audioSynth := audio.NewSynth()

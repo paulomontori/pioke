@@ -311,10 +311,12 @@ func (a *App) updateLoading() {
 		a.player.DisplayHeader(loaded.song)
 		a.session = playback.Start(loaded.song, a.player, loaded.pcm, loaded.opts)
 		a.session.SetVolume(a.volume)
-		if a.session.HasMic() {
+		switch {
+		case !a.session.HasMic():
+		case playback.Scorable(loaded.song):
 			a.player.ShowNotes()
-		} else if loaded.opts.Record && !playback.Scorable(loaded.song) {
-			a.player.ShowMessage("Música sem letra: não vale nota")
+		default:
+			a.player.ShowMessage("Música sem letra: grava sua voz, mas não vale nota")
 		}
 		a.loadCh = nil
 		a.state = screenPlayback

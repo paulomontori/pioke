@@ -45,12 +45,10 @@ func TestPartialScoreIgnoresTheRest(t *testing.T) {
 
 func TestSongsWithoutLyricsAreNotScored(t *testing.T) {
 	s := &model.Song{Title: "Instrumental", Timeline: []model.TimelineEvent{{DurationMS: 200, Lyric: "[SOLO]", Syllables: []model.Syllable{{DurationMS: 200, Pitch: "C4"}}}}}
-	session := Start(s, &fakeRenderer{}, nil, Options{Record: true})
-	if session.HasMic() || session.opts.Record {
-		t.Error("sem letra, o microfone não deveria ser ligado")
-	}
+	session := Start(s, &fakeRenderer{}, nil, Options{})
 	<-session.Done()
 	session.Stop()
+	session.recording = &Recording{Song: s} // sem microfone no teste
 	if session.HasSinging() || session.Recording() != nil {
 		t.Error("uma música sem letra não vale nota")
 	}
