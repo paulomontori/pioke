@@ -1,104 +1,144 @@
-# PioKe — Interactive Real-Time Karaoke Engine
+# PioKe: Architecture Overview
 
-> **A lightweight, cross-platform, interactive karaoke & chord synth engine built in Go.** Designed to run efficiently on single-board computers (Raspberry Pi), low-spec PCs, Smart TVs, and mobile devices.
+> **A lightweight, cross-platform karaoke engine and chord synthesizer built in Go.** Designed for low-spec PCs and single-board computers such as the Raspberry Pi.
 
----
-
-## 📋 1. Project Overview
-
-The goal of this project is to develop an open-source, ultra-lightweight **interactive karaoke engine** written in **Go**. 
-
-The engine reads a structured text file (`.json` or `.yaml`) containing lyrics, timestamps, chords, and musical metadata. It parses the timeline and synchronizes two main outputs in real time:
-1. **Visual Lyrics & Chords Rendering:** Highlights current words/syllables and displays chord diagrams or symbols.
-2. **Real-Time Audio Synthesis:** Synthesizes audio tones for chords using lightweight wave generation or MIDI/SoundFont integration without requiring heavy pre-recorded audio tracks.
-
-### Key Highlights
-* **Language:** Go (Golang) — selected for zero-dependency binary compilation, cross-platform support, low CPU/RAM footprint, and simple concurrency models (`goroutines` & `channels`).
-* **License:** GNU General Public License v3.0 (GPLv3) — ensures the project remains open-source forever and prevents proprietary monetization without source disclosure.
-* **Target Platforms:** Raspberry Pi (Raspberry Pi OS / Linux Arm), Linux x86_64, Windows, macOS, Android / Smart TVs.
+This document explains how PioKe works inside. For installation, controls and flags, see the [README](README.md) (in Portuguese).
 
 ---
 
-## 🛠️ 2. System Architecture
+## 1. Project Overview
 
-The application is split into four decoupled modules:
+PioKe reads a song file, either a MusicXML score (`.musicxml`, `.xml`, `.mxl`) or its own JSON/YAML format, and:
+
+1. **Shows synchronized lyrics** in the terminal or in a graphical window.
+2. **Synthesizes the music** (guide melody, accompaniment, chords and percussion), with no pre-recorded backing track.
+3. **Scores the singer**, optionally, by comparing the microphone recording with the song's melody.
+
+### Key Facts
+
+* **Language:** Go 1.25 or later, with CGO enabled (needed for microphone capture).
+* **License:** GNU Affero General Public License v3.0 (AGPL-3.0).
+* **Packaged platforms:** Windows x64, Linux x64 and Linux arm64 (64-bit Raspberry Pi). Packages are built and smoke-tested on virtual machines; sound, microphone and performance on real devices still need testing.
+* **No packages yet:** macOS, Android and Smart TVs.
+
+---
+
+## 2. System Architecture
 
 ```
-                  ┌──────────────────────┐
-                  │   Song File (.json)  │
-                  └──────────┬───────────┘
+        Song file (.json / .yaml / .musicxml / .mxl)
                              │
                              ▼
-                  ┌──────────────────────┐
-                  │    pkg/parser        │
-                  └──────────┬───────────┘
-                             │ Struct Data
+                 pkg/song + pkg/parser
+                             │ model.Song
                              ▼
-                  ┌──────────────────────┐
-                  │    pkg/engine        │◄─── Clock / Timer Ticker
-                  └─────┬──────────┬─────┘
-                        │          │
-         Sync Events    │          │ Sync Events
-                        ▼          ▼
-      ┌───────────────────┐      ┌───────────────────┐
-      │     pkg/audio     │      │      pkg/ui       │
-      │  (Audio / Synth)  │      │   (CLI / TUI)     │
-      └───────────────────┘      └───────────────────┘
+    pkg/playback (key, speed, pause, recording, scoring)
+          │                  │                    │
+          ▼                  ▼                    ▼
+      pkg/synth  ──PCM──► pkg/audio           pkg/engine
+     (3 timbres)          (Oto v3)  ─position► (10 ms)
+                             ▲                    │ events
+                         microphone               ▼
+                             │                  pkg/ui
+                             ▼               (tui and gui)
+                        pkg/scoring
 ```
 
-### Module Breakdown
+### Packages
 
-1. **`pkg/parser`**: Parses input files (`.json`), validates structure, handles time conversion, and loads data into memory (`Song` struct).
-2. **`pkg/engine`**: Controls the playback lifecycle (play, pause, stop, seek). Uses `time.Ticker` to track playback position in milliseconds and emits events via Go channels.
-3. **`pkg/audio`**: Real-time audio synthesizer. Plays frequency-based wave tones (sine, square, triangle) or outputs MIDI events for corresponding chords.
-4. **`pkg/ui`**: Manages visual display. Initially built as a terminal UI (TUI) or simple 2D window (e.g., via `ebiten` or `termbox-go`).
+| Package | Responsibility |
+| :--- | :--- |
+| `pkg/cli` | Command line shared by `main.go` and `cmd/pioke-cli`, including the `score` subcommand. |
+| `pkg/cliflags` | Accepts flags before or after positional arguments. |
+| `pkg/song` | Scans the songs folder and loads any supported format. |
+| `pkg/parser` | Reads and validates JSON/YAML and converts MusicXML scores. |
+| `pkg/model` | Shared data types: `Song`, `TimelineEvent`, `Syllable`, `PlaybackEvent`. |
+| `pkg/playback` | Runs a session: key and speed changes, countdowns, pause, recording and export. |
+| `pkg/engine` | Tracks the position and emits the active timeline event. |
+| `pkg/synth` | Renders the song to PCM with one of three timbres. |
+| `pkg/soundfont` | Embedded instrument samples (a reduced Fluid R3 GM), or a custom `.sf2`. |
+| `pkg/audio` | Audio output, microphone capture, and WAV/MP3 files. |
+| `pkg/scoring` | Pitch detection (YIN) and note-by-note scoring. |
+| `pkg/profile` | Preferences and best scores, stored in `pioke.json`. |
+| `pkg/ui` | The `Renderer` interface, with `tui` (Bubble Tea) and `gui` (Ebitengine) implementations. |
 
 ---
 
-## 📄 3. Song File Format Specification (`.json`)
+## 3. Design Decisions
 
-Each song is defined by a simple, human-readable JSON schema:
+### The whole song is rendered before playback
 
-```json
-{
-  "title": "Evidências",
-  "artist": "Chitãozinho & Xororó",
-  "bpm": 100,
-  "key": "E",
-  "time_signature": "4/4",
-  "timeline": [
-    {
-      "time_ms": 12500,
-      "duration_ms": 1200,
-      "chord": "E",
-      "lyric": "Quando eu digo "
-    },
-    {
-      "time_ms": 13700,
-      "duration_ms": 2000,
-      "chord": "G#m",
-      "lyric": "que não quero mais você..."
-    }
-  ]
-}
+`pkg/synth` renders the complete song into a PCM buffer, and live playback uses the same rendering as exported files. Note timing therefore does not depend on goroutine scheduling or garbage collection. The cost is a short wait before the music starts, longer on slow devices with the `real` timbre.
+
+### Lyrics follow the audio
+
+The engine ticks every 10 ms and corrects its position against what the audio device has played. Small differences are corrected gradually, and differences above 250 ms at once. If the audio position stops moving for more than 3 seconds, the lyrics continue on the system clock.
+
+### Key and speed are applied to the song
+
+`playback.Options.Arrange` returns a transposed and rescaled copy of the song. Audio, lyrics, chords and scoring all use that copy, so they always agree. This is also why changing key or speed restarts the song.
+
+### Timbres
+
+| Flag value | Synthesis |
+| :--- | :--- |
+| `real` (default) | Recorded instrument samples, following the score's instruments, dynamics and percussion. |
+| `additive` | A fundamental plus decaying harmonics. Lighter on slow computers. |
+| `karplus` | Karplus-Strong plucked string. Also light. |
+
+If `real` cannot be prepared, PioKe falls back to `additive`.
+
+---
+
+## 4. Scoring
+
+Each melody note is compared with the voice recorded in its time window:
+
+* **Pitch:** deviation in cents. Singing in another octave is not penalized.
+* **Rhythm:** deviation of the note's start.
+* **Coverage:** how much of the melody was sung.
+
+| | `easy` | `medium` | `hard` |
+| :--- | :--- | :--- | :--- |
+| Full pitch score up to | ±40 cents | ±30 cents | ±15 cents |
+| Zero pitch score from | ±220 cents | ±200 cents | ±120 cents |
+| Timing tolerance | ±500 ms | ±400 ms | ±200 ms |
+| Minimum pitch / rhythm for a sung note | 18 / 20 | 12 / 15 | 0 / 0 |
+| Generosity | 0.6 | 0.5 | 0.15 |
+| Weights (pitch / rhythm / coverage) | 70 / 15 / 15 | 70 / 15 / 15 | 80 / 10 / 10 |
+
+`pkg/scoring/preset.go` is the source of truth for these values.
+
+Scores are generous on purpose: singing badly should not be discouraging, while a score near 100 requires singing really well. `TestSingersGetFairScores` checks the expected ranges with simulated singers. Other rules:
+
+* Points lost on pitch and rhythm in the first 3 seconds of singing are reduced by 20%.
+* An interrupted song is scored only up to where it stopped.
+* Songs without lyrics are recorded but not scored.
+* PioKe warns when the recording seems to contain only the loudspeaker. It cannot separate the loudspeaker from a voice singing along.
+
+---
+
+## 5. Song Formats
+
+**MusicXML** is the most complete option. PioKe reads parts, voices, lyrics, chord symbols, tempo, instruments, percussion, dynamics and ornaments, and follows repeats, endings, D.C., D.S., Coda and Fine.
+
+**JSON/YAML** is meant for songs written by hand. The fields are described in the [song creation guide](docs/song_creation_guide.md) (in Portuguese).
+
+---
+
+## 6. Development
+
+```bash
+go vet ./...
+go test ./...
 ```
 
----
+CI also checks formatting with `gofmt` and runs the tests with the race detector. On Linux without a display, run them under `xvfb-run -a`. The system packages needed to build are listed in the README.
 
-## 🚀 4. MVP Functional Requirements
-
-For the initial prototype (Minimum Viable Product):
-
-- [x] Parse JSON song configuration into Go structs.
-- [x] Maintain a main playback loop with millisecond accuracy using `time.Ticker`.
-- [x] Print real-time synchronized lyrics and chords to `stdout` / terminal.
-- [x] Provide clean, modular package architecture (`pkg/parser`, `pkg/engine`, `pkg/audio`, `pkg/ui`).
+`packaging/build.sh <version>` builds a package for the current system, and `packaging/smoke.sh <version>` checks it. Pushing a `v*` tag builds, checks and publishes all packages; a version with a hyphen, such as `v0.1.0-beta.1`, is published as a pre-release.
 
 ---
 
-## 📜 5. Licensing
+## 7. License
 
-This project is licensed under the **GNU General Public License v3.0 (GPLv3)**.
-
-* Anyone is free to use, run, modify, and distribute this software.
-* Any modified versions or derivative works that are distributed **must remain open-source** under GPLv3.
+PioKe is licensed under the **GNU Affero General Public License v3.0 (AGPL-3.0)**. Anyone may use, modify and distribute it. Distributed modified versions must stay under the same license, with source available, and so must modified versions that users interact with over a network. See [`LICENSE`](LICENSE) for the full terms.

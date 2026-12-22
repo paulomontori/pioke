@@ -1,3 +1,5 @@
+> **Status: done.** This is the original specification for syllables, pitch, velocity and articulation, kept for reference. Differences in the current code: the parser lives in `pkg/parser/parser.go` (there is no `json.go`), and the event-level `velocity` and `articulation` fields are read but do not affect the sound yet. The current format is described in [`docs/song_creation_guide.md`](docs/song_creation_guide.md).
+
 Update the PiOke song format to support advanced features: syllables, pitch, velocity, and articulation.
 
 Requirements:
