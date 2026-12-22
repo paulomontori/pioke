@@ -190,21 +190,29 @@ func TestStopWhilePaused(t *testing.T) {
 	}
 }
 
-func TestRecordingOnlyCountsWhenSongFinishes(t *testing.T) {
-	run := func(finish bool) *Session {
-		s := &model.Song{Title: "Curta", Timeline: []model.TimelineEvent{{DurationMS: 100}}}
+func TestRecordingOfInterruptedSong(t *testing.T) {
+	s := &model.Song{Title: "Curta", Timeline: []model.TimelineEvent{{DurationMS: 400, Syllables: []model.Syllable{
+		{Text: "a", OffsetMS: 100, DurationMS: 100, Pitch: "C4"}, {Text: "b", OffsetMS: 200, DurationMS: 200, Pitch: "D4"},
+	}}}}
+	run := func(wait func(*Session)) *Session {
 		session := Start(s, &fakeRenderer{}, nil, Options{})
-		if finish {
-			<-session.Done()
-		}
+		wait(session)
 		session.Stop()
 		session.recording = &Recording{Song: s} // sem microfone no teste
 		return session
 	}
-	if run(false).FinishedRecording() != nil {
-		t.Error("música interrompida não deveria valer nota")
+	if session := run(func(*Session) {}); session.HasSinging() || session.Recording() != nil {
+		t.Error("parada antes da primeira nota, não há o que avaliar")
 	}
-	if run(true).FinishedRecording() == nil {
-		t.Error("música até o fim deveria valer nota")
+	middle := run(func(session *Session) {
+		for session.eng.Position() < 210 {
+			time.Sleep(time.Millisecond)
+		}
+	})
+	if middle.Recording() == nil || middle.stoppedAtMS < 210 || middle.stoppedAtMS >= 400 {
+		t.Errorf("parada no meio em %dms, deveria valer nota", middle.stoppedAtMS)
+	}
+	if end := run(func(session *Session) { <-session.Done() }); end.Recording() == nil || end.stoppedAtMS != 0 {
+		t.Errorf("até o fim: parada em %dms", end.stoppedAtMS)
 	}
 }

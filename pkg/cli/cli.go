@@ -146,7 +146,7 @@ func play(cfg playConfig) error {
 	recording, err := playback.Run(s, tui.NewTUI(), cfg.opts)
 	if recording != nil {
 		fmt.Println("\nCalculando sua nota...")
-		printScoreReport(s.Title, recording.Score(cfg.preset))
+		printScoreReport(s.Title, recording.Score(cfg.preset), partialLabel(s, recording.StoppedAtMS))
 	}
 	return err
 }

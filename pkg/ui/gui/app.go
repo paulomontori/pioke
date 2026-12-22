@@ -246,7 +246,7 @@ func (a *App) updateLoading() {
 
 func (a *App) updatePlayback() {
 	if inpututil.IsKeyJustPressed(ebiten.KeyEscape) {
-		a.backToSelect()
+		a.finishSong()
 		return
 	}
 
@@ -263,16 +263,16 @@ func (a *App) updatePlayback() {
 	}
 }
 
-// finishSong encerra uma música que tocou até o fim e, se o canto foi gravado, começa a calcular a
-// nota.
+// finishSong encerra a música, que tocou até o fim ou foi interrompida, e, se o canto foi gravado,
+// começa a calcular a nota do que foi cantado.
 func (a *App) finishSong() {
 	session := a.session
 	a.backToSelect()
 	settings := a.sel.Settings()
-	if !settings.Record {
+	if !settings.Record || !session.HasSinging() {
 		return
 	}
-	recording := session.FinishedRecording()
+	recording := session.Recording()
 	if recording == nil {
 		a.result = NewResultScreen(a.sel.fonts, session.Song().Title)
 		a.result.SetMessage("Não consegui gravar sua voz", "Confira se há um microfone ligado e se o PioKe pode usá-lo.")
@@ -285,6 +285,7 @@ func (a *App) finishSong() {
 	go func() { ch <- recording.Score(preset) }()
 	a.scoreCh = ch
 	a.result = NewResultScreen(a.sel.fonts, recording.Song.Title)
+	a.result.SetPartial(recording.StoppedAtMS, recording.Song.TotalDurationMS())
 	a.state = screenScoring
 }
 

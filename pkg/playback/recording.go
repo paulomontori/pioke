@@ -50,6 +50,9 @@ type RecordingMeta struct {
 	// música realmente começou a tocar — o instante 0 da timeline da música corresponde a este
 	// offset dentro do WAV gravado, não ao início do arquivo.
 	PlaybackOffsetMS int64 `json:"playback_offset_ms"`
+
+	// StoppedAtMS é o ponto da música em que ela foi interrompida; 0 se tocou até o fim.
+	StoppedAtMS int64 `json:"stopped_at_ms,omitempty"`
 }
 
 // startRecording inicia a captura do microfone, se solicitada; retorna nil sem erro quando record
@@ -73,17 +76,19 @@ type Recording struct {
 	PCM      []byte // mono, 16 bits, synth.SampleRate
 	OffsetMS int64  // ver RecordingMeta.PlaybackOffsetMS
 	Playback []byte // o áudio que tocou durante a gravação, PCM estéreo
+
+	StoppedAtMS int64 // ver RecordingMeta.StoppedAtMS
 }
 
-// Score avalia a gravação no nível de dificuldade informado. Pode levar alguns segundos: não chame
+// Score avalia a gravação no nível de dificuldade informado, até onde a música tocou. Pode levar alguns segundos: não chame
 // no loop de uma interface gráfica.
 func (r *Recording) Score(preset scoring.ScoringPreset) scoring.Result {
-	return scoring.Score(r.Song, r.PCM, synth.SampleRate, r.OffsetMS, preset, r.Playback)
+	return scoring.Score(Until(r.Song, r.StoppedAtMS), r.PCM, synth.SampleRate, r.OffsetMS, preset, r.Playback)
 }
 
 // finishRecording para a captura, salva o WAV + metadados em recordings/ e retorna a gravação, ou
 // nil se nada foi gravado. Um erro ao salvar não impede a avaliação.
-func finishRecording(rec *audio.MicRecorder, recordStart time.Time, offsetMS int64, s *model.Song, playback []byte, opts Options) *Recording {
+func finishRecording(rec *audio.MicRecorder, recordStart time.Time, offsetMS, stoppedAtMS int64, s *model.Song, playback []byte, opts Options) *Recording {
 	if rec == nil {
 		return nil
 	}
@@ -92,13 +97,13 @@ func finishRecording(rec *audio.MicRecorder, recordStart time.Time, offsetMS int
 		fmt.Println("\n[gravação] nenhum áudio foi captado do microfone.")
 		return nil
 	}
-	saveRecording(pcm, recordStart, offsetMS, s, opts)
-	return &Recording{Song: s, PCM: pcm, OffsetMS: offsetMS, Playback: playback}
+	saveRecording(pcm, recordStart, offsetMS, stoppedAtMS, s, opts)
+	return &Recording{Song: s, PCM: pcm, OffsetMS: offsetMS, Playback: playback, StoppedAtMS: stoppedAtMS}
 }
 
 // saveRecording salva o WAV + metadados. opts.SongFile vai nos metadados pra permitir recarregar a
 // timeline esperada depois.
-func saveRecording(pcm []byte, recordStart time.Time, offsetMS int64, s *model.Song, opts Options) {
+func saveRecording(pcm []byte, recordStart time.Time, offsetMS, stoppedAtMS int64, s *model.Song, opts Options) {
 	if err := os.MkdirAll("recordings", 0o755); err != nil {
 		fmt.Printf("\n[gravação] erro ao criar diretório recordings/: %v\n", err)
 		return
@@ -128,6 +133,7 @@ func saveRecording(pcm []byte, recordStart time.Time, offsetMS int64, s *model.S
 		Speed:              opts.Speed,
 		RecordingStartedAt: recordStart.Format(time.RFC3339),
 		PlaybackOffsetMS:   offsetMS,
+		StoppedAtMS:        stoppedAtMS,
 	}
 	metaBytes, err := json.MarshalIndent(meta, "", "  ")
 	if err != nil {
