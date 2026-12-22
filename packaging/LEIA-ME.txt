@@ -1,0 +1,46 @@
+PioKe - karaokê de código aberto
+https://github.com/paulomontori/pioke
+
+COMO ABRIR
+
+Windows
+  Extraia o arquivo .zip inteiro (botão direito, "Extrair tudo") e abra o pioke.exe.
+  O programa não tem assinatura digital, então o Windows pode mostrar o aviso
+  "O Windows protegeu o computador". Clique em "Mais informações" e em
+  "Executar assim mesmo".
+
+Linux e Raspberry Pi
+  Extraia o arquivo e, no terminal, dentro da pasta extraída:
+
+      ./pioke
+
+  É preciso ter uma área de trabalho gráfica. Se faltar alguma biblioteca
+  (Debian, Ubuntu e Raspberry Pi OS):
+
+      sudo apt install libasound2 libgl1 libgles2 libx11-6 libxrandr2 libxcursor1 libxinerama1 libxi6 libxxf86vm1
+
+  Nas versões mais novas, troque libasound2 por libasound2t64.
+  Se a música demorar para começar, mude TIMBRE para "Sintetizador".
+
+COMO USAR
+
+  Setas          escolher a música; subir a partir da primeira leva às opções
+  Enter          tocar ou mudar a opção
+  Espaço         pausar
+  Esc            voltar
+  F11            tela cheia
+
+  Para ganhar nota, ligue DAR NOTA, use um microfone e, de preferência, fone de
+  ouvido.
+
+MÚSICAS
+
+  Coloque suas partituras (.mxl, .musicxml ou .xml, com letra e melodia) na
+  pasta songs. As músicas exportadas vão para a pasta exports, e as gravações
+  da sua voz para a pasta recordings, que ficam só no seu computador.
+
+LICENÇA
+
+  O PioKe é software livre, sob a licença AGPL-3.0. O código-fonte de cada
+  versão está no endereço acima. As licenças de tudo o que vem junto estão na
+  pasta licencas.
