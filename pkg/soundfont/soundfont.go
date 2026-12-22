@@ -6,10 +6,12 @@
 package soundfont
 
 import (
+	"bufio"
 	"bytes"
 	_ "embed"
 	"fmt"
 	"io"
+	"log"
 	"os"
 	"sync"
 
@@ -26,23 +28,40 @@ var loadEmbedded = sync.OnceValues(func() (*meltysynth.SoundFont, error) {
 var (
 	mu     sync.Mutex
 	custom *meltysynth.SoundFont
+	local  string // arquivo a carregar no primeiro uso; vazio se não há ou se já foi lido
 )
 
 // Use troca as amostras embutidas pelas do arquivo .sf2 informado.
 func Use(path string) error {
-	f, err := os.Open(path)
+	sf, err := open(path)
 	if err != nil {
-		return fmt.Errorf("erro ao abrir SoundFont: %w", err)
-	}
-	defer f.Close()
-	sf, err := parse(f)
-	if err != nil {
-		return fmt.Errorf("%s não é um SoundFont (.sf2) válido: %w", path, err)
+		return err
 	}
 	mu.Lock()
 	defer mu.Unlock()
 	custom = sf
 	return nil
+}
+
+// UseLazily é como Use, mas só lê o arquivo quando o timbre real for tocado: um SoundFont completo tem
+// centenas de megabytes. Se ele não puder ser lido, as amostras embutidas continuam valendo.
+func UseLazily(path string) {
+	mu.Lock()
+	defer mu.Unlock()
+	local = path
+}
+
+func open(path string) (*meltysynth.SoundFont, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, fmt.Errorf("erro ao abrir SoundFont: %w", err)
+	}
+	defer f.Close()
+	sf, err := parse(bufio.NewReaderSize(f, 1<<20))
+	if err != nil {
+		return nil, fmt.Errorf("%s não é um SoundFont (.sf2) válido: %w", path, err)
+	}
+	return sf, nil
 }
 
 // parse lê um SoundFont. A biblioteca entra em pânico com alguns arquivos corrompidos, então isso
@@ -62,6 +81,12 @@ func parse(r io.Reader) (sf *meltysynth.SoundFont, err error) {
 func Font() (sf *meltysynth.SoundFont, complete bool, err error) {
 	mu.Lock()
 	defer mu.Unlock()
+	if custom == nil && local != "" {
+		if custom, err = open(local); err != nil {
+			log.Printf("usando os instrumentos embutidos: %v", err)
+		}
+		local = ""
+	}
 	if custom != nil {
 		return custom, true, nil
 	}

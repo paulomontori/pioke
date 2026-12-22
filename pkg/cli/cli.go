@@ -71,7 +71,7 @@ func parsePlayArgs(args []string, output io.Writer) (playConfig, error) {
 	fs.SetOutput(output)
 	out := fs.String("out", "", "Em vez de tocar, salva a música neste arquivo, em MP3 ou WAV conforme a extensão (ex: musica.mp3)")
 	timbreName := fs.String("timbre", "", "Timbre: real (padrão, instrumentos gravados), additive (sintetizador, mais leve) ou karplus (corda dedilhada)")
-	font := fs.String("soundfont", "", "Arquivo .sf2 com outros instrumentos para o timbre real")
+	font := fs.String("soundfont", "", "Arquivo .sf2 com outros instrumentos para o timbre real (padrão: "+localFontName+", se existir na pasta do programa)")
 	record := fs.Bool("record", false, "Grava o microfone durante a reprodução (salvo em recordings/), para avaliar a qualidade do canto depois")
 	guide := fs.Bool("guide", true, "Toca a melodia guia; use -guide=false para gravar com caixa de som, sem o guia vazar no microfone")
 	guideVolume := fs.Int("guide-volume", 100, "Volume da melodia guia em relação ao normal, de 1 a 100")
@@ -158,6 +158,9 @@ func givenFlags(args []string) map[string]bool {
 }
 
 func play(cfg playConfig) error {
+	if path := localFont(); path != "" {
+		soundfont.UseLazily(path) // sem efeito se -soundfont já escolheu os instrumentos
+	}
 	if cfg.ui == uiGUI {
 		if err := enterAppDir(); err != nil {
 			return err
