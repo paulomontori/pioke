@@ -154,15 +154,15 @@ func addSequence(out []float32, segments []Segment, gain float64) {
 	}
 }
 
-// mix sintetiza cada linha com render e soma tudo: a melodia com volume cheio e as outras com
+// mix sintetiza cada linha com render e soma tudo: a melodia com melodyGain e as outras com
 // accompanimentGain. O áudio dura pelo menos minMS.
-func mix(render sequenceRenderer, melody []Segment, accompaniment [][]Segment, accompanimentGain float64, minMS int64) []byte {
+func mix(render sequenceRenderer, melody []Segment, melodyGain float64, accompaniment [][]Segment, accompanimentGain float64, minMS int64) []byte {
 	size := max(totalSamples(melody), sampleAt(minMS))
 	for _, segs := range accompaniment {
 		size = max(size, totalSamples(segs))
 	}
 	out := make([]float32, size)
-	render(out, melody, 1)
+	render(out, melody, melodyGain)
 	for _, segs := range accompaniment {
 		render(out, segs, accompanimentGain)
 	}

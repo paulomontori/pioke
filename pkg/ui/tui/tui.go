@@ -91,7 +91,11 @@ func (m Model) View() string {
 	}
 
 	if m.Countdown > 0 {
-		res += fmt.Sprintf("\n** Voltando em %d... **\n\n(Espaço: cancelar | q: sair)\n", m.Countdown)
+		verb := "Voltando"
+		if m.PositionMS == 0 {
+			verb = "Começando"
+		}
+		res += fmt.Sprintf("\n** %s em %d... **\n\n(Espaço: cancelar | q: sair)\n", verb, m.Countdown)
 	} else if m.Event.State == model.PAUSED {
 		res += "\n** PAUSADO **\n\n(Espaço: continuar | q: sair)\n"
 	} else {

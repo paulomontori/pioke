@@ -24,7 +24,11 @@ type Synth struct {
 	ctx     *oto.Context
 	player  *oto.Player
 	source  *countingReader
+	click   *oto.Player // batida das contagens (ver Click)
+	volume  float64
 	enabled bool
+
+	mu sync.Mutex // protege click e volume
 }
 
 // countingReader conta quantos bytes o player já leu do PCM.
@@ -65,19 +69,25 @@ func NewSynth() *Synth {
 		fmt.Printf("[AUDIO ENGINE] Aviso: Dispositivo de áudio indisponível: %v\n", err)
 		return &Synth{enabled: false}
 	}
-	return &Synth{ctx: ctx, enabled: true}
+	return &Synth{ctx: ctx, enabled: true, volume: 1}
 }
 
 // Play inicia a reprodução do buffer PCM estéreo 16-bit informado — tipicamente
 // synth.RenderSequence(segments), a mesma sequência determinística usada na gravação WAV.
 func (s *Synth) Play(pcm []byte) {
+	s.Prepare(pcm)
+	s.Resume()
+}
+
+// Prepare deixa o buffer pronto para tocar; Resume dá a partida.
+func (s *Synth) Prepare(pcm []byte) {
 	if !s.enabled || len(pcm) == 0 {
 		return
 	}
 
 	s.source = &countingReader{r: bytes.NewReader(pcm)}
 	player := s.ctx.NewPlayer(s.source)
-	player.Play()
+	player.SetVolume(s.volume)
 	s.player = player
 
 	if audioDebug {
@@ -111,11 +121,33 @@ func (s *Synth) Pause() {
 	}
 }
 
-// Resume continua uma reprodução suspensa por Pause.
+// Resume continua uma reprodução suspensa por Pause ou começa a preparada por Prepare.
 func (s *Synth) Resume() {
 	if s.player != nil {
 		s.player.Play()
 	}
+}
+
+// SetVolume muda o volume da reprodução em andamento, de 0 a 1.
+func (s *Synth) SetVolume(v float64) {
+	s.mu.Lock()
+	s.volume = v
+	s.mu.Unlock()
+	if s.player != nil {
+		s.player.SetVolume(v)
+	}
+}
+
+// Click toca um som curto por fora da música, que pode estar pausada, no mesmo volume dela.
+func (s *Synth) Click(pcm []byte) {
+	if !s.enabled || len(pcm) == 0 {
+		return
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.click = s.ctx.NewPlayer(bytes.NewReader(pcm)) // guardado para não ser descartado antes de soar
+	s.click.SetVolume(s.volume)
+	s.click.Play()
 }
 
 // Stop encerra a reprodução em andamento, se houver.

@@ -26,8 +26,13 @@ COMO USAR
 
   Setas          escolher a música; subir a partir da primeira leva às opções
   Enter          tocar ou mudar a opção
+  Digitar        buscar pelo título ou artista
   Espaço         pausar
-  Esc            voltar
+  Durante a música:
+    Cima, baixo        volume
+    Esquerda, direita  tom (a música recomeça)
+    - e +              velocidade (a música recomeça)
+  Esc            parar ou voltar
   F11            tela cheia
 
   Para ganhar nota, ligue DAR NOTA, use um microfone e, de preferência, fone de

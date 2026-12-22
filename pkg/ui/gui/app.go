@@ -2,9 +2,12 @@ package gui
 
 import (
 	"errors"
+	"fmt"
 	"log"
+	"math"
 	"os"
 	"path/filepath"
+	"slices"
 
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/inpututil"
@@ -12,8 +15,10 @@ import (
 
 	"pioke/pkg/model"
 	"pioke/pkg/playback"
+	"pioke/pkg/profile"
 	"pioke/pkg/scoring"
 	"pioke/pkg/song"
+	"pioke/pkg/synth"
 )
 
 type screenState int
@@ -45,7 +50,14 @@ type App struct {
 	result  *ResultScreen
 
 	exportDir string
+	volume    int        // volume da reprodução, de 0 a 100
 	export    *exportJob // nil fora da tela de exportação
+
+	profile  *profile.Profile
+	given    map[string]bool // flags da linha de comando, que valem mais que as preferências salvas
+	songFile string          // música tocando
+	ticks    int
+	restart  int // quadros até a música recomeçar com o novo tom ou velocidade; 0 = nada a fazer
 
 	session *playback.Session // nil fora da tela de reprodução
 }
@@ -71,12 +83,15 @@ type exportResult struct {
 }
 
 // NewApp cria a aplicação GUI, que varre songsDir em busca de músicas quando Run é chamado.
-func NewApp(songsDir string, opts playback.Options, preset scoring.ScoringPreset) *App {
+// given diz quais flags a pessoa passou.
+func NewApp(songsDir string, opts playback.Options, preset scoring.ScoringPreset, given map[string]bool) *App {
 	return &App{
+		given:   given,
 		library: song.NewLibrary(songsDir),
 		player:  NewGUIRenderer(),
 		opts:    opts,
 		preset:  preset,
+		volume:  100,
 
 		exportDir: filepath.Join(filepath.Dir(songsDir), "exports"),
 	}
@@ -93,21 +108,72 @@ func (a *App) Run() error {
 	if err != nil {
 		log.Printf("aviso: erro ao varrer biblioteca de músicas: %v", err)
 	}
+	a.profile, err = profile.Load(filepath.Join(filepath.Dir(a.exportDir), profile.FileName))
+	if err != nil {
+		log.Printf("aviso: %v", err)
+	}
+	a.usePreferences()
 	a.sel = NewSelectScreen(items, Settings{
 		Timbre: a.opts.Timbre,
 		Record: a.opts.Record,
-		Guide:  !a.opts.NoGuide,
+		Guide:  guideVolume(a.opts),
 		Preset: a.preset,
 
 		Transpose: a.opts.Transpose,
 		Speed:     a.opts.Speed,
 	})
+	a.sel.best = a.profile.Best
 
 	err = ebiten.RunGame(a)
 	// Fechar a janela no meio de uma música também precisa encerrar a reprodução: é isso que
 	// salva a gravação do microfone em andamento.
 	a.backToSelect()
+	a.savePreferences()
 	return err
+}
+
+// usePreferences aplica o que ficou salvo da última vez, menos o que veio pela linha de comando.
+func (a *App) usePreferences() {
+	p := a.profile.Preferences
+	if p == nil {
+		return
+	}
+	if t, err := synth.ParseTimbre(p.Timbre); err == nil && !a.given["timbre"] {
+		a.opts.Timbre = t
+	}
+	if !a.given["guide"] && !a.given["guide-volume"] {
+		a.opts.NoGuide = p.GuideVolume == 0
+		a.opts.GuideVolume = min(max(p.GuideVolume, 0), 100)
+	}
+	if !a.given["record"] {
+		a.opts.Record = p.Record
+	}
+	if preset, err := scoring.PresetByName(p.Level); err == nil && !a.given["level"] {
+		a.preset = preset
+	}
+	a.volume = min(max(p.Volume, 0), 100)
+}
+
+func (a *App) savePreferences() {
+	s := a.sel.Settings()
+	a.profile.Preferences = &profile.Preferences{
+		Timbre: string(s.Timbre), GuideVolume: s.Guide, Record: s.Record, Level: s.Preset.Name, Volume: a.volume,
+	}
+	if err := a.profile.Save(); err != nil {
+		log.Printf("aviso: %v", err)
+	}
+}
+
+// guideVolume retorna o volume da melodia guia pedido em opts, de 0 a 100.
+func guideVolume(opts playback.Options) int {
+	switch {
+	case opts.NoGuide:
+		return 0
+	case opts.GuideVolume == 0:
+		return 100
+	default:
+		return opts.GuideVolume
+	}
 }
 
 func (a *App) Update() error {
@@ -208,6 +274,9 @@ func (a *App) updateExporting() {
 func (a *App) startLoading(filePath string) {
 	opts := a.sel.Settings().apply(a.opts)
 	opts.SongFile = filePath
+	opts.LeadIn = true
+	a.songFile = filePath
+	a.savePreferences() // já aqui, para não perder se o programa for encerrado à força
 	// Com buffer: se a pessoa cancelar, ninguém lê o resultado e a goroutine ainda termina.
 	ch := make(chan loadedSong, 1)
 	go func() {
@@ -238,6 +307,10 @@ func (a *App) updateLoading() {
 		}
 		a.player.DisplayHeader(loaded.song)
 		a.session = playback.Start(loaded.song, a.player, loaded.pcm, loaded.opts)
+		a.session.SetVolume(a.volume)
+		if a.session.HasMic() {
+			a.player.ShowNotes()
+		}
 		a.loadCh = nil
 		a.state = screenPlayback
 	default:
@@ -255,12 +328,69 @@ func (a *App) updatePlayback() {
 		a.session.TogglePause()
 	}
 
+	// Reconhecer a nota custa algum processamento, então não a cada quadro.
+	const voiceEveryTicks = 4
+	if a.ticks++; a.ticks%voiceEveryTicks == 0 {
+		if freq, ok := a.session.VoicePitch(); ok {
+			a.player.AddVoice(freq)
+		}
+	}
+
+	if inpututil.IsKeyJustPressed(ebiten.KeyUp) {
+		a.changeVolume(volumeStep)
+	}
+	if inpututil.IsKeyJustPressed(ebiten.KeyDown) {
+		a.changeVolume(-volumeStep)
+	}
+
+	for _, c := range []struct {
+		keys   []ebiten.Key
+		option string
+		step   int
+	}{
+		{[]ebiten.Key{ebiten.KeyRight}, optionTone, 1},
+		{[]ebiten.Key{ebiten.KeyLeft}, optionTone, -1},
+		{[]ebiten.Key{ebiten.KeyEqual, ebiten.KeyNumpadAdd}, optionSpeed, 1},
+		{[]ebiten.Key{ebiten.KeyMinus, ebiten.KeyNumpadSubtract}, optionSpeed, -1},
+	} {
+		if slices.ContainsFunc(c.keys, inpututil.IsKeyJustPressed) {
+			a.player.ShowMessage(a.sel.changeOption(c.option, c.step) + " (a música vai recomeçar)")
+			a.restart = restartDelayTicks
+		}
+	}
+	if a.restart > 0 {
+		if a.restart--; a.restart == 0 {
+			a.restartSong()
+			return
+		}
+	}
+
 	select {
 	case <-a.session.Done():
 		a.finishSong()
 		return
 	default:
 	}
+}
+
+// restartDelayTicks é a espera (cerca de 1s) para a pessoa terminar de escolher o tom ou a velocidade antes
+// de a música recomeçar.
+const restartDelayTicks = 60
+
+// restartSong recomeça a música com as opções atuais. O que já foi cantado, em outro tom ou velocidade, não
+// vale nota.
+func (a *App) restartSong() {
+	a.session.Discard()
+	a.session = nil
+	a.startLoading(a.songFile)
+}
+
+const volumeStep = 10
+
+func (a *App) changeVolume(delta int) {
+	a.volume = min(max(a.volume+delta, 0), 100)
+	a.session.SetVolume(a.volume)
+	a.player.ShowMessage(fmt.Sprintf("Volume %d%%", a.volume))
 }
 
 // finishSong encerra a música, que tocou até o fim ou foi interrompida, e, se o canto foi gravado,
@@ -297,9 +427,25 @@ func (a *App) updateScoring() {
 	select {
 	case result := <-a.scoreCh:
 		a.result.SetResult(result)
+		a.updateRecord(result)
 		a.scoreCh = nil
 		a.state = screenResult
 	default:
+	}
+}
+
+// updateRecord guarda a nota se for um recorde. Uma música interrompida ou mais lenta que a original não
+// conta.
+func (a *App) updateRecord(result scoring.Result) {
+	settings := a.sel.Settings()
+	if a.result.partial != "" || settings.Speed < 100 || result.Verdict() != scoring.VerdictOK {
+		return
+	}
+	previous, had := a.profile.Best(a.songFile, result.Preset.Name)
+	isRecord := a.profile.Submit(a.songFile, result.Preset.Name, int(math.Round(result.FinalScore)))
+	a.result.SetRecord(isRecord, had, previous)
+	if isRecord {
+		a.savePreferences()
 	}
 }
 
@@ -313,6 +459,7 @@ func (a *App) backToSelect() {
 		close(a.export.cancelled)
 		a.export = nil
 	}
+	a.restart = 0
 	a.scoreCh = nil
 	a.result = nil
 	a.loadCh = nil // um carregamento em andamento é descartado

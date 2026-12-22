@@ -68,6 +68,35 @@ func Score(song *model.Song, recordingPCM []byte, sampleRate int, playbackOffset
 	recording := DecodePCM16Mono(recordingPCM)
 	frames := AnalyzePCM(recording, cfg)
 
+	result := scoreFrames(notes, frames, playbackOffsetMS+soundDelay(notes, frames, playbackOffsetMS, preset), preset)
+	result.SpeakerOnly = isSpeakerOnly(recording, playbackPCM, sampleRate, playbackOffsetMS)
+	return result
+}
+
+const (
+	maxSoundDelayMS  = 320
+	soundDelayStepMS = 40
+	// minDelayGain é quantos pontos o atraso precisa explicar para valer: diferenças pequenas são acaso.
+	minDelayGain = 3
+)
+
+// soundDelay estima quanto a voz chega atrasada na gravação. O som leva um tempo para sair pela caixa ou
+// pelo fone (os sem fio chegam a 200ms) e para voltar pelo microfone, e esse atraso, igual na música toda,
+// não é culpa de quem canta.
+func soundDelay(notes []ReferenceNote, frames []Frame, playbackOffsetMS int64, preset ScoringPreset) int64 {
+	preset.PitchFloor, preset.RhythmFloor, preset.Generosity = 0, 0, 0 // a comparação precisa ser exigente
+	var delay int64
+	best := scoreFrames(notes, frames, playbackOffsetMS, preset).FinalScore + minDelayGain
+	for d := int64(soundDelayStepMS); d <= maxSoundDelayMS; d += soundDelayStepMS {
+		if s := scoreFrames(notes, frames, playbackOffsetMS+d, preset).FinalScore; s > best {
+			best, delay = s, d
+		}
+	}
+	return delay
+}
+
+// scoreFrames compara as notas com os frames da gravação, em que a música começa em playbackOffsetMS.
+func scoreFrames(notes []ReferenceNote, frames []Frame, playbackOffsetMS int64, preset ScoringPreset) Result {
 	breakdown := make([]NoteBreakdown, len(notes))
 	var sumPitch, sumRhythm float64
 	var covered int
@@ -96,7 +125,7 @@ func Score(song *model.Song, recordingPCM []byte, sampleRate int, playbackOffset
 		}
 	}
 
-	result := Result{Preset: preset, Notes: breakdown, SpeakerOnly: isSpeakerOnly(recording, playbackPCM, sampleRate, playbackOffsetMS)}
+	result := Result{Preset: preset, Notes: breakdown}
 	if len(notes) == 0 {
 		return result
 	}
@@ -128,6 +157,7 @@ func scoreNote(note ReferenceNote, frames []Frame, startRec, endRec, prevEndRec,
 	nb.Covered = len(pitchFrames) > 0
 	if nb.Covered {
 		nb.CentsDeviation, nb.OctaveCorrected, nb.PitchScore = scorePitch(pitchFrames, note.FreqHz, preset)
+		nb.PitchScore = ease(nb.PitchScore, preset.PitchFloor, preset.Generosity)
 		if warmup {
 			nb.PitchScore = easeWarmup(nb.PitchScore)
 		}
@@ -139,6 +169,7 @@ func scoreNote(note ReferenceNote, frames []Frame, startRec, endRec, prevEndRec,
 	if onsetMS, hasOnset := firstVoicedOnset(onsetFrames); hasOnset {
 		nb.OnsetDeviationMS = onsetMS - startRec
 		nb.RhythmScore = scoreFromDeviation(float64(abs64(nb.OnsetDeviationMS)), float64(preset.TimeToleranceMS))
+		nb.RhythmScore = ease(nb.RhythmScore, preset.RhythmFloor, preset.Generosity)
 		if warmup {
 			nb.RhythmScore = easeWarmup(nb.RhythmScore)
 		}
@@ -152,6 +183,21 @@ func scoreNote(note ReferenceNote, frames []Frame, startRec, endRec, prevEndRec,
 	}
 
 	return nb
+}
+
+// ease transforma a pontuação crua de uma nota cantada (0-100) na que a pessoa vê: nunca abaixo de floor, e
+// puxada para cima conforme generosity (0 = nada, 1 = o máximo). O topo quase não muda: até 92 a nota sobe
+// fácil, e dali a 100 só cantando bem.
+func ease(score, floor, generosity float64) float64 {
+	const (
+		generousUpTo = 92
+		goodRaw      = 85 // pontuação crua que já vale generousUpTo com a generosidade máxima
+	)
+	knee := goodRaw + (generousUpTo-goodRaw)*(1-generosity) // a crua que vale generousUpTo neste nível
+	if score >= knee {
+		return generousUpTo + (100-generousUpTo)*(score-knee)/(100-knee)
+	}
+	return floor + (generousUpTo-floor)*math.Pow(score/knee, 1-generosity/2)
 }
 
 // easeWarmup devolve parte dos pontos perdidos numa nota do começo da música. Só vale para notas em

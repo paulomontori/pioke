@@ -143,6 +143,20 @@ func (e *Engine) Play() {
 	go e.run(e.eventsChan, e.stopChan, e.runDone)
 }
 
+// Prepare deixa a música pausada no início, pronta para Play, e emite um evento com State PAUSED para a
+// tela já mostrar o começo. Só tem efeito num motor que ainda não tocou.
+func (e *Engine) Prepare() {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if e.state != model.STOPPED || e.closed {
+		return
+	}
+	e.state = model.PAUSED
+	e.runDone = make(chan struct{})
+	close(e.runDone) // não há goroutine rodando para Stop esperar
+	e.eventsChan <- model.PlaybackEvent{CurrentTimeMS: e.positionMS, ActiveEvent: e.activeEventAt(e.positionMS), State: model.PAUSED}
+}
+
 // Pause pausa a reprodução mantendo a posição atual, e emite um último evento com State PAUSED
 func (e *Engine) Pause() {
 	e.mu.Lock()

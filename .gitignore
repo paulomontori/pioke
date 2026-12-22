@@ -22,6 +22,9 @@ errors.txt
 # Músicas exportadas pela janela gráfica
 exports/
 
+# Preferências e recordes
+/pioke.json*
+
 # Imagens de rascunho / design local
 pioke_logo.png
 .aider*

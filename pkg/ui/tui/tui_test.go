@@ -24,11 +24,16 @@ func TestSpaceTogglesPause(t *testing.T) {
 		t.Errorf("pausa chamada %d vezes", calls)
 	}
 
+	starting, _ := m.Update(EventMsg{PlaybackEvent: model.PlaybackEvent{State: model.PAUSED}, Countdown: 3})
+	if !strings.Contains(starting.View(), "Começando em 3") {
+		t.Error("antes de a música começar, a contagem não é uma volta")
+	}
+
 	paused, _ := m.Update(EventMsg{PlaybackEvent: model.PlaybackEvent{State: model.PAUSED}})
 	if !strings.Contains(paused.View(), "PAUSADO") {
 		t.Error("a tela deveria mostrar a pausa")
 	}
-	counting, _ := paused.Update(EventMsg{PlaybackEvent: model.PlaybackEvent{State: model.PAUSED}, Countdown: 2})
+	counting, _ := paused.Update(EventMsg{PlaybackEvent: model.PlaybackEvent{State: model.PAUSED, CurrentTimeMS: 5000}, Countdown: 2})
 	if !strings.Contains(counting.View(), "Voltando em 2") {
 		t.Error("a tela deveria mostrar a contagem")
 	}

@@ -181,20 +181,28 @@ func TestScore_OctaveErrorModes(t *testing.T) {
 	// canta uma oitava acima em toda nota.
 	pcm := buildRecording(notes, func(i int) float64 { return notes[i].FreqHz * 2 })
 
-	easy := Score(song, pcm, testSampleRate, 0, PresetEasy, nil)
-	if easy.PitchScore < 90 {
-		t.Errorf("easy (oitava ignorada): PitchScore = %.1f, esperado alto", easy.PitchScore)
+	pitchWith := func(mode OctaveErrorMode) float64 {
+		preset := PresetHard
+		preset.OctaveErrorMode, preset.OctavePenaltyFactor = mode, 0.5
+		return Score(song, pcm, testSampleRate, 0, preset, nil).PitchScore
 	}
-
-	hard := Score(song, pcm, testSampleRate, 0, PresetHard, nil)
+	ignored, penalized, strict := pitchWith(OctaveIgnore), pitchWith(OctavePenalize), pitchWith(OctaveStrict)
+	if ignored < 90 {
+		t.Errorf("oitava ignorada: PitchScore = %.1f, esperado alto", ignored)
+	}
 	// A música de teste cabe inteira no começo mais tolerante, onde errar tudo vale 20, não 0.
-	if hard.PitchScore > easeWarmup(0)+0.1 {
-		t.Errorf("hard (oitava não corrigida): PitchScore = %.1f, esperado baixo", hard.PitchScore)
+	if strict > easeWarmup(0)+0.1 {
+		t.Errorf("oitava não corrigida: PitchScore = %.1f, esperado baixo", strict)
+	}
+	if penalized <= strict || penalized >= ignored {
+		t.Errorf("penalidade parcial: PitchScore = %.1f, esperado entre %.1f e %.1f", penalized, strict, ignored)
 	}
 
-	medium := Score(song, pcm, testSampleRate, 0, PresetMedium, nil)
-	if medium.PitchScore <= hard.PitchScore || medium.PitchScore >= easy.PitchScore {
-		t.Errorf("medium (penalidade parcial): PitchScore = %.1f, esperado entre hard (%.1f) e easy (%.1f)", medium.PitchScore, hard.PitchScore, easy.PitchScore)
+	// Cada voz canta na sua oitava: nenhum nível desconta por isso.
+	for _, preset := range []ScoringPreset{PresetEasy, PresetMedium, PresetHard} {
+		if got := Score(song, pcm, testSampleRate, 0, preset, nil).PitchScore; got < 90 {
+			t.Errorf("%s: cantar uma oitava acima tirou %.1f de afinação", preset.Name, got)
+		}
 	}
 }
 

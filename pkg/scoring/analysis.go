@@ -3,6 +3,7 @@ package scoring
 import (
 	"math"
 	"runtime"
+	"slices"
 	"sync"
 )
 
@@ -33,8 +34,10 @@ type AnalysisConfig struct {
 	YINThreshold float64
 
 	// MinRMS: energia mínima do frame para ser considerado candidato a vozeado — descarta
-	// silêncio puro antes mesmo de rodar o YIN.
-	MinRMS float64
+	// silêncio puro antes mesmo de rodar o YIN. Num microfone de volume baixo o mínimo desce junto,
+	// até QuietMinRMS (ver minRMSFor).
+	MinRMS      float64
+	QuietMinRMS float64
 	// MinConfidence: confiança mínima do YIN para o frame ser considerado vozeado — descarta
 	// ruído não-periódico (respiração, consoantes) que passou do gate de energia.
 	MinConfidence float64
@@ -50,6 +53,7 @@ func DefaultAnalysisConfig(sampleRate int) AnalysisConfig {
 		MaxFreqHz:     1000,
 		YINThreshold:  0.15,
 		MinRMS:        0.01,
+		QuietMinRMS:   0.0015,
 		MinConfidence: 0.6,
 	}
 }
@@ -57,6 +61,27 @@ func DefaultAnalysisConfig(sampleRate int) AnalysisConfig {
 // maxTau é o maior período (em amostras) que o detector precisa cobrir, dado MinFreqHz.
 func (c AnalysisConfig) maxTau() int {
 	return int(float64(c.SampleRate) / c.MinFreqHz)
+}
+
+// minRMSFor adapta a energia mínima ao volume da gravação: cada microfone capta com um volume, e um limite
+// fixo descartava a voz inteira de quem usa um mais baixo.
+func (c AnalysisConfig) minRMSFor(samples []float64, windowSize int) float64 {
+	var levels []float64
+	for start := 0; start+windowSize <= len(samples); start += windowSize {
+		levels = append(levels, rmsOf(samples[start:start+windowSize]))
+	}
+	if len(levels) == 0 {
+		return c.MinRMS
+	}
+	slices.Sort(levels)
+	loud := levels[len(levels)*9/10] // o volume dos trechos mais fortes, sem se guiar por um estalo
+	return c.gate(loud)
+}
+
+// gate é a energia mínima para uma voz cujos trechos mais fortes têm o volume loud.
+func (c AnalysisConfig) gate(loud float64) float64 {
+	const relative = 0.15 // cerca de 16 dB abaixo deles
+	return min(max(loud*relative, c.QuietMinRMS), c.MinRMS)
 }
 
 // AnalyzePCM roda a análise de pitch + gate de vozeamento sobre uma gravação PCM mono, amostra por
@@ -68,6 +93,8 @@ func AnalyzePCM(samples []float64, cfg AnalysisConfig) []Frame {
 	if cfg.HopSize <= 0 || len(samples) < needed {
 		return nil
 	}
+
+	cfg.MinRMS = cfg.minRMSFor(samples, windowSize)
 
 	// Cada frame é independente dos outros, então a análise se divide entre os núcleos: é a parte
 	// mais pesada da pontuação, e a pessoa espera por ela no fim da música.

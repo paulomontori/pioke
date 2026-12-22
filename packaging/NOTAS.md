@@ -15,7 +15,8 @@ Primeira versão do PioKe pronta para baixar, sem precisar instalar Go. É uma v
 - 19 partituras de exemplo em domínio público. Você pode colocar as suas na pasta `songs`.
 - Instrumentos reais, com bateria, e melodia guia que pode ser desligada.
 - Tom e velocidade ajustáveis.
-- Nota para quem canta, com microfone.
+- Nota para quem canta, com microfone, mesmo parando no meio, e a sua voz desenhada sobre as notas da melodia.
+- Busca, recordes por música e preferências salvas.
 - Exportação em MP3.
 
 ## O que ainda não foi testado

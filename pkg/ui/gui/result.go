@@ -38,6 +38,8 @@ type ResultScreen struct {
 
 	partial string // até onde vale a nota de uma música interrompida
 
+	record string // o recorde da música, ou que ele foi batido
+
 	message, messageHint string // no lugar da nota, quando não há uma
 }
 
@@ -57,6 +59,18 @@ func (r *ResultScreen) SetPartial(stoppedAtMS, totalMS int64) {
 	r.partial = ""
 	if stoppedAtMS > 0 {
 		r.partial = "Nota parcial: até " + formatMS(stoppedAtMS) + " de " + formatMS(totalMS)
+	}
+}
+
+// SetRecord compara a nota com o recorde anterior (hadPrevious diz se havia um).
+func (r *ResultScreen) SetRecord(isRecord, hadPrevious bool, previous int) {
+	switch {
+	case isRecord && hadPrevious:
+		r.record = fmt.Sprintf("Novo recorde! O anterior era %d.", previous)
+	case isRecord:
+		r.record = "Seu primeiro recorde nesta música!"
+	default:
+		r.record = fmt.Sprintf("Seu recorde: %d", previous)
 	}
 }
 
@@ -109,7 +123,7 @@ func (r *ResultScreen) Draw(screen *ebiten.Image) {
 		return
 	}
 
-	centered(r.partial, r.fonts.Header, ColorProgressText, 106)
+	centered(r.partial+r.record, r.fonts.Header, ColorProgressText, 106) // uma nota parcial não conta para o recorde
 	centered(fmt.Sprintf("%.0f", r.result.FinalScore), r.fonts.Countdown, ColorCurrent, resultScoreY)
 	centered(headline(r.result.FinalScore), r.fonts.Preview, ColorSung, resultHeadlineY)
 
