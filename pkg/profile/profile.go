@@ -21,6 +21,7 @@ type Preferences struct {
 	Record      bool   `json:"record"`
 	Level       string `json:"level"`
 	Volume      int    `json:"volume"`
+	ByArtist    bool   `json:"by_artist"`   // a lista agrupa as músicas por artista
 	LyricsOnly  bool   `json:"lyrics_only"` // a lista só mostra músicas com letra
 }
 

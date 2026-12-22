@@ -83,19 +83,18 @@ func (v *View) Render(screen *ebiten.Image, song *model.Song, activeEvent *model
 	v.drawControls(screen, paused, countdown)
 }
 
-// drawControls mostra os atalhos no rodapé e, acima da letra, o aviso de pausa ou a contagem da
+// drawControls mostra os comandos no rodapé e, acima da letra, o aviso de pausa ou a contagem da
 // volta.
 func (v *View) drawControls(screen *ebiten.Image, paused bool, countdown int) {
-	hint := "Espaço pausar   ← → tom   - + velocidade   ↑ ↓ volume   Esc parar"
 	switch {
 	case countdown > 0:
-		hint = "Espaço cancelar   ← → tom   - + velocidade   ↑ ↓ volume   Esc parar"
 		v.drawCentered(screen, strconv.Itoa(countdown), v.fonts.Countdown, ColorCurrent, pausedLabelY)
 	case paused:
-		hint = "Espaço continuar   ← → tom   - + velocidade   ↑ ↓ volume   Esc parar"
 		v.drawCentered(screen, "PAUSADO", v.fonts.Chord, ColorCurrent, pausedLabelY)
 	}
-	v.drawText(screen, hint, v.fonts.Small, ColorProgressText, screenWidth-sidePadding, progressBarY+18, text.AlignEnd)
+	boxes := controlBoxes(v.fonts, paused, countdown)
+	mx, my := ebiten.CursorPosition()
+	drawControlBoxes(screen, v.fonts, boxes, controlAt(boxes, mx, my))
 }
 
 // ensureCache recalcula spans/lines quando a música mudou desde o último Render — elas não

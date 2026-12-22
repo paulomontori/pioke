@@ -187,6 +187,10 @@ Com "Dar nota" ligada, a tela mostra as notas da melodia passando e a sua voz so
 
 A opção **MÚSICAS** alterna entre todas e só as que têm letra, e também fica salva.
 
+**Ver por** (ou Tab) alterna entre a lista por música e a agrupada por artista.
+
+Com o mouse, role a lista pela roda, pela barra lateral ou segurando os botões ↑ ↓ dela, que vão acelerando e param na última música. Segurar a seta do teclado faz o mesmo. Durante a música, os comandos do rodapé são clicáveis e a roda muda o volume.
+
 Para achar uma música, digite parte do título ou do artista; acentos não fazem diferença e Esc limpa a busca.
 
 Para salvar uma música em MP3, use o botão **Exportar MP3** da linha dela (→ e Enter, ou clique). O arquivo vai para a pasta `exports/`, com o tom, a velocidade, o timbre e a melodia guia que estiverem escolhidos: com a guia desligada, sai só o acompanhamento.

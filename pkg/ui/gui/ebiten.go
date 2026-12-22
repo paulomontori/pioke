@@ -22,6 +22,8 @@ type GUIRenderer struct {
 	showNotes bool // mostra as notas e a voz; só faz sentido com microfone
 	voice     []voicePoint
 
+	wheelRest float64 // fração de passo da roda do mouse, para o volume; só o loop do Ebiten usa
+
 	message      string // aviso passageiro, como o volume
 	messageUntil time.Time
 }

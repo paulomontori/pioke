@@ -37,6 +37,7 @@ type Settings struct {
 	Speed     int // em porcentagem da original
 
 	LyricsOnly bool // a lista só mostra músicas com letra
+	ByArtist   bool // a lista agrupa as músicas por artista
 }
 
 // apply copia as escolhas para as opções de reprodução.
@@ -82,6 +83,8 @@ func guideIndex(volume int) int {
 	}
 }
 
+const optionView = "Ver por:"
+
 // Opções que também podem mudar com a música tocando.
 const (
 	optionTone  = "TOM"
@@ -97,6 +100,8 @@ type option struct {
 	change func(s *Settings, step int)
 	// active diz se o ajuste faz diferença com as outras escolhas; nil = sempre.
 	active func(Settings) bool
+	// beside põe a opção ao lado da busca, numa linha só, e não na barra do topo.
+	beside bool
 }
 
 var options = []option{
@@ -157,6 +162,13 @@ var options = []option{
 		change: func(s *Settings, step int) { s.Preset = cycle(levels, levelIndex(s.Preset), step).preset },
 		active: func(s Settings) bool { return s.Record },
 	},
+	{
+		label:  optionView,
+		width:  210,
+		value:  func(s Settings) string { return either(s.ByArtist, "Artista", "Música") },
+		change: func(s *Settings, _ int) { s.ByArtist = !s.ByArtist },
+		beside: true,
+	},
 }
 
 // cycle retorna o item a step posições de i, dando a volta nas pontas.
@@ -209,44 +221,54 @@ func timbreLabel(t synth.Timbre) string {
 	}
 }
 
-// optionX retorna a posição horizontal da opção i; a barra fica alinhada à direita.
-func optionX(i int) int {
-	x := optionsRight + optionGap
-	for _, opt := range options[i:] {
-		x -= opt.width + optionGap
+// optionBox retorna a área da opção i. A barra do topo fica alinhada à direita.
+func optionBox(i int) (x, y, w, h int) {
+	w = options[i].width
+	if options[i].beside {
+		return searchX + searchW + optionGap, searchY, w, searchH
 	}
-	return x
+	x = optionsRight + optionGap
+	for _, opt := range options[i:] {
+		if !opt.beside {
+			x -= opt.width + optionGap
+		}
+	}
+	return x, optionsY, w, optionH
 }
 
 // optionAt retorna o índice da opção em (x, y), ou -1.
 func optionAt(x, y int) int {
-	if y < optionsY || y >= optionsY+optionH {
-		return -1
-	}
-	for i, opt := range options {
-		if left := optionX(i); x >= left && x < left+opt.width {
+	for i := range options {
+		if ox, oy, w, h := optionBox(i); x >= ox && x < ox+w && y >= oy && y < oy+h {
 			return i
 		}
 	}
 	return -1
 }
 
-// drawOptions desenha a barra de opções; focused é a opção em foco, ou -1.
+// drawOptions desenha as opções; focused é a que está em foco, ou -1.
 func drawOptions(screen *ebiten.Image, fonts *Fonts, settings Settings, focused int) {
 	for i, opt := range options {
-		x := float32(optionX(i))
-		vector.FillRect(screen, x, optionsY, float32(opt.width), optionH, ColorOptionBG, false)
+		bx, by, bw, bh := optionBox(i)
+		x, y, w, h := float32(bx), float32(by), float32(bw), float32(bh)
+		vector.FillRect(screen, x, y, w, h, ColorOptionBG, false)
 
 		valueColor := ColorSung
 		if opt.active != nil && !opt.active(settings) {
 			valueColor = ColorUpcoming
 		}
 		if i == focused {
-			vector.StrokeRect(screen, x, optionsY, float32(opt.width), optionH, 3, ColorCurrent, false)
+			vector.StrokeRect(screen, x, y, w, h, 3, ColorCurrent, false)
 			valueColor = ColorCurrent
 		}
-		textX := float64(x) + optionPadding
-		drawTextAt(screen, opt.label, fonts.Small, ColorProgressText, textX, optionsY+9, text.AlignStart, text.AlignStart)
-		drawTextAt(screen, opt.value(settings), fonts.Header, valueColor, textX, optionsY+30, text.AlignStart, text.AlignStart)
+		textX, top := float64(x)+optionPadding, float64(y)
+		if opt.beside {
+			middle := top + float64(h)/2
+			drawTextAt(screen, opt.label, fonts.Small, ColorProgressText, textX, middle, text.AlignStart, text.AlignCenter)
+			drawTextAt(screen, opt.value(settings), fonts.Header, valueColor, float64(x+w)-optionPadding, middle, text.AlignEnd, text.AlignCenter)
+			continue
+		}
+		drawTextAt(screen, opt.label, fonts.Small, ColorProgressText, textX, top+9, text.AlignStart, text.AlignStart)
+		drawTextAt(screen, opt.value(settings), fonts.Header, valueColor, textX, top+30, text.AlignStart, text.AlignStart)
 	}
 }
