@@ -1,0 +1,68 @@
+name: Pacotes
+
+# Monta e confere os pacotes prontos. Uma tag v* publica a versão; nos PRs, só confere.
+on:
+  push:
+    tags: ['v*']
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # O Ubuntu mais antigo disponível, para o programa rodar também em sistemas menos novos.
+          - { os: ubuntu-22.04, name: linux-x64 }
+          - { os: ubuntu-22.04-arm, name: linux-arm64 }
+          - { os: windows-latest, name: windows-x64 }
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    env:
+      VERSION: ${{ github.ref_type == 'tag' && github.ref_name || 'v0.0.0-teste' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Dependências de áudio e vídeo
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb libasound2-dev libgl1-mesa-dev libgles2 libxrandr-dev libxcursor-dev libxinerama-dev libxi-dev libxxf86vm-dev
+      - name: Monta
+        run: packaging/build.sh "$VERSION"
+      - name: Confere
+        run: packaging/smoke.sh "$VERSION"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.name }}
+          path: dist/*
+          if-no-files-found: error
+
+  publish:
+    if: github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Publica
+        run: |
+          (cd dist && sha256sum pioke-* >SHA256SUMS.txt && cat SHA256SUMS.txt)
+          # Uma versão com hífen (v1.0.0-beta.1) é de teste.
+          prerelease=()
+          case "$GITHUB_REF_NAME" in *-*) prerelease=(--prerelease) ;; esac
+          gh release create "$GITHUB_REF_NAME" dist/* --verify-tag --title "PioKe $GITHUB_REF_NAME" --notes-file packaging/NOTAS.md "${prerelease[@]}"

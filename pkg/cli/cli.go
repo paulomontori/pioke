@@ -21,7 +21,7 @@ import (
 )
 
 const (
-	defaultSong = "songs/parabens.yaml"
+	defaultSong = "songs/atirei-o-pau-no-gato.musicxml"
 	songsDir    = "songs"
 
 	uiTUI = "tui"
@@ -34,6 +34,11 @@ func Main(args []string) int {
 	// O subcomando "score" tem suas próprias flags e não passa pelo fluxo de reprodução.
 	if len(args) > 0 && args[0] == "score" {
 		runScore(args[1:])
+		return 0
+	}
+
+	if len(args) == 1 && (args[0] == "-version" || args[0] == "--version") {
+		fmt.Println("PioKe", version)
 		return 0
 	}
 
@@ -71,9 +76,9 @@ func parsePlayArgs(args []string, output io.Writer) (playConfig, error) {
 	level := fs.String("level", "medium", "Nível de dificuldade da nota mostrada depois de cantar com -record: easy, medium ou hard")
 	transpose := fs.Int("transpose", 0, "Muda o tom, em semitons, de -12 a 12 (ex: -2 desce um tom)")
 	speed := fs.Int("speed", 100, "Velocidade da música, em porcentagem da original, de 50 a 150")
-	uiName := fs.String("ui", uiTUI, "Interface: tui (terminal) ou gui (janela gráfica com seleção de músicas)")
+	uiName := fs.String("ui", "", "Interface: tui (terminal) ou gui (janela gráfica com seleção de músicas); a padrão é "+defaultUI)
 	fs.Usage = func() {
-		fmt.Fprintln(output, "uso: pioke [flags] [musica]\n     pioke score <gravacao.wav> [flags]")
+		fmt.Fprintln(output, "uso: pioke [flags] [musica]\n     pioke score <gravacao.wav> [flags]\n     pioke -version")
 		fs.PrintDefaults()
 	}
 
@@ -98,6 +103,13 @@ func parsePlayArgs(args []string, output io.Writer) (playConfig, error) {
 	preset, err := scoring.PresetByName(*level)
 	if err != nil {
 		return playConfig{}, err
+	}
+
+	if *uiName == "" {
+		*uiName = defaultUI
+		if *out != "" || len(positional) > 0 {
+			*uiName = uiTUI // já se sabe qual é a música: não há o que escolher na janela
+		}
 	}
 
 	cfg := playConfig{
@@ -128,9 +140,17 @@ func parsePlayArgs(args []string, output io.Writer) (playConfig, error) {
 
 func play(cfg playConfig) error {
 	if cfg.ui == uiGUI {
+		if err := enterAppDir(); err != nil {
+			return err
+		}
 		return gui.NewApp(songsDir, cfg.opts, cfg.preset).Run()
 	}
 
+	if cfg.opts.SongFile == defaultSong && cfg.outputFile == "" {
+		if err := enterAppDir(); err != nil {
+			return err
+		}
+	}
 	s, err := song.LoadSong(cfg.opts.SongFile)
 	if err != nil {
 		return fmt.Errorf("erro ao carregar a música %s: %w", cfg.opts.SongFile, err)

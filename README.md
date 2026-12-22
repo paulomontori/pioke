@@ -103,6 +103,12 @@ PioKe é uma engine de karaokê e sintetizador de acordes em tempo real, leve e 
 
 ## 💻 Como Executar
 
+### Versão pronta
+
+Baixe o pacote do seu sistema na página de [versões](https://github.com/paulomontori/pioke/releases), extraia e abra o `pioke`. Há pacotes para Windows, Linux e Raspberry Pi (64 bits), e nenhum precisa do Go. Para montar um pacote no seu computador, use `packaging/build.sh v1.0.0`; uma tag `v*` no GitHub monta, confere e publica todos.
+
+O restante desta seção é para quem roda a partir do código.
+
 ### Pré-requisitos
 * **Go 1.25** ou superior instalado.
 * Compilador C (`gcc`) com CGO habilitado. No Linux, também os pacotes de desenvolvimento de áudio e vídeo: `sudo apt install libasound2-dev libgl1-mesa-dev libxrandr-dev libxcursor-dev libxinerama-dev libxi-dev libxxf86vm-dev`.
