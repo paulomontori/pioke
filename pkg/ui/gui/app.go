@@ -313,6 +313,8 @@ func (a *App) updateLoading() {
 		a.session.SetVolume(a.volume)
 		if a.session.HasMic() {
 			a.player.ShowNotes()
+		} else if loaded.opts.Record && !playback.Scorable(loaded.song) {
+			a.player.ShowMessage("Música sem letra: não vale nota")
 		}
 		a.loadCh = nil
 		a.state = screenPlayback

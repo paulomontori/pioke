@@ -186,6 +186,8 @@ func play(cfg playConfig) error {
 	if recording != nil {
 		fmt.Println("\nCalculando sua nota...")
 		printScoreReport(s.Title, recording.Score(cfg.preset), partialLabel(s, recording.StoppedAtMS))
+	} else if err == nil && cfg.opts.Record && !playback.Scorable(s) {
+		fmt.Println("\nEsta música não tem letra, então não vale nota.")
 	}
 	return err
 }

@@ -262,9 +262,17 @@ func (s *Session) Recording() *Recording {
 	return s.recording
 }
 
-// HasSinging informa se a música chegou a passar por alguma nota da melodia antes de ser interrompida.
+// Scorable informa se a música vale nota: só as que têm letra para cantar.
+func Scorable(s *model.Song) bool {
+	_, ok := s.FirstLyricMS()
+	return ok
+}
+
+// HasSinging informa se a música vale nota (ver Scorable) e chegou a passar por alguma nota da melodia antes de ser interrompida.
 // Só vale depois de Stop.
-func (s *Session) HasSinging() bool { return !stoppedBeforeSinging(s.song, s.stoppedAtMS) }
+func (s *Session) HasSinging() bool {
+	return Scorable(s.song) && !stoppedBeforeSinging(s.song, s.stoppedAtMS)
+}
 
 // Start inicia a reprodução de pcm (ver Render) + motor de sincronização (e, opcionalmente, a
 // captura do microfone) sem bloquear: os eventos do motor são encaminhados para
@@ -280,6 +288,8 @@ func Start(s *model.Song, renderer ui.Renderer, pcm []byte, opts Options) *Sessi
 	// A captura do microfone começa antes da reprodução: o offset real entre os dois instantes
 	// (que pode variar por causa da inicialização do dispositivo de captura) é medido e salvo,
 	// em vez de assumir que os dois começam exatamente juntos.
+	// Sem letra não há nota, então nem liga o microfone.
+	opts.Record = opts.Record && Scorable(s)
 	micRecorder, recordStart := startRecording(opts.Record)
 
 	audioSynth := audio.NewSynth()

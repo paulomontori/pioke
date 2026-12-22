@@ -191,7 +191,7 @@ Para achar uma música, digite parte do título ou do artista; acentos não faze
 
 Para salvar uma música em MP3, use o botão **Exportar MP3** da linha dela (→ e Enter, ou clique). O arquivo vai para a pasta `exports/`, com o tom, a velocidade, o timbre e a melodia guia que estiverem escolhidos: com a guia desligada, sai só o acompanhamento.
 
-Com "Dar nota" ligada (ou `-record`), a nota aparece quando a música termina: na janela gráfica, uma tela com a pontuação e os melhores e piores trechos; no terminal, o relatório completo. Se você parar no meio, a nota vale só para o que já tinha tocado, e a tela diz até onde. Parar antes da primeira nota cantada volta direto para a lista.
+Com "Dar nota" ligada (ou `-record`), a nota aparece quando a música termina: na janela gráfica, uma tela com a pontuação e os melhores e piores trechos; no terminal, o relatório completo. Se você parar no meio, a nota vale só para o que já tinha tocado, e a tela diz até onde. Parar antes da primeira nota cantada volta direto para a lista. Músicas sem letra não valem nota, e nelas o microfone nem é ligado.
 
 * `-level easy|medium|hard`: nível de dificuldade da nota (padrão `medium`).
 
