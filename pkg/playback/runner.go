@@ -25,6 +25,10 @@ type Options struct {
 	Record bool
 	// NoGuide toca só o acompanhamento, sem a melodia guia (ver synth.RenderBackingWithTimbre).
 	NoGuide bool
+	// Transpose muda o tom, em semitons, e Speed a velocidade, em porcentagem da original (0 = 100);
+	// ver Arrange.
+	Transpose int
+	Speed     int
 	// SongFile é o caminho original da música, guardado nos metadados da gravação.
 	SongFile string
 }

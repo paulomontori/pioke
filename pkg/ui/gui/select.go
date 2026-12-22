@@ -60,6 +60,9 @@ type SelectScreen struct {
 // NewSelectScreen cria uma tela de seleção para os itens informados (tipicamente o resultado de
 // song.Library.Scan()), com settings como escolhas iniciais (normalmente vindas das flags da CLI).
 func NewSelectScreen(items []song.SongMetadata, settings Settings) *SelectScreen {
+	if settings.Speed == 0 {
+		settings.Speed = 100
+	}
 	fonts := NewFonts()
 	maxLabelWidth := float64(exportX - sidePadding - 20)
 
@@ -151,6 +154,7 @@ const (
 	navRight
 	navConfirm
 	navBack
+	navPrevious // só nas opções: volta ao valor anterior
 )
 
 // action é o que a pessoa pediu para fazer com a música selecionada.
@@ -180,6 +184,9 @@ func (s *SelectScreen) Navigate(key navKey) action {
 		if key == navConfirm {
 			return s.confirm()
 		}
+		if key == navPrevious {
+			return actionNone
+		}
 		s.exportFocused = key == navRight && len(s.items) > 0
 		switch key {
 		case navUp:
@@ -200,7 +207,9 @@ func (s *SelectScreen) Navigate(key navKey) action {
 	case navRight:
 		s.focusedOption = min(s.focusedOption+1, len(options)-1)
 	case navConfirm:
-		options[s.focusedOption].next(&s.settings)
+		options[s.focusedOption].change(&s.settings, 1)
+	case navPrevious:
+		options[s.focusedOption].change(&s.settings, -1)
 	case navDown, navBack:
 		s.focusedOption = -1
 	}
@@ -232,7 +241,7 @@ func (s *SelectScreen) PointAt(x, y int, clicked bool) action {
 	if i := optionAt(x, y); i >= 0 {
 		s.focusedOption = i
 		if clicked {
-			options[i].next(&s.settings)
+			options[i].change(&s.settings, 1)
 		}
 		return actionNone
 	}
@@ -256,6 +265,9 @@ var navKeys = map[ebiten.Key]navKey{
 	ebiten.KeyRight:  navRight,
 	ebiten.KeyEnter:  navConfirm,
 	ebiten.KeyEscape: navBack,
+
+	ebiten.KeyMinus:          navPrevious,
+	ebiten.KeyNumpadSubtract: navPrevious,
 }
 
 // Update lê teclado e mouse e retorna o que fazer com a música selecionada (ver Confirm).
@@ -269,6 +281,10 @@ func (s *SelectScreen) Update() action {
 	}
 
 	mx, my := ebiten.CursorPosition()
+	if i := optionAt(mx, my); i >= 0 && inpututil.IsMouseButtonJustPressed(ebiten.MouseButtonRight) {
+		s.focusedOption = i
+		return s.Navigate(navPrevious)
+	}
 	return s.PointAt(mx, my, inpututil.IsMouseButtonJustPressed(ebiten.MouseButtonLeft))
 }
 
@@ -332,7 +348,7 @@ func (s *SelectScreen) drawFooter(screen *ebiten.Image) {
 		hint = "Enter exportar a música em MP3   ← voltar"
 	}
 	if s.focusedOption >= 0 {
-		hint = "← → escolher opção   Enter mudar   ↓ voltar às músicas"
+		hint = "← → escolher opção   Enter mudar   - valor anterior   ↓ voltar às músicas"
 	}
 	drawTextAt(screen, hint, s.fonts.Small, ColorProgressText, sidePadding, selectListBottom+16, text.AlignStart, text.AlignStart)
 }

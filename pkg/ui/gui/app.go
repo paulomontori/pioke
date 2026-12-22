@@ -98,6 +98,9 @@ func (a *App) Run() error {
 		Record: a.opts.Record,
 		Guide:  !a.opts.NoGuide,
 		Preset: a.preset,
+
+		Transpose: a.opts.Transpose,
+		Speed:     a.opts.Speed,
 	})
 
 	err = ebiten.RunGame(a)
@@ -140,7 +143,7 @@ func (a *App) updateSelect() {
 	}
 }
 
-// startExport salva a música em MP3, com o timbre e a melodia guia escolhidos na tela, fora do loop do
+// startExport salva a música em MP3, com as opções escolhidas na tela, fora do loop do
 // Ebiten.
 func (a *App) startExport(item song.SongMetadata) {
 	opts := a.sel.Settings().apply(a.opts)
@@ -163,7 +166,12 @@ func exportSong(library *song.Library, filePath, dir string, opts playback.Optio
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return "", err
 	}
-	path := playback.NewExportPath(dir, s.Title)
+	s = opts.Arrange(s)
+	name := s.Title
+	if label := opts.ArrangementLabel(); label != "" {
+		name += " (" + label + ")"
+	}
+	path := playback.NewExportPath(dir, name)
 	if err := playback.Export(s, path, opts); err != nil {
 		return "", err
 	}
@@ -208,6 +216,7 @@ func (a *App) startLoading(filePath string) {
 			ch <- loadedSong{opts: opts, err: err}
 			return
 		}
+		s = opts.Arrange(s)
 		ch <- loadedSong{song: s, pcm: playback.Render(s, opts), opts: opts}
 	}()
 	a.loadCh = ch
