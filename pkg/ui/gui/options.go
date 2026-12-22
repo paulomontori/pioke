@@ -35,6 +35,8 @@ type Settings struct {
 
 	Transpose int // em semitons
 	Speed     int // em porcentagem da original
+
+	LyricsOnly bool // a lista só mostra músicas com letra
 }
 
 // apply copia as escolhas para as opções de reprodução.
@@ -98,6 +100,12 @@ type option struct {
 }
 
 var options = []option{
+	{
+		label:  "MÚSICAS",
+		width:  124,
+		value:  func(s Settings) string { return either(s.LyricsOnly, "Com letra", "Todas") },
+		change: func(s *Settings, _ int) { s.LyricsOnly = !s.LyricsOnly },
+	},
 	{
 		label: optionTone,
 		width: 112,

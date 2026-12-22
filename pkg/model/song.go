@@ -1,6 +1,9 @@
 package model
 
-import "time"
+import (
+	"strings"
+	"time"
+)
 
 // Song representa a estrutura completa de uma música no PioKe
 type Song struct {
@@ -28,6 +31,26 @@ func (s *Song) TotalDurationMS() int64 {
 		dur = DefaultEventDurationMS
 	}
 	return last.TimeMS + dur
+}
+
+// FirstLyricMS retorna quando a letra começa; ok é false numa música sem letra.
+func (s *Song) FirstLyricMS() (ms int64, ok bool) {
+	for _, ev := range s.Timeline {
+		for _, syl := range ev.Syllables {
+			if strings.TrimSpace(syl.Text) != "" {
+				return ev.TimeMS + syl.OffsetMS, true
+			}
+		}
+		lyric := ev.Lyric
+		if lyric == "" && ev.Lyrics != nil {
+			lyric = ev.Lyrics.Text
+		}
+		// Um marcador como "[INTRO]" não é letra.
+		if lyric = strings.TrimSpace(lyric); lyric != "" && !strings.HasPrefix(lyric, "[") {
+			return ev.TimeMS, true
+		}
+	}
+	return 0, false
 }
 
 // Metadata armazena as informações gerais sobre a música

@@ -134,7 +134,7 @@ func TestExportButton(t *testing.T) {
 func TestOptionsReachableWithRemote(t *testing.T) {
 	s := newTestSelectScreen(testItems())
 
-	if press(s, navUp, navConfirm, navRight, navPrevious, navPrevious, navRight, navConfirm, navRight, navConfirm, navRight, navConfirm, navRight, navConfirm) != actionNone {
+	if press(s, navUp, navRight, navConfirm, navRight, navPrevious, navPrevious, navRight, navConfirm, navRight, navConfirm, navRight, navConfirm, navRight, navConfirm) != actionNone {
 		t.Error("mudar opções não deveria tocar uma música")
 	}
 	got := s.Settings()
@@ -162,7 +162,7 @@ func TestOptionsReachableWithRemote(t *testing.T) {
 
 func TestOptionsWithMouse(t *testing.T) {
 	s := newTestSelectScreen(testItems())
-	x, y := optionX(4)+10, optionsY+10
+	x, y := optionX(5)+10, optionsY+10
 	if s.PointAt(x, y, true) != actionNone || !s.Settings().Record {
 		t.Errorf("clicar em DAR NOTA deveria só ligar a opção: %+v", s.Settings())
 	}
@@ -270,7 +270,7 @@ func TestIdleMouseDoesNotOverrideKeyboard(t *testing.T) {
 }
 
 func TestToneAndSpeedWrapAround(t *testing.T) {
-	tone, speed := options[0], options[1]
+	tone, speed := options[1], options[2]
 	s := Settings{Speed: 100}
 	for step, want := range map[int][]int{1: {6, -6, -5}, -1: {-6, 6, 5}} {
 		s.Transpose = 0
@@ -309,7 +309,7 @@ func TestOptionValuesFitTheirBoxes(t *testing.T) {
 			opt.change(&s, 1)
 		}
 	}
-	if left := float64(sidePadding+logoDisplayWidth+20) + text.Advance("Escolha uma música", fonts.Header); float64(optionX(0)) < left+10 {
+	if left := float64(sidePadding+logoDisplayWidth+20) + text.Advance(songCount(9999), fonts.Header); float64(optionX(0)) < left+10 {
 		t.Errorf("a barra começa em %d, por cima do título, que vai até %.0f", optionX(0), left)
 	}
 }
@@ -351,5 +351,29 @@ func TestChangeOptionDuringSong(t *testing.T) {
 	}
 	if got := s.changeOption(optionSpeed, -1); got != "VELOCIDADE 90%" || s.Settings().Speed != 90 {
 		t.Errorf("velocidade: %q, %+v", got, s.Settings())
+	}
+}
+
+func TestLyricsOnlyFilter(t *testing.T) {
+	s := newTestSelectScreen([]song.SongMetadata{
+		{Title: "Estudo", FilePath: "1"}, {Title: "Roda", FilePath: "2", HasLyrics: true}, {Title: "Tema", FilePath: "3"}, {Title: "Tema cantado", FilePath: "4", HasLyrics: true},
+	})
+	s.MoveSelection(3)
+	s.setOption(0, 1)
+	if len(s.items) != 2 || s.Confirm().Title != "Tema cantado" {
+		t.Errorf("com letra: %d músicas, selecionada %v", len(s.items), s.Confirm())
+	}
+	s.SetQuery("tema")
+	if len(s.items) != 1 {
+		t.Errorf("busca com o filtro achou %d músicas, esperado 1", len(s.items))
+	}
+	s.SetQuery("estudo")
+	if press(s, navConfirm) != actionNone {
+		t.Error("a música sem letra deveria estar escondida")
+	}
+	// Mesmo com a lista vazia dá para chegar à opção e desligar o filtro.
+	press(s, navUp, navConfirm)
+	if s.Settings().LyricsOnly || len(s.items) != 1 {
+		t.Errorf("filtro desligado: %+v, %d músicas", s.Settings(), len(s.items))
 	}
 }
