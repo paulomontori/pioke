@@ -65,4 +65,11 @@ jobs:
           # Uma versão com hífen (v1.0.0-beta.1) é de teste.
           prerelease=()
           case "$GITHUB_REF_NAME" in *-*) prerelease=(--prerelease) ;; esac
-          gh release create "$GITHUB_REF_NAME" dist/* --verify-tag --title "PioKe $GITHUB_REF_NAME" --notes-file packaging/NOTAS.md "${prerelease[@]}"
+          about=(--title "PioKe $GITHUB_REF_NAME" --notes-file packaging/NOTAS.md "${prerelease[@]}")
+          # A tag também pode ter sido criada pelo site, junto com a versão: aí só falta completá-la.
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" dist/* --clobber
+            gh release edit "$GITHUB_REF_NAME" "${about[@]}"
+          else
+            gh release create "$GITHUB_REF_NAME" dist/* --verify-tag "${about[@]}"
+          fi
