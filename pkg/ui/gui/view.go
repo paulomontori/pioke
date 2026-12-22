@@ -11,6 +11,7 @@ import (
 	"github.com/hajimehoshi/ebiten/v2/vector"
 
 	"pioke/pkg/model"
+	"pioke/pkg/scoring"
 )
 
 const (
@@ -58,6 +59,7 @@ type View struct {
 	spans      []lyricSpan
 	lines      [][]lyricSpan
 	lastChord  string
+	lane       noteLane
 }
 
 func NewView() *View {
@@ -108,6 +110,7 @@ func (v *View) ensureCache(song *model.Song) {
 		return text.Advance(s, v.fonts.Line)
 	})
 	v.lastChord = ""
+	v.lane = newNoteLane(scoring.ExtractReferenceNotes(song))
 }
 
 func (v *View) drawHeader(screen *ebiten.Image, song *model.Song) {

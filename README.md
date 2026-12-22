@@ -179,6 +179,10 @@ As flags podem vir em qualquer posição em relação ao caminho da música.
 
 Na janela gráfica, as opções ficam no topo da tela de músicas: tom, velocidade, timbre, melodia guia, dar nota e nível. Suba a partir da primeira música para chegar nelas, use ← → para escolher e Enter para mudar (ou `-` para voltar ao valor anterior), ou clique (o botão direito volta). Tom e velocidade valem para todas as músicas até você mudar de novo. As flags definem só os valores iniciais.
 
+O timbre, a guia, a nota, o nível e o volume ficam salvos para a próxima vez, em `pioke.json`. A lista mostra seu recorde em cada música, no nível escolhido; não contam músicas interrompidas nem mais lentas que a original.
+
+Com "Dar nota" ligada, a tela mostra as notas da melodia passando e a sua voz sobre elas: verde quando está afinada, laranja quando não.
+
 Para achar uma música, digite parte do título ou do artista; acentos não fazem diferença e Esc limpa a busca.
 
 Para salvar uma música em MP3, use o botão **Exportar MP3** da linha dela (→ e Enter, ou clique). O arquivo vai para a pasta `exports/`, com o tom, a velocidade, o timbre e a melodia guia que estiverem escolhidos: com a guia desligada, sai só o acompanhamento.

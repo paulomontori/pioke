@@ -75,7 +75,12 @@ func (c AnalysisConfig) minRMSFor(samples []float64, windowSize int) float64 {
 	}
 	slices.Sort(levels)
 	loud := levels[len(levels)*9/10] // o volume dos trechos mais fortes, sem se guiar por um estalo
-	const relative = 0.15            // cerca de 16 dB abaixo deles
+	return c.gate(loud)
+}
+
+// gate é a energia mínima para uma voz cujos trechos mais fortes têm o volume loud.
+func (c AnalysisConfig) gate(loud float64) float64 {
+	const relative = 0.15 // cerca de 16 dB abaixo deles
 	return min(max(loud*relative, c.QuietMinRMS), c.MinRMS)
 }
 

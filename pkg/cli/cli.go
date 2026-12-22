@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"strings"
 
 	"pioke/pkg/audio"
 	"pioke/pkg/cliflags"
@@ -144,12 +145,24 @@ func parsePlayArgs(args []string, output io.Writer) (playConfig, error) {
 	return cfg, nil
 }
 
+// givenFlags retorna os nomes das flags presentes em args.
+func givenFlags(args []string) map[string]bool {
+	given := map[string]bool{}
+	for _, arg := range args {
+		if name := strings.TrimLeft(arg, "-"); name != arg {
+			name, _, _ = strings.Cut(name, "=")
+			given[name] = true
+		}
+	}
+	return given
+}
+
 func play(cfg playConfig) error {
 	if cfg.ui == uiGUI {
 		if err := enterAppDir(); err != nil {
 			return err
 		}
-		return gui.NewApp(songsDir, cfg.opts, cfg.preset).Run()
+		return gui.NewApp(songsDir, cfg.opts, cfg.preset, givenFlags(os.Args[1:])).Run()
 	}
 
 	if cfg.opts.SongFile == defaultSong && cfg.outputFile == "" {

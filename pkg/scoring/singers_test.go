@@ -141,3 +141,25 @@ func TestEase(t *testing.T) {
 		}
 	}
 }
+
+func TestVoiceMeter(t *testing.T) {
+	for _, level := range []float64{0.08, 0.006} {
+		var m VoiceMeter
+		noise := rand.New(rand.NewSource(1))
+		voice := make([]float64, m.WindowSamples(testSampleRate))
+		silence := make([]float64, len(voice))
+		for i := range voice {
+			silence[i] = 0.0006 * noise.NormFloat64()
+			voice[i] = level*math.Sqrt2*math.Sin(2*math.Pi*196*float64(i)/testSampleRate) + silence[i]
+		}
+		if f, ok := m.Hear(voice, testSampleRate); !ok || math.Abs(1200*math.Log2(f/196)) > 15 {
+			t.Errorf("volume %.3f: ouviu %.1f Hz (%v), esperado 196", level, f, ok)
+		}
+		if _, ok := m.Hear(silence, testSampleRate); ok {
+			t.Errorf("volume %.3f: ouviu voz no silêncio", level)
+		}
+		if _, ok := m.Hear(voice[:100], testSampleRate); ok {
+			t.Error("poucas amostras não bastam")
+		}
+	}
+}

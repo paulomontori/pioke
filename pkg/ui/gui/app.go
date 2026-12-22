@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"math"
 	"os"
 	"path/filepath"
 
@@ -13,8 +14,10 @@ import (
 
 	"pioke/pkg/model"
 	"pioke/pkg/playback"
+	"pioke/pkg/profile"
 	"pioke/pkg/scoring"
 	"pioke/pkg/song"
+	"pioke/pkg/synth"
 )
 
 type screenState int
@@ -49,6 +52,11 @@ type App struct {
 	volume    int        // volume da reprodução, de 0 a 100
 	export    *exportJob // nil fora da tela de exportação
 
+	profile  *profile.Profile
+	given    map[string]bool // flags da linha de comando, que valem mais que as preferências salvas
+	songFile string          // música tocando
+	ticks    int
+
 	session *playback.Session // nil fora da tela de reprodução
 }
 
@@ -73,8 +81,10 @@ type exportResult struct {
 }
 
 // NewApp cria a aplicação GUI, que varre songsDir em busca de músicas quando Run é chamado.
-func NewApp(songsDir string, opts playback.Options, preset scoring.ScoringPreset) *App {
+// given diz quais flags a pessoa passou.
+func NewApp(songsDir string, opts playback.Options, preset scoring.ScoringPreset, given map[string]bool) *App {
 	return &App{
+		given:   given,
 		library: song.NewLibrary(songsDir),
 		player:  NewGUIRenderer(),
 		opts:    opts,
@@ -96,6 +106,11 @@ func (a *App) Run() error {
 	if err != nil {
 		log.Printf("aviso: erro ao varrer biblioteca de músicas: %v", err)
 	}
+	a.profile, err = profile.Load(filepath.Join(filepath.Dir(a.exportDir), profile.FileName))
+	if err != nil {
+		log.Printf("aviso: %v", err)
+	}
+	a.usePreferences()
 	a.sel = NewSelectScreen(items, Settings{
 		Timbre: a.opts.Timbre,
 		Record: a.opts.Record,
@@ -105,12 +120,46 @@ func (a *App) Run() error {
 		Transpose: a.opts.Transpose,
 		Speed:     a.opts.Speed,
 	})
+	a.sel.best = a.profile.Best
 
 	err = ebiten.RunGame(a)
 	// Fechar a janela no meio de uma música também precisa encerrar a reprodução: é isso que
 	// salva a gravação do microfone em andamento.
 	a.backToSelect()
+	a.savePreferences()
 	return err
+}
+
+// usePreferences aplica o que ficou salvo da última vez, menos o que veio pela linha de comando.
+func (a *App) usePreferences() {
+	p := a.profile.Preferences
+	if p == nil {
+		return
+	}
+	if t, err := synth.ParseTimbre(p.Timbre); err == nil && !a.given["timbre"] {
+		a.opts.Timbre = t
+	}
+	if !a.given["guide"] && !a.given["guide-volume"] {
+		a.opts.NoGuide = p.GuideVolume == 0
+		a.opts.GuideVolume = min(max(p.GuideVolume, 0), 100)
+	}
+	if !a.given["record"] {
+		a.opts.Record = p.Record
+	}
+	if preset, err := scoring.PresetByName(p.Level); err == nil && !a.given["level"] {
+		a.preset = preset
+	}
+	a.volume = min(max(p.Volume, 0), 100)
+}
+
+func (a *App) savePreferences() {
+	s := a.sel.Settings()
+	a.profile.Preferences = &profile.Preferences{
+		Timbre: string(s.Timbre), GuideVolume: s.Guide, Record: s.Record, Level: s.Preset.Name, Volume: a.volume,
+	}
+	if err := a.profile.Save(); err != nil {
+		log.Printf("aviso: %v", err)
+	}
 }
 
 // guideVolume retorna o volume da melodia guia pedido em opts, de 0 a 100.
@@ -223,6 +272,8 @@ func (a *App) updateExporting() {
 func (a *App) startLoading(filePath string) {
 	opts := a.sel.Settings().apply(a.opts)
 	opts.SongFile = filePath
+	a.songFile = filePath
+	a.savePreferences() // já aqui, para não perder se o programa for encerrado à força
 	// Com buffer: se a pessoa cancelar, ninguém lê o resultado e a goroutine ainda termina.
 	ch := make(chan loadedSong, 1)
 	go func() {
@@ -254,6 +305,9 @@ func (a *App) updateLoading() {
 		a.player.DisplayHeader(loaded.song)
 		a.session = playback.Start(loaded.song, a.player, loaded.pcm, loaded.opts)
 		a.session.SetVolume(a.volume)
+		if a.session.HasMic() {
+			a.player.ShowNotes()
+		}
 		a.loadCh = nil
 		a.state = screenPlayback
 	default:
@@ -269,6 +323,14 @@ func (a *App) updatePlayback() {
 	// Enter também vale: é o "OK" dos controles remotos de TV, que não têm barra de espaço.
 	if inpututil.IsKeyJustPressed(ebiten.KeySpace) || inpututil.IsKeyJustPressed(ebiten.KeyP) || inpututil.IsKeyJustPressed(ebiten.KeyEnter) {
 		a.session.TogglePause()
+	}
+
+	// Reconhecer a nota custa algum processamento, então não a cada quadro.
+	const voiceEveryTicks = 4
+	if a.ticks++; a.ticks%voiceEveryTicks == 0 {
+		if freq, ok := a.session.VoicePitch(); ok {
+			a.player.AddVoice(freq)
+		}
 	}
 
 	if inpututil.IsKeyJustPressed(ebiten.KeyUp) {
@@ -328,9 +390,25 @@ func (a *App) updateScoring() {
 	select {
 	case result := <-a.scoreCh:
 		a.result.SetResult(result)
+		a.updateRecord(result)
 		a.scoreCh = nil
 		a.state = screenResult
 	default:
+	}
+}
+
+// updateRecord guarda a nota se for um recorde. Uma música interrompida ou mais lenta que a original não
+// conta.
+func (a *App) updateRecord(result scoring.Result) {
+	settings := a.sel.Settings()
+	if a.result.partial != "" || settings.Speed < 100 || result.Verdict() != scoring.VerdictOK {
+		return
+	}
+	previous, had := a.profile.Best(a.songFile, result.Preset.Name)
+	isRecord := a.profile.Submit(a.songFile, result.Preset.Name, int(math.Round(result.FinalScore)))
+	a.result.SetRecord(isRecord, had, previous)
+	if isRecord {
+		a.savePreferences()
 	}
 }
 

@@ -1,6 +1,7 @@
 package gui
 
 import (
+	"fmt"
 	"slices"
 	"strings"
 	"unicode"
@@ -59,6 +60,9 @@ type SelectScreen struct {
 	focusedOption int  // opção em foco, ou -1 com o foco na lista
 	exportFocused bool // com o foco na lista: no botão de exportar, e não na música
 
+	// best informa o recorde de uma música em um nível; nil se não há recordes.
+	best func(songFile, level string) (int, bool)
+
 	fonts *Fonts
 }
 
@@ -90,7 +94,7 @@ func (s *SelectScreen) SetQuery(query string) {
 	s.query = query
 	words := strings.Fields(plain(query))
 
-	maxLabelWidth := float64(exportX - sidePadding - 20)
+	maxLabelWidth := float64(exportX - sidePadding - 160)
 	s.items, s.labels = nil, nil
 	for _, item := range s.all {
 		label := buildSongLabel(item)
@@ -396,6 +400,11 @@ func (s *SelectScreen) drawList(screen *ebiten.Image) {
 			s.drawExportButton(screen, float32(y))
 		}
 		drawTextAt(screen, s.labels[i], s.fonts.Preview, col, sidePadding, float64(y), text.AlignStart, text.AlignStart)
+		if s.best != nil {
+			if best, ok := s.best(s.items[i].FilePath, s.settings.Preset.Name); ok {
+				drawTextAt(screen, fmt.Sprintf("Recorde %d", best), s.fonts.Small, ColorGood, exportX-20, float64(y)+(rowHeight-4)/2, text.AlignEnd, text.AlignCenter)
+			}
+		}
 	}
 }
 

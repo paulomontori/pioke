@@ -1,6 +1,7 @@
 package gui
 
 import (
+	"slices"
 	"sync"
 	"time"
 
@@ -17,6 +18,9 @@ type GUIRenderer struct {
 	paused      bool
 	countdown   int
 	view        *View
+
+	showNotes bool // mostra as notas e a voz; só faz sentido com microfone
+	voice     []voicePoint
 
 	message      string // aviso passageiro, como o volume
 	messageUntil time.Time
@@ -43,6 +47,9 @@ func (g *GUIRenderer) DisplayHeader(s *model.Song) {
 	g.positionMS = 0
 	g.paused = false
 	g.countdown = 0
+	g.showNotes = false
+	g.voice = nil
+	g.message = ""
 }
 
 func (g *GUIRenderer) RenderTick(event ui.PlaybackEvent) error {
@@ -65,6 +72,7 @@ func (g *GUIRenderer) Draw(screen *ebiten.Image) {
 	active := g.activeEvent
 	pos := g.positionMS
 	paused, countdown := g.paused, g.countdown
+	showNotes, voice := g.showNotes, slices.Clone(g.voice)
 	message := g.message
 	if time.Now().After(g.messageUntil) {
 		message = ""
@@ -72,9 +80,32 @@ func (g *GUIRenderer) Draw(screen *ebiten.Image) {
 	g.mu.Unlock()
 
 	g.view.Render(screen, song, active, pos, paused, countdown)
+	if showNotes && song != nil {
+		g.view.lane.draw(screen, pos, voice)
+	}
 	if message != "" {
 		g.view.drawCentered(screen, message, g.view.fonts.Preview, ColorCurrent, 110)
 	}
+}
+
+// ShowNotes passa a mostrar as notas da melodia, com a voz por cima (ver AddVoice).
+func (g *GUIRenderer) ShowNotes() {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	g.showNotes = true
+}
+
+// AddVoice registra a frequência cantada no instante atual da música.
+func (g *GUIRenderer) AddVoice(freqHz float64) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if g.paused {
+		return
+	}
+	for len(g.voice) > 0 && g.voice[0].ms < g.positionMS-notesPastMS {
+		g.voice = g.voice[1:]
+	}
+	g.voice = append(g.voice, voicePoint{g.positionMS, midiOf(freqHz)})
 }
 
 // ShowMessage mostra um aviso por alguns instantes, sem interromper a música.

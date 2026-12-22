@@ -79,6 +79,16 @@ func (r *MicRecorder) PositionMS() int64 {
 	return int64(r.buf.Len()/bytesPerSample) * 1000 / int64(r.sampleRate)
 }
 
+// Latest retorna uma cópia das últimas n amostras gravadas, ou menos se ainda não há tantas.
+func (r *MicRecorder) Latest(n int) []byte {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	const bytesPerSample = 2
+	data := r.buf.Bytes()
+	data = data[:len(data)/bytesPerSample*bytesPerSample]
+	return bytes.Clone(data[max(len(data)-n*bytesPerSample, 0):])
+}
+
 // Stop encerra a captura e libera o dispositivo, retornando o PCM mono 16-bit gravado até aqui.
 func (r *MicRecorder) Stop() []byte {
 	if r.device != nil {

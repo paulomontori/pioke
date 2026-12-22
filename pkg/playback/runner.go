@@ -11,6 +11,7 @@ import (
 	"pioke/pkg/audio"
 	"pioke/pkg/engine"
 	"pioke/pkg/model"
+	"pioke/pkg/scoring"
 	"pioke/pkg/synth"
 	"pioke/pkg/ui"
 	"pioke/pkg/ui/tui"
@@ -74,6 +75,8 @@ type Session struct {
 	pauseMu   sync.Mutex
 	countdown chan struct{} // fechado para cancelar a contagem em andamento; nil fora dela
 
+	voice scoring.VoiceMeter // ver VoicePitch
+
 	countdownTicks chan int // leva a contagem à goroutine que alimenta o renderer
 }
 
@@ -88,6 +91,19 @@ func (s *Session) Song() *model.Song { return s.song }
 
 // SetVolume muda o volume de tudo o que toca, de 0 a 100, inclusive no meio da música.
 func (s *Session) SetVolume(percent int) { s.synth.SetVolume(float64(percent) / 100) }
+
+// HasMic informa se o microfone está gravando.
+func (s *Session) HasMic() bool { return s.mic != nil }
+
+// VoicePitch retorna a frequência que está sendo cantada agora; ok é false se não há voz ou microfone. Deve
+// ser chamada de uma goroutine só.
+func (s *Session) VoicePitch() (freqHz float64, ok bool) {
+	if s.mic == nil {
+		return 0, false
+	}
+	pcm := s.mic.Latest(s.voice.WindowSamples(synth.SampleRate))
+	return s.voice.Hear(scoring.DecodePCM16Mono(pcm), synth.SampleRate)
+}
 
 // Done retorna um canal fechado quando a reprodução termina, por ter chegado ao fim da música ou
 // por Stop.
