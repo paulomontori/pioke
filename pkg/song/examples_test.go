@@ -42,7 +42,27 @@ func TestExampleScoresAreSingable(t *testing.T) {
 			t.Errorf("%s: artista %q, %d sílabas, %d notas, %d de acompanhamento", item.FilePath, s.Artist, lyrics, notes, accompaniment)
 		}
 	}
-	if checked < 17 {
+	if checked < 19 {
 		t.Errorf("só %d partituras de exemplo encontradas", checked)
+	}
+}
+
+func TestExamplesWithPercussion(t *testing.T) {
+	for _, file := range []string{"peixe-vivo-baiao.musicxml", "when-the-saints-com-bateria.musicxml"} {
+		s, err := LoadSong(filepath.Join("..", "..", "songs", file))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for i, ev := range s.Timeline {
+			hits := 0
+			for _, a := range ev.Accompaniment {
+				if a.Drum > 0 {
+					hits++
+				}
+			}
+			if hits == 0 {
+				t.Errorf("%s: compasso %d sem percussão", file, i)
+			}
+		}
 	}
 }

@@ -135,7 +135,7 @@ go run main.go -ui gui
 
 ### Músicas
 
-A pasta `songs/` traz exemplos brasileiros e internacionais em domínio público, com letra, melodia e acompanhamento (créditos em [`songs/CREDITOS.md`](songs/CREDITOS.md)). Para acrescentar outras, copie para lá arquivos `.mxl`, `.musicxml` ou `.xml`, ou escreva a música em JSON/YAML ([guia](docs/song_creation_guide.md)).
+A pasta `songs/` traz exemplos brasileiros e internacionais em domínio público, com letra, melodia e acompanhamento, duas delas com percussão (créditos em [`songs/CREDITOS.md`](songs/CREDITOS.md)). Para acrescentar outras, copie para lá arquivos `.mxl`, `.musicxml` ou `.xml`, ou escreva a música em JSON/YAML ([guia](docs/song_creation_guide.md)).
 
 Onde encontrar partituras em MusicXML:
 

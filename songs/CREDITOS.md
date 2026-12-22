@@ -15,6 +15,8 @@ Todas as obras abaixo estão em domínio público no Brasil e podem ser distribu
 | `scarborough-fair` | Tradicional inglesa |
 | `silent-night` | Franz Xaver Gruber (1818); versão em inglês de John Freeman Young (1859) |
 | `when-the-saints-go-marching-in` | Tradicional |
+| `peixe-vivo-baiao` | A mesma `peixe-vivo`, com zabumba e triângulo escritos para o PioKe |
+| `when-the-saints-com-bateria` | A mesma `when-the-saints-go-marching-in`, com bateria escrita para o PioKe |
 
 As melodias internacionais partem da coleção [first-songs](https://github.com/Creative-Ranges-Foundation/first-songs), da Creative Ranges Foundation (CC0). As cifras são arranjos simples.
 
