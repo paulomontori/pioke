@@ -19,6 +19,9 @@ errors.txt
 *.wav
 *.mp3
 
+# SoundFont local, grande demais para o repositório
+/instrumentos.sf2
+
 # Músicas exportadas pela janela gráfica
 exports/
 

@@ -33,6 +33,35 @@ func enterDirWithSongs(dir string) error {
 	return os.Chdir(dir)
 }
 
+// localFontName é um SoundFont opcional que substitui os instrumentos embutidos sem precisar de flag.
+const localFontName = "instrumentos.sf2"
+
+// localFont retorna o caminho completo de localFontName, na pasta atual ou na do programa, ou "" se não
+// houver.
+func localFont() string {
+	dirs := []string{"."}
+	if exe, err := os.Executable(); err == nil {
+		if resolved, err := filepath.EvalSymlinks(exe); err == nil {
+			exe = resolved
+		}
+		dirs = append(dirs, filepath.Dir(exe))
+	}
+	return findLocalFont(dirs)
+}
+
+func findLocalFont(dirs []string) string {
+	for _, dir := range dirs {
+		path, err := filepath.Abs(filepath.Join(dir, localFontName))
+		if err != nil {
+			continue
+		}
+		if info, err := os.Stat(path); err == nil && info.Mode().IsRegular() {
+			return path
+		}
+	}
+	return ""
+}
+
 func isDir(path string) bool {
 	info, err := os.Stat(path)
 	return err == nil && info.IsDir()

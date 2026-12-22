@@ -53,3 +53,17 @@ func TestDefaultSongExists(t *testing.T) {
 		t.Error(err)
 	}
 }
+
+func TestFindLocalFont(t *testing.T) {
+	empty, dir := t.TempDir(), t.TempDir()
+	if got := findLocalFont([]string{empty, dir}); got != "" {
+		t.Errorf("sem arquivo, veio %q", got)
+	}
+	want := filepath.Join(dir, localFontName)
+	if err := os.WriteFile(want, []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if got := findLocalFont([]string{empty, dir}); got != want {
+		t.Errorf("veio %q, esperava %q", got, want)
+	}
+}

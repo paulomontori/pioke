@@ -69,3 +69,24 @@ func TestUse(t *testing.T) {
 		t.Error("o arquivo do usuário deveria estar em uso")
 	}
 }
+
+func TestUseLazily(t *testing.T) {
+	t.Cleanup(func() { custom, local = nil, "" })
+	path := filepath.Join(t.TempDir(), "instrumentos.sf2")
+
+	if err := os.WriteFile(path, []byte("não é um SoundFont"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	UseLazily(path)
+	if sf, complete, err := Font(); sf == nil || complete || err != nil {
+		t.Errorf("com um arquivo ruim deveria valer o embutido: complete=%v err=%v", complete, err)
+	}
+
+	if err := os.WriteFile(path, embedded, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	UseLazily(path)
+	if _, complete, err := Font(); !complete || err != nil {
+		t.Errorf("o arquivo local deveria estar em uso: complete=%v err=%v", complete, err)
+	}
+}
