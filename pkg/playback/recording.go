@@ -39,6 +39,9 @@ type RecordingMeta struct {
 	// NoGuide indica que a melodia guia estava desligada. Com o timbre, permite refazer o áudio que
 	// tocou.
 	NoGuide bool `json:"no_guide,omitempty"`
+	// Transpose e Speed são o tom e a velocidade em que a música tocou (ver Options).
+	Transpose int `json:"transpose,omitempty"`
+	Speed     int `json:"speed,omitempty"`
 
 	// RecordingStartedAt é o instante (RFC3339) em que a captura do microfone começou de fato.
 	RecordingStartedAt string `json:"recording_started_at"`
@@ -121,6 +124,8 @@ func saveRecording(pcm []byte, recordStart time.Time, offsetMS int64, s *model.S
 		SampleRate:         synth.SampleRate,
 		Channels:           1,
 		NoGuide:            opts.NoGuide,
+		Transpose:          opts.Transpose,
+		Speed:              opts.Speed,
 		RecordingStartedAt: recordStart.Format(time.RFC3339),
 		PlaybackOffsetMS:   offsetMS,
 	}

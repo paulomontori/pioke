@@ -55,6 +55,9 @@ func runScore(args []string) {
 		log.Fatalf("erro ao carregar a música %s: %v\n", sf, err)
 	}
 
+	// A nota compara com a música como ela tocou, no mesmo tom e velocidade.
+	s = playback.Options{Transpose: meta.Transpose, Speed: meta.Speed}.Arrange(s)
+
 	preset, err := scoring.PresetByName(*level)
 	if err != nil {
 		log.Fatalf("%v", err)

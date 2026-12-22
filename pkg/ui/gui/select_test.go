@@ -1,6 +1,7 @@
 package gui
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -133,11 +134,11 @@ func TestExportButton(t *testing.T) {
 func TestOptionsReachableWithRemote(t *testing.T) {
 	s := newTestSelectScreen(testItems())
 
-	if press(s, navUp, navConfirm, navRight, navConfirm, navRight, navConfirm, navRight, navConfirm) != actionNone {
+	if press(s, navUp, navConfirm, navRight, navPrevious, navPrevious, navRight, navConfirm, navRight, navConfirm, navRight, navConfirm, navRight, navConfirm) != actionNone {
 		t.Error("mudar opções não deveria tocar uma música")
 	}
 	got := s.Settings()
-	if got.Timbre != synth.TimbreKarplus || got.Guide || !got.Record || got.Preset != scoring.PresetHard {
+	if got.Timbre != synth.TimbreKarplus || got.Guide || !got.Record || got.Preset != scoring.PresetHard || got.Transpose != 1 || got.Speed != 80 {
 		t.Errorf("escolhas = %+v", got)
 	}
 	press(s, navRight) // já está na última
@@ -161,7 +162,7 @@ func TestOptionsReachableWithRemote(t *testing.T) {
 
 func TestOptionsWithMouse(t *testing.T) {
 	s := newTestSelectScreen(testItems())
-	x, y := optionX(2)+10, optionsY+10
+	x, y := optionX(4)+10, optionsY+10
 	if s.PointAt(x, y, true) != actionNone || !s.Settings().Record {
 		t.Errorf("clicar em DAR NOTA deveria só ligar a opção: %+v", s.Settings())
 	}
@@ -175,8 +176,8 @@ func TestOptionsWithMouse(t *testing.T) {
 }
 
 func TestSettingsApplyToPlayback(t *testing.T) {
-	got := Settings{Timbre: synth.TimbreKarplus, Record: true}.apply(playback.Options{SongFile: "x"})
-	want := playback.Options{Timbre: synth.TimbreKarplus, Record: true, NoGuide: true, SongFile: "x"}
+	got := Settings{Timbre: synth.TimbreKarplus, Record: true, Transpose: -2, Speed: 90}.apply(playback.Options{SongFile: "x"})
+	want := playback.Options{Timbre: synth.TimbreKarplus, Record: true, NoGuide: true, Transpose: -2, Speed: 90, SongFile: "x"}
 	if got != want {
 		t.Errorf("opções = %+v, esperado %+v", got, want)
 	}
@@ -265,5 +266,50 @@ func TestIdleMouseDoesNotOverrideKeyboard(t *testing.T) {
 	}
 	if s.PointAt(x, 5, true) != actionNone {
 		t.Error("clique fora da lista não deveria confirmar")
+	}
+}
+
+func TestToneAndSpeedWrapAround(t *testing.T) {
+	tone, speed := options[0], options[1]
+	s := Settings{Speed: 100}
+	for step, want := range map[int][]int{1: {6, -6, -5}, -1: {-6, 6, 5}} {
+		s.Transpose = 0
+		var got []int
+		for i := range 8 {
+			tone.change(&s, step)
+			if i >= 5 {
+				got = append(got, s.Transpose)
+			}
+		}
+		if !slices.Equal(got, want) {
+			t.Errorf("passo %d: tons %v, esperado %v", step, got, want)
+		}
+	}
+	for _, tc := range []struct{ from, step, want int }{{100, 1, 110}, {100, -1, 90}, {150, 1, 50}, {50, -1, 150}, {85, 1, 90}, {85, -1, 80}} {
+		s.Speed = tc.from
+		if speed.change(&s, tc.step); s.Speed != tc.want {
+			t.Errorf("velocidade %d passo %d = %d, esperado %d", tc.from, tc.step, s.Speed, tc.want)
+		}
+	}
+}
+
+func TestOptionValuesFitTheirBoxes(t *testing.T) {
+	fonts := NewFonts()
+	for _, opt := range options {
+		s := Settings{Timbre: synth.TimbreReal, Speed: 100, Preset: scoring.PresetEasy}
+		for range 15 { // passa por todos os valores
+			for _, line := range []struct {
+				text string
+				face *text.GoTextFace
+			}{{opt.label, fonts.Small}, {opt.value(s), fonts.Header}} {
+				if w := text.Advance(line.text, line.face); w > float64(opt.width-2*optionPadding) {
+					t.Fatalf("%q tem %.0f pixels e não cabe na caixa de %s", line.text, w, opt.label)
+				}
+			}
+			opt.change(&s, 1)
+		}
+	}
+	if left := float64(sidePadding+logoDisplayWidth+20) + text.Advance("Escolha uma música", fonts.Header); float64(optionX(0)) < left+10 {
+		t.Errorf("a barra começa em %d, por cima do título, que vai até %.0f", optionX(0), left)
 	}
 }

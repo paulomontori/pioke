@@ -161,15 +161,17 @@ Partituras no formato `.mscz` podem ser exportadas para MusicXML pelo [MuseScore
 
   > **Build com CGO:** a captura de microfone usa [`malgo`](https://github.com/gen2brain/malgo), que depende de CGO — é preciso ter um compilador C instalado (`gcc`) e `CGO_ENABLED=1` (padrão do Go quando há compilador disponível) para compilar o projeto. No Windows, uma forma simples de instalar: `winget install -e --id BrechtSanders.WinLibs.POSIX.UCRT` (adicione a pasta `mingw64\bin` da instalação ao PATH). No Raspberry Pi/Linux, o `gcc` costuma já estar disponível ou é um `apt install build-essential`.
 
+* `-transpose -2`: muda o tom, em semitons, de -12 a 12. Som, cifras e nota acompanham.
+* `-speed 80`: muda a velocidade, em porcentagem da original, de 50 a 150, sem mudar o tom.
 * `-guide=false`: toca só o acompanhamento (ou os acordes, se a música não tiver acompanhamento), sem a melodia guia.
 
 As flags podem vir em qualquer posição em relação ao caminho da música.
 
 ### Sua nota
 
-Na janela gráfica, as opções ficam no topo da tela de músicas: timbre, melodia guia, dar nota e nível. Suba a partir da primeira música para chegar nelas, use ← → para escolher e Enter para mudar, ou clique. As flags definem só os valores iniciais.
+Na janela gráfica, as opções ficam no topo da tela de músicas: tom, velocidade, timbre, melodia guia, dar nota e nível. Suba a partir da primeira música para chegar nelas, use ← → para escolher e Enter para mudar (ou `-` para voltar ao valor anterior), ou clique (o botão direito volta). Tom e velocidade valem para todas as músicas até você mudar de novo. As flags definem só os valores iniciais.
 
-Para salvar uma música em MP3, use o botão **Exportar MP3** da linha dela (→ e Enter, ou clique). O arquivo vai para a pasta `exports/`, com o timbre e a melodia guia que estiverem escolhidos: com a guia desligada, sai só o acompanhamento.
+Para salvar uma música em MP3, use o botão **Exportar MP3** da linha dela (→ e Enter, ou clique). O arquivo vai para a pasta `exports/`, com o tom, a velocidade, o timbre e a melodia guia que estiverem escolhidos: com a guia desligada, sai só o acompanhamento.
 
 Com "Dar nota" ligada (ou `-record`), a nota aparece quando a música termina: na janela gráfica, uma tela com a pontuação e os melhores e piores trechos; no terminal, o relatório completo. Ela não aparece se a música for interrompida no meio.
 

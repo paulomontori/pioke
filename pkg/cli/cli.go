@@ -69,6 +69,8 @@ func parsePlayArgs(args []string, output io.Writer) (playConfig, error) {
 	record := fs.Bool("record", false, "Grava o microfone durante a reprodução (salvo em recordings/), para avaliar a qualidade do canto depois")
 	guide := fs.Bool("guide", true, "Toca a melodia guia; use -guide=false para gravar com caixa de som, sem o guia vazar no microfone")
 	level := fs.String("level", "medium", "Nível de dificuldade da nota mostrada depois de cantar com -record: easy, medium ou hard")
+	transpose := fs.Int("transpose", 0, "Muda o tom, em semitons, de -12 a 12 (ex: -2 desce um tom)")
+	speed := fs.Int("speed", 100, "Velocidade da música, em porcentagem da original, de 50 a 150")
 	uiName := fs.String("ui", uiTUI, "Interface: tui (terminal) ou gui (janela gráfica com seleção de músicas)")
 	fs.Usage = func() {
 		fmt.Fprintln(output, "uso: pioke [flags] [musica]\n     pioke score <gravacao.wav> [flags]")
@@ -101,12 +103,16 @@ func parsePlayArgs(args []string, output io.Writer) (playConfig, error) {
 	cfg := playConfig{
 		ui:         *uiName,
 		outputFile: *out,
-		opts:       playback.Options{Timbre: timbre, Record: *record, NoGuide: !*guide, SongFile: defaultSong},
+		opts:       playback.Options{Timbre: timbre, Record: *record, NoGuide: !*guide, Transpose: *transpose, Speed: *speed, SongFile: defaultSong},
 		preset:     preset,
 	}
 	switch {
 	case cfg.ui != uiTUI && cfg.ui != uiGUI:
 		return playConfig{}, fmt.Errorf("interface desconhecida: %q (use tui ou gui)", cfg.ui)
+	case *transpose < -playback.MaxTranspose || *transpose > playback.MaxTranspose:
+		return playConfig{}, fmt.Errorf("tom fora do limite: %d (use de -%d a %d)", *transpose, playback.MaxTranspose, playback.MaxTranspose)
+	case *speed < playback.MinSpeed || *speed > playback.MaxSpeed:
+		return playConfig{}, fmt.Errorf("velocidade fora do limite: %d (use de %d a %d)", *speed, playback.MinSpeed, playback.MaxSpeed)
 	case cfg.outputFile != "" && cfg.opts.Record:
 		return playConfig{}, errors.New("-out só salva a música, sem tocar: não use junto com -record")
 	case len(positional) > 1:
@@ -129,6 +135,7 @@ func play(cfg playConfig) error {
 	if err != nil {
 		return fmt.Errorf("erro ao carregar a música %s: %w", cfg.opts.SongFile, err)
 	}
+	s = cfg.opts.Arrange(s)
 	if cfg.outputFile != "" {
 		if err := playback.Export(s, cfg.outputFile, cfg.opts); err != nil {
 			return fmt.Errorf("erro ao exportar a música: %w", err)
