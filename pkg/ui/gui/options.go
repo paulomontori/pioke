@@ -102,10 +102,14 @@ func either(v bool, yes, no string) string {
 
 // timbreLabel traduz um synth.Timbre pro nome exibido na tela.
 func timbreLabel(t synth.Timbre) string {
-	if t == synth.TimbreKarplus {
-		return "Violão"
+	switch t {
+	case synth.TimbreReal:
+		return "Instrumentos"
+	case synth.TimbreKarplus:
+		return "Corda simples"
+	default:
+		return "Sintetizador"
 	}
-	return "Aditivo"
 }
 
 // optionX retorna a posição horizontal da opção i; a barra fica alinhada à direita.

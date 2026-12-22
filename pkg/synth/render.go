@@ -182,9 +182,10 @@ func toPCM(samples []float32) []byte {
 	}
 	out := make([]byte, len(samples)*BytesPerSample*ChannelCount)
 	for i, v := range samples {
-		s := uint16(int16(v * gain))
-		binary.LittleEndian.PutUint16(out[4*i:], s)   // esquerdo
-		binary.LittleEndian.PutUint16(out[4*i+2:], s) // direito
+		putSample(out[4*i:], v*gain)   // esquerdo
+		putSample(out[4*i+2:], v*gain) // direito
 	}
 	return out
 }
+
+func putSample(b []byte, v float32) { binary.LittleEndian.PutUint16(b, uint16(int16(v))) }

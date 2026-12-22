@@ -10,7 +10,8 @@ PioKe é uma engine de karaokê e sintetizador de acordes em tempo real, leve e 
 
 * **Parsing de Arquivos de Música:** Suporte para carregamento e validação de arquivos de música em formato **JSON**, **YAML** e **MusicXML** (`.musicxml`, `.xml` e `.mxl`).
 * **Motor de Sincronização de Alta Precisão:** Loop de reprodução baseado em `time.Ticker` que acompanha a posição real do áudio, para a letra não se afastar do som.
-* **Sintetizador de Áudio Polifônico com Timbre Selecionável:** cálculo de frequências musicais baseado em afinação A4 (440Hz), com envelope de attack/release para evitar picotado entre notas adjacentes. Dois motores de síntese, escolhíveis em tempo de execução (flag `-timbre`): **aditivo** (fundamental + harmônicos com peso decrescente — padrão) e **Karplus-Strong** (corda dedilhada, cada nota dedilha sua própria corda do zero).
+* **Sintetizador de Áudio Polifônico com Timbre Selecionável:** cálculo de frequências musicais baseado em afinação A4 (440Hz), com envelope de attack/release para evitar picotado entre notas adjacentes. Três timbres, escolhíveis em tempo de execução (flag `-timbre`): **real** (instrumentos gravados, cada parte com o que a partitura pede, inclusive bateria; padrão), **aditivo** (fundamental + harmônicos com peso decrescente) e **Karplus-Strong** (corda dedilhada).
+* **Interpretação da Partitura:** nos arquivos MusicXML, dinâmica (p, f, crescendo, acentos), apojaturas, trinados, mordentes, grupetos, trêmulos, arpejos e staccato.
 * **Pipeline de Áudio Multiplataforma:** Reprodução de amostras PCM em tempo real via **Oto v3** (`github.com/ebitengine/oto/v3`).
 * **Camada de UI Desacoplada:** Interface `Renderer` no pacote `pkg/ui` pronta para suportar interfaces de terminal (TUI) e interfaces gráficas (GUI).
 * **Avaliação de Canto (Scoring):** grave o microfone durante a reprodução (`-record`) e avalie depois com o subcomando `score` — detector de pitch **YIN** com gate de vozeamento (energia RMS + confiança), comparação nota-a-nota com a melodia de referência (desvio em cents, com tratamento configurável de erro de oitava), pontuação de ritmo (desvio de onset) e de cobertura, em 3 níveis de dificuldade (`easy`/`medium`/`hard`). Pacote `pkg/scoring`, desacoplado do pipeline de reprodução.
@@ -61,7 +62,8 @@ PioKe é uma engine de karaokê e sintetizador de acordes em tempo real, leve e 
 │   ├── parser/            # Leitor e validador de arquivos JSON/YAML/MusicXML
 │   ├── playback/          # Orquestra a reprodução ao vivo + gravação opcional do microfone
 │   ├── scoring/           # Avaliação de canto: detecção de pitch (YIN) e pontuação nota-a-nota
-│   ├── synth/             # Síntese aditiva e Karplus-Strong, acordes e mixagem
+│   ├── soundfont/         # Amostras dos instrumentos do timbre real
+│   ├── synth/             # Os três timbres, acordes e mixagem
 │   └── ui/                # Abstração da UI, com terminal (tui) e janela gráfica (gui)
 ├── doc.md                 # Documentação e especificação do projeto
 ├── tasks.md               # Roadmap de tarefas e implementação
@@ -150,11 +152,12 @@ Partituras no formato `.mscz` podem ser exportadas para MusicXML pelo [MuseScore
 
 ### Flags
 
-* `-timbre additive|karplus` — escolhe o motor de síntese: `additive` (padrão, harmônicos aditivos) ou `karplus` (Karplus-Strong, corda dedilhada). Ex: `go run main.go -timbre karplus musica.mxl`.
+* `-timbre real|additive|karplus`: escolhe o som. `real` (padrão) usa instrumentos gravados; `additive` é um sintetizador e `karplus` uma corda dedilhada simples. Os dois últimos preparam a música bem mais rápido, o que ajuda em computadores fracos. Ex: `go run main.go -timbre additive musica.mxl`.
+* `-soundfont arquivo.sf2`: troca os instrumentos embutidos, que são uma versão reduzida, por outro SoundFont General MIDI, como o [FluidR3 completo](https://packages.debian.org/stable/fluid-soundfont-gm).
 * `-out caminho.wav` — além de tocar ao vivo, grava o áudio sintetizado (com o timbre escolhido) em um arquivo WAV.
 * `-record` — grava o microfone durante a reprodução (quem estiver cantando junto), salvando em `recordings/<música>_<data-hora>.wav` mais um `.json` com metadados (música, timbre, e o offset em ms entre o início da gravação e o início real da reprodução, pra alinhar com a timeline da música depois). Requer um microfone disponível no sistema; se a captura falhar, a música toca normalmente mesmo assim, só sem gravar. Avalie a gravação depois com o subcomando `score` (abaixo). No máximo 10 gravações são mantidas em `recordings/` — ao salvar uma nova além do limite, as mais antigas (por data de modificação) são apagadas automaticamente.
 
-  > **Cantando com caixa de som?** O microfone também capta a melodia guia, e ela pode contar como canto. Use fone de ouvido ou `-guide=false`. O comando `score` avisa quando a gravação parece conter só o guia, mas não separa o guia de uma voz cantando junto.
+  > **Cantando com caixa de som?** O microfone também capta a música, e ela pode atrapalhar a nota. Use fone de ouvido ou cante perto do microfone. O PioKe avisa quando a gravação parece ter só o som da caixa, sem ninguém cantando, mas não separa a caixa de uma voz cantando junto.
 
   > **Build com CGO:** a captura de microfone usa [`malgo`](https://github.com/gen2brain/malgo), que depende de CGO — é preciso ter um compilador C instalado (`gcc`) e `CGO_ENABLED=1` (padrão do Go quando há compilador disponível) para compilar o projeto. No Windows, uma forma simples de instalar: `winget install -e --id BrechtSanders.WinLibs.POSIX.UCRT` (adicione a pasta `mingw64\bin` da instalação ao PATH). No Raspberry Pi/Linux, o `gcc` costuma já estar disponível ou é um `apt install build-essential`.
 
@@ -192,3 +195,5 @@ go run ./cmd/pioke-cli score recordings/minha-musica_20260812-140750.wav -level 
 ## 📜 Licença
 
 Este projeto está sob a licença **GNU General Public License v3.0 (GPLv3)**. Veja o arquivo `LICENSE` para mais detalhes.
+
+Os instrumentos embutidos são uma seleção do SoundFont **Fluid R3 GM**, de Frank Wen, sob a licença MIT (ver [`pkg/soundfont/LICENSE-FluidR3.txt`](pkg/soundfont/LICENSE-FluidR3.txt)), tocados com a biblioteca [go-meltysynth](https://github.com/sinshu/go-meltysynth) (MIT).

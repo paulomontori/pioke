@@ -2,6 +2,7 @@ package synth
 
 import (
 	"fmt"
+	"log"
 	"slices"
 
 	"pioke/pkg/model"
@@ -11,8 +12,11 @@ import (
 type Timbre string
 
 const (
-	// TimbreAdditive é a síntese aditiva (fundamental + harmônicos, ver HarmonicAmplitudes) —
-	// timbre padrão, som contínuo/legato entre notas adjacentes.
+	// TimbreReal toca amostras de instrumentos gravados (ver pkg/soundfont), com percussão e a
+	// dinâmica da partitura. É o timbre padrão.
+	TimbreReal Timbre = "real"
+	// TimbreAdditive é a síntese aditiva (fundamental + harmônicos, ver HarmonicAmplitudes): mais leve
+	// para aparelhos modestos.
 	TimbreAdditive Timbre = "additive"
 	// TimbreKarplus é Karplus-Strong (corda dedilhada) — cada nota dedilha sua própria corda do
 	// zero, sem herdar fase da nota anterior.
@@ -20,13 +24,13 @@ const (
 )
 
 // Timbres lista os valores válidos de Timbre, na ordem em que devem aparecer em UI/ajuda de CLI.
-var Timbres = []Timbre{TimbreAdditive, TimbreKarplus}
+var Timbres = []Timbre{TimbreReal, TimbreAdditive, TimbreKarplus}
 
 // ParseTimbre converte uma string (ex: vinda de flag de linha de comando) em Timbre, com
-// TimbreAdditive como padrão quando vazia. Retorna erro se o valor não for reconhecido.
+// TimbreReal como padrão quando vazia. Retorna erro se o valor não for reconhecido.
 func ParseTimbre(s string) (Timbre, error) {
 	if s == "" {
-		return TimbreAdditive, nil
+		return TimbreReal, nil
 	}
 	t := Timbre(s)
 	if slices.Contains(Timbres, t) {
@@ -35,10 +39,16 @@ func ParseTimbre(s string) (Timbre, error) {
 	return "", fmt.Errorf("timbre desconhecido: %q (opções: %v)", s, Timbres)
 }
 
-// RenderSongWithTimbre sintetiza a música inteira (melodia + acompanhamento) com o motor de
-// síntese escolhido por timbre — mesma música, dois timbres diferentes, mesma API de resto.
+// RenderSongWithTimbre sintetiza a música inteira (melodia + acompanhamento) com o timbre escolhido.
 func RenderSongWithTimbre(s *model.Song, timbre Timbre) []byte {
-	if timbre == TimbreKarplus {
+	switch timbre {
+	case TimbreReal:
+		pcm, err := renderReal(s, true)
+		if err == nil {
+			return pcm
+		}
+		log.Printf("timbre %s indisponível, usando %s: %v", TimbreReal, TimbreAdditive, err)
+	case TimbreKarplus:
 		return RenderSongKS(s)
 	}
 	return RenderSong(s)

@@ -69,7 +69,7 @@ func TestSpeakerOnlyRecordingIsFlagged(t *testing.T) {
 			t.Fatal(err)
 		}
 		voice := append(slices.Clone(delay), sing(s)...)
-		for _, timbre := range []synth.Timbre{synth.TimbreAdditive} {
+		for _, timbre := range []synth.Timbre{synth.TimbreReal, synth.TimbreAdditive} {
 			for name, played := range map[string][]byte{
 				"com guia": synth.RenderSongWithTimbre(s, timbre),
 				"sem guia": synth.RenderBackingWithTimbre(s, timbre),

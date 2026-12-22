@@ -7,6 +7,7 @@ require (
 	github.com/ebitengine/oto/v3 v3.4.0
 	github.com/gen2brain/malgo v0.11.25
 	github.com/hajimehoshi/ebiten/v2 v2.9.9
+	github.com/sinshu/go-meltysynth v0.0.0-20230205031334-05d311382fc4
 	golang.org/x/image v0.45.0
 	golang.org/x/text v0.41.0
 	gopkg.in/yaml.v3 v3.0.1

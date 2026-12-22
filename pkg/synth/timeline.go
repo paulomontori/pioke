@@ -20,6 +20,11 @@ func renderSong(s *model.Song, render sequenceRenderer) []byte {
 // grava: o microfone captaria o guia e ele contaria como canto. Toca as vozes de acompanhamento ou,
 // se a música não tiver nenhuma, os acordes. O áudio tem sempre a duração da música.
 func RenderBackingWithTimbre(s *model.Song, timbre Timbre) []byte {
+	if timbre == TimbreReal {
+		if pcm, err := renderReal(s, false); err == nil {
+			return pcm
+		}
+	}
 	render := sequenceRenderer(addSequence)
 	if timbre == TimbreKarplus {
 		render = addSequenceKS
