@@ -27,7 +27,7 @@ var (
 	ColorWeak = color.RGBA{R: 240, G: 140, B: 90, A: 255}
 )
 
-// ResultScreen mostra a nota de quem cantou, no fim da música.
+// ResultScreen mostra a nota de quem cantou, no fim da música, ou o resultado de uma exportação.
 type ResultScreen struct {
 	fonts  *Fonts
 	title  string
@@ -35,6 +35,8 @@ type ResultScreen struct {
 
 	best, worst  scoring.Passage
 	showPassages bool
+
+	message, messageHint string // no lugar da nota, quando não há uma
 }
 
 func NewResultScreen(fonts *Fonts, title string) *ResultScreen {
@@ -45,6 +47,12 @@ func NewResultScreen(fonts *Fonts, title string) *ResultScreen {
 func (r *ResultScreen) SetResult(result scoring.Result) {
 	r.result = result
 	r.best, r.worst, r.showPassages = result.BestAndWorst()
+	r.SetMessage(problemMessage(result.Verdict()))
+}
+
+// SetMessage mostra uma mensagem no lugar da nota.
+func (r *ResultScreen) SetMessage(title, hint string) {
+	r.message, r.messageHint = title, hint
 }
 
 // headline resume a nota em uma frase.
@@ -68,8 +76,8 @@ func problemMessage(v scoring.Verdict) (title, hint string) {
 		return "Sem nota desta vez", "Esta música não tem a melodia cadastrada para comparar."
 	case scoring.VerdictNoVoice:
 		return "Não ouvi sua voz", "Confira se o microfone certo está ligado."
-	case scoring.VerdictGuideOnly:
-		return "Só ouvi a melodia guia", "O microfone captou a caixa de som. Use fone ou abra com -guide=false."
+	case scoring.VerdictSpeakerOnly:
+		return "Só ouvi a caixa de som", "Cante mais perto do microfone ou use fone de ouvido."
 	default:
 		return "", ""
 	}
@@ -85,9 +93,9 @@ func (r *ResultScreen) Draw(screen *ebiten.Image) {
 	centered(r.title, r.fonts.Preview, ColorHeader, 70)
 	centered("Enter: escolher outra música", r.fonts.Small, ColorProgressText, 690)
 
-	if title, hint := problemMessage(r.result.Verdict()); title != "" {
-		centered(title, r.fonts.Line, ColorCurrent, 310)
-		centered(hint, r.fonts.Preview, ColorHeader, 380)
+	if r.message != "" {
+		centered(r.message, r.fonts.Line, ColorCurrent, 310)
+		centered(r.messageHint, r.fonts.Preview, ColorHeader, 380)
 		return
 	}
 

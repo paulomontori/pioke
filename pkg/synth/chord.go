@@ -11,6 +11,42 @@ func NoteToFrequency(midiNote int) float64 {
 	return 440.0 * math.Pow(2.0, float64(midiNote-69)/12.0)
 }
 
+// FrequencyToNote retorna o número MIDI da nota mais próxima de freq.
+func FrequencyToNote(freq float64) int {
+	return int(math.Round(69 + 12*math.Log2(freq/440)))
+}
+
+var noteNames = []string{"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"}
+
+// NoteName retorna o nome de uma nota MIDI com oitava (ex: 61 = "C#4"), no formato aceito por
+// NoteNameToFrequency.
+func NoteName(midi int) string {
+	octave := int(math.Floor(float64(midi)/12)) - 1
+	return noteNames[((midi%12)+12)%12] + strconv.Itoa(octave)
+}
+
+// AccompanimentNotes distribui uma cifra para acompanhar uma melodia: uma nota de baixo e o acorde
+// na região média, abaixo de onde se costuma cantar.
+func AccompanimentNotes(chord string) (bass int, upper []int, ok bool) {
+	freqs := GetChordFrequencies(chord)
+	if len(freqs) == 0 {
+		return 0, nil, false
+	}
+	const lowestBass, lowestUpper = 40, 52 // E2 e E3, a região do violão
+	seen := map[int]bool{}
+	for i, f := range freqs {
+		class := FrequencyToNote(f) % 12
+		if i == 0 {
+			bass = lowestBass + ((class-lowestBass)%12+12)%12
+		}
+		if note := lowestUpper + ((class-lowestUpper)%12+12)%12; !seen[note] {
+			seen[note] = true
+			upper = append(upper, note)
+		}
+	}
+	return bass, upper, true
+}
+
 // letterNotes mapeia a letra da nota, sem acidente, para seu número MIDI na oitava 4 (C4 = 60)
 var letterNotes = map[byte]int{'C': 60, 'D': 62, 'E': 64, 'F': 65, 'G': 67, 'A': 69, 'B': 71}
 

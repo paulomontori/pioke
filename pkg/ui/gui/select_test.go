@@ -6,6 +6,8 @@ import (
 
 	"github.com/hajimehoshi/ebiten/v2/text/v2"
 
+	"pioke/pkg/playback"
+	"pioke/pkg/scoring"
 	"pioke/pkg/song"
 	"pioke/pkg/synth"
 )
@@ -19,7 +21,7 @@ func testItems() []song.SongMetadata {
 }
 
 func newTestSelectScreen(items []song.SongMetadata) *SelectScreen {
-	return NewSelectScreen(items, synth.TimbreAdditive)
+	return NewSelectScreen(items, Settings{Timbre: synth.TimbreAdditive, Guide: true, Preset: scoring.PresetMedium})
 }
 
 func TestSelectScreenMoveSelectionWrapsAround(t *testing.T) {
@@ -92,20 +94,91 @@ func TestSelectScreenHitTest(t *testing.T) {
 	}
 }
 
-func TestSelectScreenToggleTimbre(t *testing.T) {
+// press simula uma sequência de teclas e retorna a última ação pedida.
+func press(s *SelectScreen, keys ...navKey) action {
+	last := actionNone
+	for _, k := range keys {
+		if act := s.Navigate(k); act != actionNone {
+			last = act
+		}
+	}
+	return last
+}
+
+func TestExportButton(t *testing.T) {
 	s := newTestSelectScreen(testItems())
-	if s.Timbre() != synth.TimbreAdditive {
-		t.Fatalf("esperado timbre inicial additive, obtido %v", s.Timbre())
+	if got := press(s, navDown, navRight, navConfirm); got != actionExport || s.Confirm().Title != "B" {
+		t.Errorf("▶ e OK deveriam exportar a música B: ação %d, música %s", got, s.Confirm().Title)
+	}
+	for _, back := range []navKey{navLeft, navBack, navUp, navDown} {
+		press(s, navRight)
+		if got := press(s, back, navConfirm); got != actionPlay {
+			t.Errorf("tecla %d deveria sair do botão: ação %d", back, got)
+		}
 	}
 
-	s.ToggleTimbre()
-	if s.Timbre() != synth.TimbreKarplus {
-		t.Errorf("esperado karplus após alternar, obtido %v", s.Timbre())
+	y := selectListStartY + rowHeight + 5
+	if got := s.PointAt(exportX+10, y, true); got != actionExport || s.selected != 1 {
+		t.Errorf("clique no botão: ação %d, linha %d", got, s.selected)
+	}
+	if got := s.PointAt(100, y, true); got != actionPlay {
+		t.Errorf("clique no título: ação %d", got)
+	}
+	if got := press(newTestSelectScreen(nil), navRight, navConfirm); got != actionNone {
+		t.Errorf("lista vazia: ação %d", got)
+	}
+}
+
+// Tudo precisa ser alcançável só com as setas e OK de um controle remoto.
+func TestOptionsReachableWithRemote(t *testing.T) {
+	s := newTestSelectScreen(testItems())
+
+	if press(s, navUp, navConfirm, navRight, navConfirm, navRight, navConfirm, navRight, navConfirm) != actionNone {
+		t.Error("mudar opções não deveria tocar uma música")
+	}
+	got := s.Settings()
+	if got.Timbre != synth.TimbreKarplus || got.Guide || !got.Record || got.Preset != scoring.PresetHard {
+		t.Errorf("escolhas = %+v", got)
+	}
+	press(s, navRight) // já está na última
+	if s.focusedOption != len(options)-1 {
+		t.Errorf("foco saiu da barra: %d", s.focusedOption)
 	}
 
-	s.ToggleTimbre()
-	if s.Timbre() != synth.TimbreAdditive {
-		t.Errorf("esperado voltar a additive após alternar de novo, obtido %v", s.Timbre())
+	press(s, navConfirm)
+	if s.Settings().Preset != scoring.PresetEasy {
+		t.Error("o nível deveria dar a volta para fácil")
+	}
+
+	press(s, navDown)
+	if s.focusedOption != -1 || s.selected != 0 {
+		t.Errorf("descer deveria voltar à primeira música: foco %d, música %d", s.focusedOption, s.selected)
+	}
+	if press(s, navDown, navConfirm) != actionPlay || s.Confirm().Title != "B" {
+		t.Error("de volta à lista, OK deveria tocar a música selecionada")
+	}
+}
+
+func TestOptionsWithMouse(t *testing.T) {
+	s := newTestSelectScreen(testItems())
+	x, y := optionX(2)+10, optionsY+10
+	if s.PointAt(x, y, true) != actionNone || !s.Settings().Record {
+		t.Errorf("clicar em DAR NOTA deveria só ligar a opção: %+v", s.Settings())
+	}
+	s.PointAt(100, selectListStartY+5, false)
+	if s.focusedOption != -1 {
+		t.Error("mover o mouse para a lista deveria tirar o foco das opções")
+	}
+	if optionAt(optionX(0)-1, y) != -1 || optionAt(x, optionsY+optionH) != -1 {
+		t.Error("fora da barra não há opção")
+	}
+}
+
+func TestSettingsApplyToPlayback(t *testing.T) {
+	got := Settings{Timbre: synth.TimbreKarplus, Record: true}.apply(playback.Options{SongFile: "x"})
+	want := playback.Options{Timbre: synth.TimbreKarplus, Record: true, NoGuide: true, SongFile: "x"}
+	if got != want {
+		t.Errorf("opções = %+v, esperado %+v", got, want)
 	}
 }
 
@@ -171,7 +244,7 @@ func TestTruncateToWidthShrinksLongStrings(t *testing.T) {
 
 func TestIdleMouseDoesNotOverrideKeyboard(t *testing.T) {
 	items := []song.SongMetadata{{Title: "A"}, {Title: "B"}, {Title: "C"}}
-	s := NewSelectScreen(items, synth.TimbreAdditive)
+	s := newTestSelectScreen(items)
 	const x, y = 100, selectListStartY + 5 // sobre a primeira linha
 
 	s.PointAt(x, y, false)
@@ -187,10 +260,10 @@ func TestIdleMouseDoesNotOverrideKeyboard(t *testing.T) {
 	}
 
 	s.MoveSelection(1)
-	if !s.PointAt(x, y+rowHeight, true) || s.selected != 1 {
+	if s.PointAt(x, y+rowHeight, true) != actionPlay || s.selected != 1 {
 		t.Errorf("clique com o mouse parado deveria confirmar a linha 1, obtido %d", s.selected)
 	}
-	if s.PointAt(x, 5, true) {
+	if s.PointAt(x, 5, true) != actionNone {
 		t.Error("clique fora da lista não deveria confirmar")
 	}
 }

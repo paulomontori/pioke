@@ -34,6 +34,7 @@ const (
 )
 
 var (
+	ColorOptionBG      = color.RGBA{R: 34, G: 34, B: 48, A: 255}
 	ColorBackground    = color.RGBA{R: 20, G: 20, B: 30, A: 255}
 	ColorHeader        = color.RGBA{R: 150, G: 150, B: 170, A: 255}
 	ColorSung          = color.RGBA{R: 255, G: 255, B: 255, A: 255}

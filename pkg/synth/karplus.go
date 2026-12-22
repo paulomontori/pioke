@@ -1,7 +1,6 @@
 package synth
 
 import (
-	"encoding/binary"
 	"math/rand"
 
 	"pioke/pkg/model"
@@ -18,7 +17,7 @@ var KarplusStrongDecay = 0.996
 // da média suaviza o ruído a cada volta pela linha — o resultado é um ataque brilhante/percussivo
 // decaindo pra um tom mais redondo, igual a uma corda dedilhada de verdade, sem precisar de
 // envoltória ADSR desenhada à mão.
-func karplusStrongPluck(freq float64, numSamples int) []float64 {
+func karplusStrongPluck(rng *rand.Rand, freq float64, numSamples int) []float64 {
 	if freq <= 0 || numSamples <= 0 {
 		return nil
 	}
@@ -38,7 +37,7 @@ func karplusStrongPluck(freq float64, numSamples int) []float64 {
 
 	buf := make([]float64, period)
 	for i := range buf {
-		buf[i] = rand.Float64()*2 - 1
+		buf[i] = rng.Float64()*2 - 1
 	}
 
 	out := make([]float64, numSamples)
@@ -58,63 +57,43 @@ func karplusStrongPluck(freq float64, numSamples int) []float64 {
 }
 
 // RenderSequenceKS sintetiza uma sequência de segmentos usando Karplus-Strong em vez da síntese
-// aditiva de RenderSequence. Fisicamente, uma corda dedilhada é sempre um novo ataque — mesmo uma
-// nota "legato" na partitura é uma nova dedilhada na vida real — então, ao contrário de
-// RenderSequence, aqui CADA segmento dedilha suas próprias cordas do zero, sem herdar fase/estado
-// do segmento anterior.
-func RenderSequenceKS(segments []Segment) []byte {
-	buf := make([]byte, 0, pcmSize(segments))
+// aditiva de RenderSequence. Uma corda dedilhada é sempre um novo ataque, então cada segmento dedilha
+// suas próprias cordas do zero.
+func RenderSequenceKS(segments []Segment) []byte { return renderAlone(segments, addSequenceKS) }
 
-	const sustainLevel = 0.8
+// karplusReleaseMS é o abafamento da corda no fim da nota; cortá-la de repente estalaria.
+const karplusReleaseMS = 12
 
+func addSequenceKS(out []float32, segments []Segment, gain float64) {
+	// Semente fixa: a mesma música sai sempre igual, e a pontuação pode comparar a gravação com o que
+	// tocou.
+	rng := rand.New(rand.NewSource(1))
+	var cursorMS int64
 	for _, seg := range segments {
-		numSamples := numSamplesOf(seg)
-		if numSamples <= 0 {
+		if seg.DurationMS <= 0 {
 			continue
 		}
-
-		if len(seg.Freqs) == 0 {
-			buf = append(buf, make([]byte, numSamples*BytesPerSample*ChannelCount)...)
-			continue
+		start := sampleAt(cursorMS)
+		cursorMS += seg.DurationMS
+		n := min(sampleAt(cursorMS), len(out)) - start
+		if n <= 0 {
+			break
 		}
-
-		voices := make([][]float64, 0, len(seg.Freqs))
+		releaseN := min(sampleAt(karplusReleaseMS), n)
 		for _, f := range seg.Freqs {
-			if pluck := karplusStrongPluck(f, numSamples); pluck != nil {
-				voices = append(voices, pluck)
+			scale := gain * noteLevel / float64(len(seg.Freqs))
+			for i, v := range karplusStrongPluck(rng, f, n) {
+				if left := n - i; left < releaseN {
+					v *= float64(left) / float64(releaseN)
+				}
+				out[start+i] += float32(v * scale)
 			}
-		}
-		if len(voices) == 0 {
-			buf = append(buf, make([]byte, numSamples*BytesPerSample*ChannelCount)...)
-			continue
-		}
-
-		for i := 0; i < numSamples; i++ {
-			var mixed float64
-			for _, v := range voices {
-				mixed += v[i]
-			}
-			mixed /= float64(len(voices))
-
-			sample := mixed * sustainLevel * 0.3 * 32767.0
-			switch {
-			case sample > 32767:
-				sample = 32767
-			case sample < -32768:
-				sample = -32768
-			}
-
-			sampleValue := int16(sample)
-			buf = binary.LittleEndian.AppendUint16(buf, uint16(sampleValue)) // esquerdo
-			buf = binary.LittleEndian.AppendUint16(buf, uint16(sampleValue)) // direito
 		}
 	}
-
-	return buf
 }
 
 // RenderSongKS espelha RenderSong, mas usando RenderSequenceKS (Karplus-Strong) para sintetizar
 // tanto a melodia quanto o acompanhamento.
 func RenderSongKS(s *model.Song) []byte {
-	return renderTracks(s, RenderSequenceKS)
+	return renderSong(s, addSequenceKS)
 }

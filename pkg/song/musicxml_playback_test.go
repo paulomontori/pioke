@@ -63,7 +63,7 @@ func TestSimultaneousVoicesPlayTogether(t *testing.T) {
 	for _, timbre := range synth.Timbres {
 		pcm := synth.RenderSongWithTimbre(s, timbre)
 		seconds := float64(len(pcm)) / float64(synth.SampleRate*synth.ChannelCount*synth.BytesPerSample)
-		if seconds != 8 {
+		if seconds < 8 || seconds > 8.6 { // o timbre real ainda ressoa um pouco no fim
 			t.Errorf("%s: áudio com %.2fs, esperado 8s", timbre, seconds)
 		}
 	}

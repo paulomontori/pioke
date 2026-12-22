@@ -17,6 +17,10 @@ errors.txt
 
 # Áudio gerado pela flag -out
 *.wav
+*.mp3
+
+# Músicas exportadas pela janela gráfica
+exports/
 
 # Imagens de rascunho / design local
 pioke_logo.png

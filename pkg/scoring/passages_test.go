@@ -61,10 +61,10 @@ func TestPassagesLeftoverCountsInScore(t *testing.T) {
 func TestVerdict(t *testing.T) {
 	notes := make([]NoteBreakdown, 1)
 	tests := map[Verdict]Result{
-		VerdictNoMelody:  {},
-		VerdictNoVoice:   {Notes: notes},
-		VerdictGuideOnly: {Notes: notes, CoverageScore: 100, GuideOnly: true},
-		VerdictOK:        {Notes: notes, CoverageScore: 50},
+		VerdictNoMelody:    {},
+		VerdictNoVoice:     {Notes: notes},
+		VerdictSpeakerOnly: {Notes: notes, CoverageScore: 100, SpeakerOnly: true},
+		VerdictOK:          {Notes: notes, CoverageScore: 50},
 	}
 	for want, r := range tests {
 		if got := r.Verdict(); got != want {

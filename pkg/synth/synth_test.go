@@ -97,19 +97,68 @@ func TestNoteNameToFrequency(t *testing.T) {
 	}
 }
 
-func TestMixTracksReducesVolumeInsteadOfClipping(t *testing.T) {
-	pcm := func(samples ...int16) []byte {
-		var out []byte
-		for _, v := range samples {
-			out = binary.LittleEndian.AppendUint16(out, uint16(v))
+func samplesOf(pcm []byte) []int {
+	out := make([]int, len(pcm)/4)
+	for i := range out {
+		out[i] = int(int16(binary.LittleEndian.Uint16(pcm[4*i:])))
+	}
+	return out
+}
+
+func TestToPCMReducesVolumeInsteadOfClipping(t *testing.T) {
+	if got := samplesOf(toPCM([]float32{0.5, -0.25})); !slices.Equal(got, []int{16383, -8191}) {
+		t.Errorf("sem estouro = %v", got)
+	}
+	if got := samplesOf(toPCM([]float32{2, 1})); !slices.Equal(got, []int{32767, 16383}) {
+		t.Errorf("com estouro = %v, esperado proporção 2:1 preservada", got)
+	}
+}
+
+// Duas notas iguais seguidas precisam ser ouvidas como duas: o volume tem que recuar entre elas.
+func TestRepeatedNotesAreRearticulated(t *testing.T) {
+	a4 := Segment{Freqs: []float64{440}, DurationMS: 400}
+	for name, render := range map[string]func([]Segment) []byte{"aditivo": RenderSequence, "karplus": RenderSequenceKS} {
+		pcm := samplesOf(render([]Segment{a4, a4}))
+		peak := func(fromMS, toMS int64) int {
+			p := 0
+			for _, v := range pcm[sampleAt(fromMS):sampleAt(toMS)] {
+				p = max(p, v, -v)
+			}
+			return p
 		}
-		return out
+		if between, after := peak(397, 400), peak(420, 450); after < between*2 {
+			t.Errorf("%s: a segunda nota não se destaca (entre: %d, depois: %d)", name, between, after)
+		}
 	}
-	if got := mixTracks([][]byte{pcm(100, -200, 300, 400), pcm(1, 2)}); !slices.Equal(got, pcm(101, -198, 300, 400)) {
-		t.Errorf("soma simples = %v", got)
+}
+
+func TestRenderHasNoClicks(t *testing.T) {
+	pcm := samplesOf(RenderSequence([]Segment{
+		{Freqs: []float64{440}, DurationMS: 300}, {Freqs: []float64{440}, DurationMS: 300},
+		{Freqs: []float64{523.25}, DurationMS: 300}, {DurationMS: 100}, {Freqs: []float64{392}, DurationMS: 7},
+	}))
+	for i := 1; i < len(pcm); i++ {
+		if d := pcm[i] - pcm[i-1]; d > 2500 || d < -2500 {
+			t.Fatalf("salto de %d na amostra %d", d, i)
+		}
 	}
-	got := mixTracks([][]byte{pcm(30000, 15000), pcm(30000, 15000)})
-	if !slices.Equal(got, pcm(32767, 16383)) {
-		t.Errorf("soma que estoura = %v, esperado proporção 2:1 preservada", got)
+}
+
+func TestNoteNameRoundTrip(t *testing.T) {
+	for midi := 0; midi < 128; midi++ {
+		freq, ok := NoteNameToFrequency(NoteName(midi))
+		if !ok || FrequencyToNote(freq) != midi {
+			t.Errorf("%d virou %q", midi, NoteName(midi))
+		}
+	}
+}
+
+func TestAccompanimentNotes(t *testing.T) {
+	bass, upper, ok := AccompanimentNotes("D7/F#")
+	if !ok || bass != 42 || !slices.Contains(upper, 62) || !slices.Contains(upper, 60) {
+		t.Errorf("D7/F# = baixo %d, acorde %v", bass, upper)
+	}
+	if _, _, ok := AccompanimentNotes(""); ok {
+		t.Error("cifra vazia não tem acompanhamento")
 	}
 }

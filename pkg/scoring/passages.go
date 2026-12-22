@@ -89,8 +89,8 @@ const (
 	VerdictNoMelody
 	// VerdictNoVoice: nenhuma voz foi captada.
 	VerdictNoVoice
-	// VerdictGuideOnly: o microfone parece ter captado só a melodia guia (ver Result.GuideOnly).
-	VerdictGuideOnly
+	// VerdictSpeakerOnly: o microfone captou só a caixa de som (ver Result.SpeakerOnly).
+	VerdictSpeakerOnly
 )
 
 // Verdict classifica o resultado. Só com VerdictOK a pontuação deve ser mostrada como nota de quem
@@ -101,8 +101,8 @@ func (r Result) Verdict() Verdict {
 		return VerdictNoMelody
 	case r.CoverageScore == 0:
 		return VerdictNoVoice
-	case r.GuideOnly:
-		return VerdictGuideOnly
+	case r.SpeakerOnly:
+		return VerdictSpeakerOnly
 	default:
 		return VerdictOK
 	}

@@ -1,7 +1,10 @@
 package gui
 
 import (
+	"errors"
 	"log"
+	"os"
+	"path/filepath"
 
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/inpututil"
@@ -20,6 +23,7 @@ const (
 	screenLoading
 	screenPlayback
 	screenScoring
+	screenExporting
 	screenResult
 )
 
@@ -32,12 +36,16 @@ type App struct {
 	player  *GUIRenderer
 	state   screenState
 
-	opts playback.Options // valores padrão; o timbre pode ser trocado na tela de seleção
+	// Valores iniciais, vindos da linha de comando; a tela de seleção permite mudar.
+	opts playback.Options
 
 	loadCh  <-chan loadedSong
 	preset  scoring.ScoringPreset
 	scoreCh <-chan scoring.Result
 	result  *ResultScreen
+
+	exportDir string
+	export    *exportJob // nil fora da tela de exportação
 
 	session *playback.Session // nil fora da tela de reprodução
 }
@@ -50,6 +58,18 @@ type loadedSong struct {
 	err  error
 }
 
+// exportJob é uma exportação em segundo plano.
+type exportJob struct {
+	title     string
+	cancelled chan struct{}     // fechado quando a pessoa desiste
+	done      chan exportResult // com buffer, pelo mesmo motivo de startLoading
+}
+
+type exportResult struct {
+	path string
+	err  error
+}
+
 // NewApp cria a aplicação GUI, que varre songsDir em busca de músicas quando Run é chamado.
 func NewApp(songsDir string, opts playback.Options, preset scoring.ScoringPreset) *App {
 	return &App{
@@ -57,6 +77,8 @@ func NewApp(songsDir string, opts playback.Options, preset scoring.ScoringPreset
 		player:  NewGUIRenderer(),
 		opts:    opts,
 		preset:  preset,
+
+		exportDir: filepath.Join(filepath.Dir(songsDir), "exports"),
 	}
 }
 
@@ -71,7 +93,12 @@ func (a *App) Run() error {
 	if err != nil {
 		log.Printf("aviso: erro ao varrer biblioteca de músicas: %v", err)
 	}
-	a.sel = NewSelectScreen(items, a.opts.Timbre)
+	a.sel = NewSelectScreen(items, Settings{
+		Timbre: a.opts.Timbre,
+		Record: a.opts.Record,
+		Guide:  !a.opts.NoGuide,
+		Preset: a.preset,
+	})
 
 	err = ebiten.RunGame(a)
 	// Fechar a janela no meio de uma música também precisa encerrar a reprodução: é isso que
@@ -94,6 +121,8 @@ func (a *App) Update() error {
 		a.updatePlayback()
 	case screenScoring:
 		a.updateScoring()
+	case screenExporting:
+		a.updateExporting()
 	case screenResult:
 		if inpututil.IsKeyJustPressed(ebiten.KeyEnter) || inpututil.IsKeyJustPressed(ebiten.KeyEscape) || inpututil.IsKeyJustPressed(ebiten.KeySpace) {
 			a.backToSelect()
@@ -103,19 +132,73 @@ func (a *App) Update() error {
 }
 
 func (a *App) updateSelect() {
-	chosen := a.sel.Update()
-	if chosen == nil {
+	switch a.sel.Update() {
+	case actionPlay:
+		a.startLoading(a.sel.Confirm().FilePath)
+	case actionExport:
+		a.startExport(*a.sel.Confirm())
+	}
+}
+
+// startExport salva a música em MP3, com o timbre e a melodia guia escolhidos na tela, fora do loop do
+// Ebiten.
+func (a *App) startExport(item song.SongMetadata) {
+	opts := a.sel.Settings().apply(a.opts)
+	job := &exportJob{title: item.Title, cancelled: make(chan struct{}), done: make(chan exportResult, 1)}
+	go func() {
+		path, err := exportSong(a.library, item.FilePath, a.exportDir, opts, job.cancelled)
+		job.done <- exportResult{path, err}
+	}()
+	a.export = job
+	a.state = screenExporting
+}
+
+var errCancelled = errors.New("exportação cancelada")
+
+func exportSong(library *song.Library, filePath, dir string, opts playback.Options, cancelled <-chan struct{}) (string, error) {
+	s, err := library.GetSong(filePath)
+	if err != nil {
+		return "", err
+	}
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return "", err
+	}
+	path := playback.NewExportPath(dir, s.Title)
+	if err := playback.Export(s, path, opts); err != nil {
+		return "", err
+	}
+	select {
+	case <-cancelled:
+		return "", errors.Join(errCancelled, os.Remove(path))
+	default:
+		return path, nil
+	}
+}
+
+func (a *App) updateExporting() {
+	if inpututil.IsKeyJustPressed(ebiten.KeyEscape) {
+		a.backToSelect()
 		return
 	}
-
-	a.startLoading(chosen.FilePath)
+	select {
+	case r := <-a.export.done:
+		a.result = NewResultScreen(a.sel.fonts, a.export.title)
+		if r.err != nil {
+			log.Printf("erro ao exportar %s: %v", a.export.title, r.err)
+			a.result.SetMessage("Não consegui exportar", "Confira o espaço em disco e se o PioKe pode gravar na pasta "+a.exportDir+".")
+		} else {
+			a.result.SetMessage("Música exportada", "Está em "+r.path+", ao lado da pasta de músicas.")
+		}
+		a.export = nil
+		a.state = screenResult
+	default:
+	}
 }
 
 // startLoading carrega e sintetiza a música fora do loop do Ebiten: a síntese pode levar alguns
 // segundos num Raspberry Pi e congelaria a janela.
 func (a *App) startLoading(filePath string) {
-	opts := a.opts
-	opts.Timbre = a.sel.Timbre()
+	opts := a.sel.Settings().apply(a.opts)
 	opts.SongFile = filePath
 	// Com buffer: se a pessoa cancelar, ninguém lê o resultado e a goroutine ainda termina.
 	ch := make(chan loadedSong, 1)
@@ -176,12 +259,19 @@ func (a *App) updatePlayback() {
 func (a *App) finishSong() {
 	session := a.session
 	a.backToSelect()
+	settings := a.sel.Settings()
+	if !settings.Record {
+		return
+	}
 	recording := session.FinishedRecording()
 	if recording == nil {
+		a.result = NewResultScreen(a.sel.fonts, session.Song().Title)
+		a.result.SetMessage("Não consegui gravar sua voz", "Confira se há um microfone ligado e se o PioKe pode usá-lo.")
+		a.state = screenResult
 		return
 	}
 
-	preset := a.preset
+	preset := settings.Preset
 	ch := make(chan scoring.Result, 1) // com buffer, pelo mesmo motivo de startLoading
 	go func() { ch <- recording.Score(preset) }()
 	a.scoreCh = ch
@@ -209,6 +299,10 @@ func (a *App) backToSelect() {
 		a.session.Stop()
 		a.session = nil
 	}
+	if a.export != nil {
+		close(a.export.cancelled)
+		a.export = nil
+	}
 	a.scoreCh = nil
 	a.result = nil
 	a.loadCh = nil // um carregamento em andamento é descartado
@@ -223,6 +317,8 @@ func (a *App) Draw(screen *ebiten.Image) {
 		a.drawWaiting(screen, "Preparando a música...")
 	case screenScoring:
 		a.drawWaiting(screen, "Calculando sua nota...")
+	case screenExporting:
+		a.drawWaiting(screen, "Exportando a música...")
 	case screenResult:
 		a.result.Draw(screen)
 	case screenPlayback:

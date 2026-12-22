@@ -36,6 +36,9 @@ type RecordingMeta struct {
 	Timbre     string `json:"timbre"`
 	SampleRate int    `json:"sample_rate"`
 	Channels   int    `json:"channels"`
+	// NoGuide indica que a melodia guia estava desligada. Com o timbre, permite refazer o áudio que
+	// tocou.
+	NoGuide bool `json:"no_guide,omitempty"`
 
 	// RecordingStartedAt é o instante (RFC3339) em que a captura do microfone começou de fato.
 	RecordingStartedAt string `json:"recording_started_at"`
@@ -66,17 +69,18 @@ type Recording struct {
 	Song     *model.Song
 	PCM      []byte // mono, 16 bits, synth.SampleRate
 	OffsetMS int64  // ver RecordingMeta.PlaybackOffsetMS
+	Playback []byte // o áudio que tocou durante a gravação, PCM estéreo
 }
 
 // Score avalia a gravação no nível de dificuldade informado. Pode levar alguns segundos: não chame
 // no loop de uma interface gráfica.
 func (r *Recording) Score(preset scoring.ScoringPreset) scoring.Result {
-	return scoring.Score(r.Song, r.PCM, synth.SampleRate, r.OffsetMS, preset)
+	return scoring.Score(r.Song, r.PCM, synth.SampleRate, r.OffsetMS, preset, r.Playback)
 }
 
 // finishRecording para a captura, salva o WAV + metadados em recordings/ e retorna a gravação, ou
 // nil se nada foi gravado. Um erro ao salvar não impede a avaliação.
-func finishRecording(rec *audio.MicRecorder, recordStart time.Time, offsetMS int64, s *model.Song, opts Options) *Recording {
+func finishRecording(rec *audio.MicRecorder, recordStart time.Time, offsetMS int64, s *model.Song, playback []byte, opts Options) *Recording {
 	if rec == nil {
 		return nil
 	}
@@ -86,7 +90,7 @@ func finishRecording(rec *audio.MicRecorder, recordStart time.Time, offsetMS int
 		return nil
 	}
 	saveRecording(pcm, recordStart, offsetMS, s, opts)
-	return &Recording{Song: s, PCM: pcm, OffsetMS: offsetMS}
+	return &Recording{Song: s, PCM: pcm, OffsetMS: offsetMS, Playback: playback}
 }
 
 // saveRecording salva o WAV + metadados. opts.SongFile vai nos metadados pra permitir recarregar a
@@ -116,6 +120,7 @@ func saveRecording(pcm []byte, recordStart time.Time, offsetMS int64, s *model.S
 		Timbre:             string(opts.Timbre),
 		SampleRate:         synth.SampleRate,
 		Channels:           1,
+		NoGuide:            opts.NoGuide,
 		RecordingStartedAt: recordStart.Format(time.RFC3339),
 		PlaybackOffsetMS:   offsetMS,
 	}

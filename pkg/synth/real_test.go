@@ -1,0 +1,97 @@
+package synth
+
+import (
+	"math"
+	"testing"
+
+	"pioke/pkg/model"
+)
+
+func accompanied(syl ...model.Syllable) *model.Song {
+	return &model.Song{Timeline: []model.TimelineEvent{{DurationMS: 2000, Accompaniment: syl}}}
+}
+
+func levelBetween(pcm []byte, fromMS, toMS int) float64 {
+	s := samplesOf(pcm)
+	sum, n := 0.0, 0
+	for i := SampleRate * fromMS / 1000; i < min(SampleRate*toMS/1000, len(s)); i++ {
+		sum += float64(s[i]) * float64(s[i])
+		n++
+	}
+	return math.Sqrt(sum / float64(n))
+}
+
+func TestRealTimbreFollowsVelocity(t *testing.T) {
+	pcm, err := renderReal(accompanied(
+		model.Syllable{DurationMS: 800, Pitch: "C4", Program: 49, Velocity: 40},
+		model.Syllable{OffsetMS: 1000, DurationMS: 800, Pitch: "C4", Program: 49, Velocity: 110},
+	), false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if soft, loud := levelBetween(pcm, 200, 700), levelBetween(pcm, 1200, 1700); loud < 2*soft {
+		t.Errorf("nota forte com nível %.0f, fraca com %.0f", loud, soft)
+	}
+}
+
+func TestRealTimbrePlaysDrumsAndInstruments(t *testing.T) {
+	render := func(syl model.Syllable) []byte {
+		pcm, err := renderReal(accompanied(syl), false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return pcm
+	}
+	drum := render(model.Syllable{DurationMS: 200, Drum: 38, Velocity: 90})
+	if levelBetween(drum, 0, 100) < 500 {
+		t.Error("a caixa da bateria não soou")
+	}
+	flute := render(model.Syllable{DurationMS: 1000, Pitch: "A4", Program: 74, Velocity: 90})
+	guitar := render(model.Syllable{DurationMS: 1000, Pitch: "A4", Program: 25, Velocity: 90})
+	// A flauta sustenta a nota; a corda do violão decai.
+	hold := func(pcm []byte) float64 { return levelBetween(pcm, 800, 950) / levelBetween(pcm, 100, 250) }
+	if hold(flute) < 1.5*hold(guitar) {
+		t.Errorf("flauta sustenta %.2f e violão %.2f; deveriam soar diferentes", hold(flute), hold(guitar))
+	}
+}
+
+func TestRealTimbreWithoutGuideHasNoMelody(t *testing.T) {
+	s := accompanied(model.Syllable{DurationMS: 300, Pitch: "C3", Program: 25, Velocity: 80})
+	s.Timeline[0].Syllables = []model.Syllable{{Text: "la", OffsetMS: 1200, DurationMS: 600, Pitch: "A4"}}
+	with, err := renderReal(s, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	without, err := renderReal(s, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if a, b := levelBetween(with, 1300, 1700), levelBetween(without, 1300, 1700); a < 500 || b > a/20 {
+		t.Errorf("trecho da melodia: %.0f com guia, %.0f sem guia", a, b)
+	}
+}
+
+func TestRealTimbreIsRepeatable(t *testing.T) {
+	s := accompanied(model.Syllable{DurationMS: 500, Pitch: "E4", Program: 1, Velocity: 80})
+	for _, timbre := range Timbres {
+		if string(RenderSongWithTimbre(s, timbre)) != string(RenderSongWithTimbre(s, timbre)) {
+			t.Errorf("%s: a mesma música saiu diferente", timbre)
+		}
+	}
+}
+
+func TestEveryDrumPieceSounds(t *testing.T) {
+	for key := 27; key <= 87; key++ {
+		// A nota aguda no fim serve de referência de volume.
+		pcm, err := renderReal(accompanied(
+			model.Syllable{DurationMS: 300, Drum: key, Velocity: 90},
+			model.Syllable{OffsetMS: 1000, DurationMS: 300, Pitch: "C5", Program: 1, Velocity: 90},
+		), false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if levelBetween(pcm, 0, 200) < 100 {
+			t.Errorf("a peça %d não soou", key)
+		}
+	}
+}

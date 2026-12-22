@@ -167,6 +167,7 @@ func assertSyllables(t *testing.T, label string, got, want []model.Syllable) {
 		t.Fatalf("%s: esperado %d sílabas, obtido %d (%+v)", label, len(want), len(got), got)
 	}
 	for i := range want {
+		got[i].Program, got[i].Velocity = 0, 0 // verificados à parte
 		if got[i] != want[i] {
 			t.Errorf("%s: sílaba %d esperada %+v, obtida %+v", label, i, want[i], got[i])
 		}
@@ -256,7 +257,7 @@ const testTwoVoicePianoMusicXML = `<?xml version="1.0" encoding="UTF-8"?>
 </score-partwise>
 `
 
-func TestParseMusicXML_MultiVoiceOnlyFirstVoiceKept(t *testing.T) {
+func TestParseMusicXML_SecondVoiceAccompanies(t *testing.T) {
 	path := writeTempMusicXML(t, testTwoVoicePianoMusicXML)
 
 	s, err := ParseMusicXML(path)
@@ -271,8 +272,8 @@ func TestParseMusicXML_MultiVoiceOnlyFirstVoiceKept(t *testing.T) {
 	if ev.TimeMS != 0 || ev.DurationMS != 4000 {
 		t.Errorf("Evento: TimeMS/DurationMS esperados 0/4000 (largura total do compasso), obtidos %d/%d", ev.TimeMS, ev.DurationMS)
 	}
-	// Apenas as 2 notas da voice 1 (mão direita) devem aparecer — a nota da voice 2 (mão
-	// esquerda, depois do <backup>) precisa ser ignorada, não concatenada como se fosse melodia.
+	// A melodia tem só as 2 notas da voice 1 (mão direita); a nota da voice 2 (mão
+	// esquerda, depois do <backup>) soa junto, como acompanhamento.
 	assertSyllables(t, "Evento", ev.Syllables, []model.Syllable{
 		{Text: "", OffsetMS: 0, DurationMS: 2000, Pitch: "C5"},
 		{Text: "", OffsetMS: 2000, DurationMS: 2000, Pitch: "D5"},

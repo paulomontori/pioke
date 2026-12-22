@@ -1,15 +1,14 @@
 package gui
 
 import (
-	"slices"
 	"strings"
 
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/inpututil"
 	"github.com/hajimehoshi/ebiten/v2/text/v2"
+	"github.com/hajimehoshi/ebiten/v2/vector"
 
 	"pioke/pkg/song"
-	"pioke/pkg/synth"
 )
 
 const (
@@ -25,18 +24,21 @@ const (
 	// (HitTest).
 	rowHeight = 34
 
-	timbreLabelY = 34
+	// Botão de exportar, no fim da linha selecionada.
+	exportLabel = "Exportar MP3"
+	exportW     = 150
+	exportX     = screenWidth - sidePadding - exportW
 )
 
 // visibleRows é quantas linhas da lista cabem na área reservada pra ela — o resto rola por cima
 // (ver scrollOffset), em vez de estourar a tela quando a biblioteca tem muitas músicas.
 var visibleRows = (selectListBottom - selectListStartY) / rowHeight
 
-// SelectScreen exibe a lista de músicas encontradas na biblioteca, um seletor de timbre de síntese
-// (violão dedilhado ou sintético aditivo — ver pkg/synth.Timbre) e permite escolher uma música por
-// teclado (setas + Enter) ou mouse (hover + clique). A navegação/confirmação em si (MoveSelection,
-// Confirm, HitTest, ToggleTimbre) é mantida separada da leitura de input do Ebiten (Update) para
-// poder ser testada sem um game loop rodando.
+// SelectScreen exibe a lista de músicas da biblioteca e uma barra de opções (ver options), e permite
+// escolher por mouse, teclado ou controle remoto de TV. Um controle só tem setas + OK/voltar, então
+// tudo é alcançável assim: subir a partir da primeira música leva às opções, ◀/▶ andam entre elas,
+// OK muda a opção em foco e descer volta à lista. Na lista, ▶ leva ao botão de exportar da música. A navegação é mantida separada da leitura de input
+// do Ebiten (Update) para poder ser testada sem um game loop rodando.
 type SelectScreen struct {
 	items  []song.SongMetadata
 	labels []string // "Título · Artista", já truncado pra largura da tela
@@ -48,16 +50,18 @@ type SelectScreen struct {
 	mouseX, mouseY int
 	mouseSeen      bool
 
-	timbre synth.Timbre
-	fonts  *Fonts
+	settings      Settings
+	focusedOption int  // opção em foco, ou -1 com o foco na lista
+	exportFocused bool // com o foco na lista: no botão de exportar, e não na música
+
+	fonts *Fonts
 }
 
 // NewSelectScreen cria uma tela de seleção para os itens informados (tipicamente o resultado de
-// song.Library.Scan()), com defaultTimbre pré-selecionado (normalmente o valor vindo da flag
-// -timbre da CLI).
-func NewSelectScreen(items []song.SongMetadata, defaultTimbre synth.Timbre) *SelectScreen {
+// song.Library.Scan()), com settings como escolhas iniciais (normalmente vindas das flags da CLI).
+func NewSelectScreen(items []song.SongMetadata, settings Settings) *SelectScreen {
 	fonts := NewFonts()
-	maxLabelWidth := float64(screenWidth - 2*sidePadding)
+	maxLabelWidth := float64(exportX - sidePadding - 20)
 
 	labels := make([]string, len(items))
 	for i, item := range items {
@@ -65,10 +69,11 @@ func NewSelectScreen(items []song.SongMetadata, defaultTimbre synth.Timbre) *Sel
 	}
 
 	return &SelectScreen{
-		items:  items,
-		labels: labels,
-		timbre: defaultTimbre,
-		fonts:  fonts,
+		items:         items,
+		labels:        labels,
+		settings:      settings,
+		focusedOption: -1,
+		fonts:         fonts,
 	}
 }
 
@@ -133,15 +138,73 @@ func (s *SelectScreen) Confirm() *song.SongMetadata {
 	return &item
 }
 
-// Timbre retorna o timbre de síntese escolhido no momento (ver ToggleTimbre).
-func (s *SelectScreen) Timbre() synth.Timbre {
-	return s.timbre
+// Settings retorna as escolhas atuais.
+func (s *SelectScreen) Settings() Settings { return s.settings }
+
+// navKey é um comando de navegação, comum ao teclado e aos controles remotos.
+type navKey int
+
+const (
+	navUp navKey = iota
+	navDown
+	navLeft
+	navRight
+	navConfirm
+	navBack
+)
+
+// action é o que a pessoa pediu para fazer com a música selecionada.
+type action int
+
+const (
+	actionNone action = iota
+	actionPlay
+	actionExport
+)
+
+// confirm retorna a ação do que está em foco na lista.
+func (s *SelectScreen) confirm() action {
+	switch {
+	case len(s.items) == 0:
+		return actionNone
+	case s.exportFocused:
+		return actionExport
+	default:
+		return actionPlay
+	}
 }
 
-// ToggleTimbre alterna entre os timbres disponíveis (ver synth.Timbres).
-func (s *SelectScreen) ToggleTimbre() {
-	i := slices.Index(synth.Timbres, s.timbre)
-	s.timbre = synth.Timbres[(i+1)%len(synth.Timbres)]
+// Navigate aplica um comando de navegação e retorna a ação que ele pediu, se pediu alguma.
+func (s *SelectScreen) Navigate(key navKey) action {
+	if s.focusedOption < 0 {
+		if key == navConfirm {
+			return s.confirm()
+		}
+		s.exportFocused = key == navRight && len(s.items) > 0
+		switch key {
+		case navUp:
+			if s.selected == 0 {
+				s.focusedOption = 0
+			} else {
+				s.MoveSelection(-1)
+			}
+		case navDown:
+			s.MoveSelection(1)
+		}
+		return actionNone
+	}
+
+	switch key {
+	case navLeft:
+		s.focusedOption = max(s.focusedOption-1, 0)
+	case navRight:
+		s.focusedOption = min(s.focusedOption+1, len(options)-1)
+	case navConfirm:
+		options[s.focusedOption].next(&s.settings)
+	case navDown, navBack:
+		s.focusedOption = -1
+	}
+	return actionNone
 }
 
 // HitTest converte uma posição de mouse (x, y) no índice (absoluto, em s.items) da linha da lista
@@ -157,55 +220,63 @@ func (s *SelectScreen) HitTest(x, y int) int {
 	return row
 }
 
-// PointAt atualiza a seleção a partir do mouse em (x, y) e informa se o clique confirmou uma
-// música. Só passar o mouse seleciona a linha, mas um mouse parado não mexe na seleção: senão ele
+// PointAt atualiza a seleção a partir do mouse em (x, y) e retorna a ação que o clique pediu, se
+// pediu alguma. Só passar o mouse seleciona a linha, mas um mouse parado não mexe na seleção: senão ele
 // desfaria, a cada frame, o que a pessoa escolheu pelas setas.
-func (s *SelectScreen) PointAt(x, y int, clicked bool) bool {
+func (s *SelectScreen) PointAt(x, y int, clicked bool) action {
 	moved := s.mouseSeen && (x != s.mouseX || y != s.mouseY)
 	s.mouseX, s.mouseY, s.mouseSeen = x, y, true
 	if !moved && !clicked {
-		return false
+		return actionNone
+	}
+	if i := optionAt(x, y); i >= 0 {
+		s.focusedOption = i
+		if clicked {
+			options[i].next(&s.settings)
+		}
+		return actionNone
 	}
 	row := s.HitTest(x, y)
 	if row < 0 {
-		return false
+		return actionNone
 	}
+	s.focusedOption = -1
 	s.selected = row
-	return clicked
+	s.exportFocused = x >= exportX && x < exportX+exportW
+	if !clicked {
+		return actionNone
+	}
+	return s.confirm()
 }
 
-// Update lê teclado e mouse; retorna a música escolhida quando o usuário confirma a seleção (Enter
-// ou clique em uma linha), e nil em qualquer outro caso (inclusive quando só o timbre foi trocado).
-func (s *SelectScreen) Update() *song.SongMetadata {
-	if inpututil.IsKeyJustPressed(ebiten.KeyDown) {
-		s.MoveSelection(1)
-	}
-	if inpututil.IsKeyJustPressed(ebiten.KeyUp) {
-		s.MoveSelection(-1)
-	}
-	// ◀/▶ é o gesto universal de "ajustar um valor" em controles remotos de TV e gamepads, que só
-	// costumam ter um D-pad + OK/voltar — nada garante uma tecla "T" disponível nesses aparelhos.
-	// T continua funcionando como atalho extra pra quem estiver no teclado.
-	if inpututil.IsKeyJustPressed(ebiten.KeyT) || inpututil.IsKeyJustPressed(ebiten.KeyLeft) || inpututil.IsKeyJustPressed(ebiten.KeyRight) {
-		s.ToggleTimbre()
+var navKeys = map[ebiten.Key]navKey{
+	ebiten.KeyUp:     navUp,
+	ebiten.KeyDown:   navDown,
+	ebiten.KeyLeft:   navLeft,
+	ebiten.KeyRight:  navRight,
+	ebiten.KeyEnter:  navConfirm,
+	ebiten.KeyEscape: navBack,
+}
+
+// Update lê teclado e mouse e retorna o que fazer com a música selecionada (ver Confirm).
+func (s *SelectScreen) Update() action {
+	for _, key := range inpututil.AppendJustPressedKeys(nil) {
+		if nav, ok := navKeys[key]; ok {
+			if act := s.Navigate(nav); act != actionNone {
+				return act
+			}
+		}
 	}
 
 	mx, my := ebiten.CursorPosition()
-	if s.PointAt(mx, my, inpututil.IsMouseButtonJustPressed(ebiten.MouseButtonLeft)) {
-		return s.Confirm()
-	}
-
-	if inpututil.IsKeyJustPressed(ebiten.KeyEnter) {
-		return s.Confirm()
-	}
-	return nil
+	return s.PointAt(mx, my, inpututil.IsMouseButtonJustPressed(ebiten.MouseButtonLeft))
 }
 
 func (s *SelectScreen) Draw(screen *ebiten.Image) {
 	screen.Fill(ColorBackground)
 
 	s.drawHeader(screen)
-	s.drawTimbreBadge(screen)
+	drawOptions(screen, s.fonts, s.settings, s.focusedOption)
 	s.drawList(screen)
 	s.drawFooter(screen)
 }
@@ -223,15 +294,6 @@ func (s *SelectScreen) drawHeader(screen *ebiten.Image) {
 	drawTextAt(screen, "Escolha uma música", s.fonts.Header, ColorHeader, textX, selectHeaderY+52, text.AlignStart, text.AlignStart)
 }
 
-// drawTimbreBadge mostra o timbre escolhido como texto simples (sem caixa/preenchimento) no canto
-// superior direito — só o valor já em destaque (cor de acento) já chama atenção o suficiente, sem
-// pesar visualmente a tela.
-func (s *SelectScreen) drawTimbreBadge(screen *ebiten.Image) {
-	x := float64(screenWidth - sidePadding)
-	drawTextAt(screen, "TIMBRE", s.fonts.Small, ColorProgressText, x, timbreLabelY, text.AlignEnd, text.AlignStart)
-	drawTextAt(screen, "< "+timbreLabel(s.timbre)+" >", s.fonts.Header, ColorCurrent, x, timbreLabelY+18, text.AlignEnd, text.AlignStart)
-}
-
 func (s *SelectScreen) drawList(screen *ebiten.Image) {
 	if len(s.items) == 0 {
 		drawTextAt(screen, "Nenhuma música encontrada.", s.fonts.Preview, ColorUpcoming, sidePadding, selectListStartY, text.AlignStart, text.AlignStart)
@@ -245,22 +307,32 @@ func (s *SelectScreen) drawList(screen *ebiten.Image) {
 		// A cor sozinha já marca a linha selecionada (sem precisar de um prefixo "> " de texto,
 		// que lembra terminal e pesa a lista).
 		col := ColorHeader
-		if i == s.selected {
+		if i == s.selected && s.focusedOption < 0 {
 			col = ColorCurrent
+			s.drawExportButton(screen, float32(y))
 		}
 		drawTextAt(screen, s.labels[i], s.fonts.Preview, col, sidePadding, float64(y), text.AlignStart, text.AlignStart)
 	}
 }
 
-func (s *SelectScreen) drawFooter(screen *ebiten.Image) {
-	hint := "↑ ↓ navegar   Enter tocar   ← → timbre"
-	drawTextAt(screen, hint, s.fonts.Small, ColorProgressText, sidePadding, selectListBottom+16, text.AlignStart, text.AlignStart)
+func (s *SelectScreen) drawExportButton(screen *ebiten.Image, y float32) {
+	const h = rowHeight - 4
+	vector.FillRect(screen, exportX, y, exportW, h, ColorOptionBG, false)
+	col := ColorSung
+	if s.exportFocused {
+		vector.StrokeRect(screen, exportX, y, exportW, h, 3, ColorCurrent, false)
+		col = ColorCurrent
+	}
+	drawTextAt(screen, exportLabel, s.fonts.Small, col, exportX+exportW/2, float64(y)+h/2, text.AlignCenter, text.AlignCenter)
 }
 
-// timbreLabel traduz um synth.Timbre pro nome exibido na tela de seleção.
-func timbreLabel(t synth.Timbre) string {
-	if t == synth.TimbreKarplus {
-		return "Violão"
+func (s *SelectScreen) drawFooter(screen *ebiten.Image) {
+	hint := "↑ ↓ navegar   Enter tocar   → exportar   ↑ na primeira música: opções"
+	if s.exportFocused {
+		hint = "Enter exportar a música em MP3   ← voltar"
 	}
-	return "Aditivo"
+	if s.focusedOption >= 0 {
+		hint = "← → escolher opção   Enter mudar   ↓ voltar às músicas"
+	}
+	drawTextAt(screen, hint, s.fonts.Small, ColorProgressText, sidePadding, selectListBottom+16, text.AlignStart, text.AlignStart)
 }
