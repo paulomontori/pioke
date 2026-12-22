@@ -36,6 +36,8 @@ type ResultScreen struct {
 	best, worst  scoring.Passage
 	showPassages bool
 
+	partial string // até onde vale a nota de uma música interrompida
+
 	message, messageHint string // no lugar da nota, quando não há uma
 }
 
@@ -48,6 +50,14 @@ func (r *ResultScreen) SetResult(result scoring.Result) {
 	r.result = result
 	r.best, r.worst, r.showPassages = result.BestAndWorst()
 	r.SetMessage(problemMessage(result.Verdict()))
+}
+
+// SetPartial avisa que a música foi interrompida em stoppedAtMS; 0 significa que tocou até o fim.
+func (r *ResultScreen) SetPartial(stoppedAtMS, totalMS int64) {
+	r.partial = ""
+	if stoppedAtMS > 0 {
+		r.partial = "Nota parcial: até " + formatMS(stoppedAtMS) + " de " + formatMS(totalMS)
+	}
 }
 
 // SetMessage mostra uma mensagem no lugar da nota.
@@ -99,6 +109,7 @@ func (r *ResultScreen) Draw(screen *ebiten.Image) {
 		return
 	}
 
+	centered(r.partial, r.fonts.Header, ColorProgressText, 106)
 	centered(fmt.Sprintf("%.0f", r.result.FinalScore), r.fonts.Countdown, ColorCurrent, resultScoreY)
 	centered(headline(r.result.FinalScore), r.fonts.Preview, ColorSung, resultHeadlineY)
 

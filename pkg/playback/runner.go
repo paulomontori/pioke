@@ -54,8 +54,8 @@ type Session struct {
 	stopped sync.Once
 
 	// Preenchidos por Stop.
-	completed bool
-	recording *Recording
+	stoppedAtMS int64 // onde a música foi interrompida, ou 0 se tocou até o fim
+	recording   *Recording
 
 	recordStart, playbackStart time.Time
 
@@ -200,23 +200,28 @@ func (s *Session) Stop() {
 		s.pauseMu.Lock()
 		defer s.pauseMu.Unlock()
 		s.cancelCountdownLocked()
-		s.completed = s.eng.State() == model.STOPPED // o motor para sozinho no fim da música
+		if s.eng.State() != model.STOPPED { // o motor para sozinho no fim da música
+			s.stoppedAtMS = max(s.eng.Position(), 1)
+		}
 		s.eng.Stop()
 		s.synth.Stop()
 		<-s.done
-		s.recording = finishRecording(s.mic, s.recordStart, s.recordingOffsetMS(), s.song, s.pcm, s.opts)
+		s.recording = finishRecording(s.mic, s.recordStart, s.recordingOffsetMS(), s.stoppedAtMS, s.song, s.pcm, s.opts)
 	})
 }
 
-// FinishedRecording retorna o canto gravado se a música tocou até o fim, ou nil se não houve gravação
-// ou a música foi interrompida: avaliar uma música pela metade daria uma nota injusta. Só vale
-// depois de Stop.
-func (s *Session) FinishedRecording() *Recording {
-	if !s.completed {
+// Recording retorna o canto gravado, ou nil se não houve gravação ou se não há o que avaliar (ver
+// HasSinging). Numa música interrompida, vale o que foi cantado até ali. Só vale depois de Stop.
+func (s *Session) Recording() *Recording {
+	if !s.HasSinging() {
 		return nil
 	}
 	return s.recording
 }
+
+// HasSinging informa se a música chegou a passar por alguma nota da melodia antes de ser interrompida.
+// Só vale depois de Stop.
+func (s *Session) HasSinging() bool { return !stoppedBeforeSinging(s.song, s.stoppedAtMS) }
 
 // Start inicia a reprodução de pcm (ver Render) + motor de sincronização (e, opcionalmente, a
 // captura do microfone) sem bloquear: os eventos do motor são encaminhados para
@@ -251,7 +256,7 @@ func Start(s *model.Song, renderer ui.Renderer, pcm []byte, opts Options) *Sessi
 }
 
 // Run inicializa a TUI e a reprodução (ver Start) para a música informada. Bloqueia até o
-// encerramento da TUI. Retorna o canto gravado, se houver (ver Session.FinishedRecording).
+// encerramento da TUI. Retorna o canto gravado, se houver (ver Session.Recording).
 func Run(s *model.Song, termUI *tui.TerminalUI, opts Options) (*Recording, error) {
 	var session *Session // definida antes de termUI.Run, que é quando teclas começam a chegar
 	termUI.OnTogglePause(func() { session.TogglePause() })
@@ -275,5 +280,5 @@ func Run(s *model.Song, termUI *tui.TerminalUI, opts Options) (*Recording, error
 	if runErr != nil {
 		return nil, fmt.Errorf("erro na interface de terminal: %w", runErr)
 	}
-	return session.FinishedRecording(), nil
+	return session.Recording(), nil
 }

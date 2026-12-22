@@ -154,7 +154,7 @@ Partituras no formato `.mscz` podem ser exportadas para MusicXML pelo [MuseScore
 ### Durante a música
 
 * **Espaço** (ou `P`): pausa. Ao apertar de novo, uma contagem de 3 segundos aparece na tela e a música continua do mesmo ponto; apertar durante a contagem cancela a volta. Na janela gráfica, **Enter** também funciona, para controles remotos. A gravação do microfone pausa junto e segue alinhada com a música.
-* **q** no terminal ou **Esc** na janela gráfica: encerra a música.
+* **q** no terminal ou **Esc** na janela gráfica: encerra a música. Com "Dar nota" ligada, mostra a nota do que foi cantado até ali.
 
 ### Flags
 
@@ -179,7 +179,7 @@ Na janela gráfica, as opções ficam no topo da tela de músicas: tom, velocida
 
 Para salvar uma música em MP3, use o botão **Exportar MP3** da linha dela (→ e Enter, ou clique). O arquivo vai para a pasta `exports/`, com o tom, a velocidade, o timbre e a melodia guia que estiverem escolhidos: com a guia desligada, sai só o acompanhamento.
 
-Com "Dar nota" ligada (ou `-record`), a nota aparece quando a música termina: na janela gráfica, uma tela com a pontuação e os melhores e piores trechos; no terminal, o relatório completo. Ela não aparece se a música for interrompida no meio.
+Com "Dar nota" ligada (ou `-record`), a nota aparece quando a música termina: na janela gráfica, uma tela com a pontuação e os melhores e piores trechos; no terminal, o relatório completo. Se você parar no meio, a nota vale só para o que já tinha tocado, e a tela diz até onde. Parar antes da primeira nota cantada volta direto para a lista.
 
 * `-level easy|medium|hard`: nível de dificuldade da nota (padrão `medium`).
 

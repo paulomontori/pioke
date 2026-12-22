@@ -71,12 +71,12 @@ func runScore(args []string) {
 		log.Fatalf("gravação %s tem %d canais; esperado mono (1 canal)", wavPath, channels)
 	}
 
-	result := scoring.Score(s, pcm, sampleRate, meta.PlaybackOffsetMS, preset, playedAudio(s, meta))
+	result := scoring.Score(playback.Until(s, meta.StoppedAtMS), pcm, sampleRate, meta.PlaybackOffsetMS, preset, playedAudio(s, meta))
 	title := meta.SongTitle
 	if title == "" {
 		title = wavPath
 	}
-	printScoreReport(title, result)
+	printScoreReport(title, result, partialLabel(s, meta.StoppedAtMS))
 }
 
 // playedAudio refaz o áudio que tocou durante a gravação, ou retorna nil se os metadados não dizem com
@@ -107,11 +107,24 @@ func loadRecordingMeta(wavPath string) (playback.RecordingMeta, error) {
 	return meta, nil
 }
 
+// partialLabel avisa até onde vale a nota de uma música interrompida em stoppedAtMS; é vazio se ela tocou
+// até o fim.
+func partialLabel(s *model.Song, stoppedAtMS int64) string {
+	if stoppedAtMS <= 0 {
+		return ""
+	}
+	clock := func(ms int64) string { return fmt.Sprintf("%02d:%02d", ms/60000, ms/1000%60) }
+	return fmt.Sprintf("Nota parcial: a música foi parada em %s de %s.", clock(stoppedAtMS), clock(s.TotalDurationMS()))
+}
+
 // printScoreReport imprime o resultado da avaliação no terminal: pontuação final, os três
 // componentes que a compõem, e o detalhamento por nota (sílaba, se coberta, desvio de afinação em
 // cents e desvio de onset em ms).
-func printScoreReport(title string, result scoring.Result) {
+func printScoreReport(title string, result scoring.Result, partial string) {
 	fmt.Printf("\n%s — nível %s\n", title, result.Preset.Name)
+	if partial != "" {
+		fmt.Println(partial)
+	}
 	switch result.Verdict() {
 	case scoring.VerdictNoMelody:
 		fmt.Println("Esta música não tem a melodia cadastrada, então não dá para avaliar o canto.")
