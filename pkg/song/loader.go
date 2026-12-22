@@ -16,13 +16,27 @@ import (
 // LoadMetadata lê apenas os metadados/cabeçalho de um arquivo .json, .yaml/.yml,
 // .musicxml/.xml ou .mxl
 func LoadMetadata(filePath string) (*SongMetadata, error) {
+	meta, err := loadMetadata(filePath)
+	if err != nil {
+		return nil, err
+	}
+	if !meta.HasLyrics { // as partituras já vêm com a resposta; os outros formatos guardam a letra à parte
+		if s, err := LoadSong(filePath); err == nil {
+			_, meta.HasLyrics = s.FirstLyricMS()
+		}
+	}
+	return meta, nil
+}
+
+func loadMetadata(filePath string) (*SongMetadata, error) {
 	ext := strings.ToLower(filepath.Ext(filePath))
 
 	if s, ok, err := loadScoreFile(filePath, ext); ok {
 		if err != nil || s.Title == "" {
 			return nil, fmt.Errorf("formato de música ou metadados inválidos em: %s", filePath)
 		}
-		return &SongMetadata{FilePath: filePath, Title: s.Title, Artist: s.Artist, BPM: s.BPM, Key: s.Key}, nil
+		_, hasLyrics := s.FirstLyricMS()
+		return &SongMetadata{FilePath: filePath, Title: s.Title, Artist: s.Artist, BPM: s.BPM, Key: s.Key, HasLyrics: hasLyrics}, nil
 	}
 
 	data, err := os.ReadFile(filePath)

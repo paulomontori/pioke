@@ -237,7 +237,7 @@ func (s *Session) Stop() {
 		s.eng.Stop()
 		s.synth.Stop()
 		<-s.done
-		if s.discard || !s.HasSinging() {
+		if s.discard || stoppedBeforeSinging(s.song, s.stoppedAtMS) {
 			if s.mic != nil {
 				s.mic.Stop() // não há canto que valha guardar
 			}
@@ -253,8 +253,8 @@ func (s *Session) Discard() {
 	s.Stop()
 }
 
-// Recording retorna o canto gravado, ou nil se não houve gravação ou se não há o que avaliar (ver
-// HasSinging). Numa música interrompida, vale o que foi cantado até ali. Só vale depois de Stop.
+// Recording retorna o canto a avaliar, ou nil se não houve gravação ou se não há o que avaliar (ver
+// HasSinging; o arquivo de uma música sem letra é salvo mesmo assim). Numa música interrompida, vale o que foi cantado até ali. Só vale depois de Stop.
 func (s *Session) Recording() *Recording {
 	if !s.HasSinging() {
 		return nil
@@ -262,9 +262,17 @@ func (s *Session) Recording() *Recording {
 	return s.recording
 }
 
-// HasSinging informa se a música chegou a passar por alguma nota da melodia antes de ser interrompida.
+// Scorable informa se a música vale nota: só as que têm letra para cantar.
+func Scorable(s *model.Song) bool {
+	_, ok := s.FirstLyricMS()
+	return ok
+}
+
+// HasSinging informa se a música vale nota (ver Scorable) e chegou a passar por alguma nota da melodia antes de ser interrompida.
 // Só vale depois de Stop.
-func (s *Session) HasSinging() bool { return !stoppedBeforeSinging(s.song, s.stoppedAtMS) }
+func (s *Session) HasSinging() bool {
+	return Scorable(s.song) && !stoppedBeforeSinging(s.song, s.stoppedAtMS)
+}
 
 // Start inicia a reprodução de pcm (ver Render) + motor de sincronização (e, opcionalmente, a
 // captura do microfone) sem bloquear: os eventos do motor são encaminhados para

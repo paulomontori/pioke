@@ -121,6 +121,8 @@ func (a *App) Run() error {
 
 		Transpose: a.opts.Transpose,
 		Speed:     a.opts.Speed,
+
+		LyricsOnly: a.profile.Preferences != nil && a.profile.Preferences.LyricsOnly,
 	})
 	a.sel.best = a.profile.Best
 
@@ -158,6 +160,7 @@ func (a *App) savePreferences() {
 	s := a.sel.Settings()
 	a.profile.Preferences = &profile.Preferences{
 		Timbre: string(s.Timbre), GuideVolume: s.Guide, Record: s.Record, Level: s.Preset.Name, Volume: a.volume,
+		LyricsOnly: s.LyricsOnly,
 	}
 	if err := a.profile.Save(); err != nil {
 		log.Printf("aviso: %v", err)
@@ -308,8 +311,12 @@ func (a *App) updateLoading() {
 		a.player.DisplayHeader(loaded.song)
 		a.session = playback.Start(loaded.song, a.player, loaded.pcm, loaded.opts)
 		a.session.SetVolume(a.volume)
-		if a.session.HasMic() {
+		switch {
+		case !a.session.HasMic():
+		case playback.Scorable(loaded.song):
 			a.player.ShowNotes()
+		default:
+			a.player.ShowMessage("Música sem letra: grava sua voz, mas não vale nota")
 		}
 		a.loadCh = nil
 		a.state = screenPlayback

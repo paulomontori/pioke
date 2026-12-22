@@ -17,6 +17,8 @@ type SongMetadata struct {
 	Artist   string `json:"artist" yaml:"artist"`
 	BPM      int    `json:"bpm" yaml:"bpm"`
 	Key      string `json:"key" yaml:"key"`
+
+	HasLyrics bool `json:"-" yaml:"-"` // tem letra para cantar, e não só melodia ou cifras
 }
 
 // Library gerencia o diretório de músicas e sua listagem

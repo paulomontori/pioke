@@ -131,3 +131,31 @@ func TestLoadSongRejectsInvalidTimestamp(t *testing.T) {
 		t.Error("esperava erro para timestamp inválido")
 	}
 }
+
+func TestMetadataKnowsIfThereAreLyrics(t *testing.T) {
+	dir := t.TempDir()
+	score := func(lyric string) string {
+		return `<score-partwise><work><work-title>T</work-title></work><part-list><score-part id="P"><part-name>Voz</part-name></score-part></part-list>
+			<part id="P"><measure><attributes><divisions>1</divisions></attributes><note><pitch><step>C</step><octave>4</octave></pitch><duration>4</duration>` + lyric + `</note></measure></part></score-partwise>`
+	}
+	for name, tc := range map[string]struct {
+		content string
+		want    bool
+	}{
+		"cantada.musicxml":      {score(`<lyric><text>lá</text></lyric>`), true},
+		"instrumental.musicxml": {score(""), false},
+		"cantada.yaml":          {"title: T\nartist: A\nbpm: 100\ntimeline:\n  - {timestamp: \"00:00.00\", lyric: \"[INTRO]\", chord: C}\n  - {timestamp: \"00:02.00\", lyric: \"lá\", chord: G}\n", true},
+		"cifra.yaml":            {"title: T\nartist: A\nbpm: 100\ntimeline:\n  - {timestamp: \"00:00.00\", lyric: \"[INTRO]\", chord: C}\n  - {timestamp: \"00:02.00\", chord: G}\n", false},
+	} {
+		path := filepath.Join(dir, name)
+		if err := os.WriteFile(path, []byte(tc.content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := LoadSong(path); err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if meta, err := LoadMetadata(path); err != nil || meta.HasLyrics != tc.want {
+			t.Errorf("%s: %+v, %v", name, meta, err)
+		}
+	}
+}

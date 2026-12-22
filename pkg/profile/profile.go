@@ -21,6 +21,7 @@ type Preferences struct {
 	Record      bool   `json:"record"`
 	Level       string `json:"level"`
 	Volume      int    `json:"volume"`
+	LyricsOnly  bool   `json:"lyrics_only"` // a lista só mostra músicas com letra
 }
 
 // Profile é o conteúdo do arquivo.

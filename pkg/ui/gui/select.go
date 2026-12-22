@@ -44,7 +44,7 @@ var visibleRows = (selectListBottom - selectListStartY) / rowHeight
 // OK muda a opção em foco e descer volta à lista. Na lista, ▶ leva ao botão de exportar da música. A navegação é mantida separada da leitura de input
 // do Ebiten (Update) para poder ser testada sem um game loop rodando.
 type SelectScreen struct {
-	all    []song.SongMetadata // a biblioteca inteira; items são as que combinam com query
+	all    []song.SongMetadata // a biblioteca inteira; items são as que passam pelos filtros
 	query  string
 	items  []song.SongMetadata
 	labels []string // "Título · Artista", já truncado pra largura da tela
@@ -92,11 +92,20 @@ func (s *SelectScreen) SetQuery(query string) {
 		query = string(r[:maxQuery])
 	}
 	s.query = query
-	words := strings.Fields(plain(query))
+	s.filter()
+	s.selected, s.scrollOffset, s.exportFocused = 0, 0, false
+}
+
+// filter refaz a lista com a busca e as opções atuais.
+func (s *SelectScreen) filter() {
+	words := strings.Fields(plain(s.query))
 
 	maxLabelWidth := float64(exportX - sidePadding - 160)
 	s.items, s.labels = nil, nil
 	for _, item := range s.all {
+		if s.settings.LyricsOnly && !item.HasLyrics {
+			continue
+		}
 		label := buildSongLabel(item)
 		searchable := plain(label)
 		if slices.ContainsFunc(words, func(w string) bool { return !strings.Contains(searchable, w) }) {
@@ -105,7 +114,23 @@ func (s *SelectScreen) SetQuery(query string) {
 		s.items = append(s.items, item)
 		s.labels = append(s.labels, truncateToWidth(label, s.fonts.Preview, maxLabelWidth))
 	}
+}
+
+// setOption muda a opção i e, se ela afeta a lista, a refaz, mantendo a música selecionada se ela continuar
+// lá.
+func (s *SelectScreen) setOption(i, step int) {
+	before := s.settings.LyricsOnly
+	options[i].change(&s.settings, step)
+	if s.settings.LyricsOnly == before {
+		return
+	}
+	current := s.Confirm()
+	s.filter()
 	s.selected, s.scrollOffset, s.exportFocused = 0, 0, false
+	if current != nil {
+		s.selected = max(slices.IndexFunc(s.items, func(m song.SongMetadata) bool { return m.FilePath == current.FilePath }), 0)
+		s.ensureSelectedVisible()
+	}
 }
 
 // plain tira acentos e maiúsculas, para a busca.
@@ -270,9 +295,9 @@ func (s *SelectScreen) Navigate(key navKey) action {
 	case navRight:
 		s.focusedOption = min(s.focusedOption+1, len(options)-1)
 	case navConfirm:
-		options[s.focusedOption].change(&s.settings, 1)
+		s.setOption(s.focusedOption, 1)
 	case navPrevious:
-		options[s.focusedOption].change(&s.settings, -1)
+		s.setOption(s.focusedOption, -1)
 	case navDown, navBack:
 		s.focusedOption = -1
 	}
@@ -304,7 +329,7 @@ func (s *SelectScreen) PointAt(x, y int, clicked bool) action {
 	if i := optionAt(x, y); i >= 0 {
 		s.focusedOption = i
 		if clicked {
-			options[i].change(&s.settings, 1)
+			s.setOption(i, 1)
 		}
 		return actionNone
 	}
@@ -386,16 +411,27 @@ func (s *SelectScreen) drawHeader(screen *ebiten.Image) {
 
 	textX := float64(sidePadding + logoDisplayWidth + 20)
 	drawTextAt(screen, "PioKe", s.fonts.Line, ColorSung, textX, selectHeaderY, text.AlignStart, text.AlignStart)
-	subtitle, col := "Escolha uma música", ColorHeader
+	drawTextAt(screen, songCount(len(s.items)), s.fonts.Header, ColorHeader, textX, selectHeaderY+52, text.AlignStart, text.AlignStart)
 	if s.query != "" {
-		subtitle, col = tailToWidth("Busca: "+s.query+"_", s.fonts.Header, float64(optionX(0))-textX-10), ColorCurrent
+		query := tailToWidth("Busca: "+s.query+"_", s.fonts.Header, screenWidth-2*sidePadding)
+		drawTextAt(screen, query, s.fonts.Header, ColorCurrent, sidePadding, selectListStartY-28, text.AlignStart, text.AlignStart)
 	}
-	drawTextAt(screen, subtitle, s.fonts.Header, col, textX, selectHeaderY+52, text.AlignStart, text.AlignStart)
+}
+
+func songCount(n int) string {
+	if n == 1 {
+		return "1 música"
+	}
+	return fmt.Sprintf("%d músicas", n)
 }
 
 func (s *SelectScreen) drawList(screen *ebiten.Image) {
 	if len(s.items) == 0 {
-		drawTextAt(screen, "Nenhuma música encontrada.", s.fonts.Preview, ColorUpcoming, sidePadding, selectListStartY, text.AlignStart, text.AlignStart)
+		msg := "Nenhuma música encontrada."
+		if s.settings.LyricsOnly {
+			msg = "Nenhuma música com letra encontrada. Para ver as outras, mude a opção MÚSICAS."
+		}
+		drawTextAt(screen, msg, s.fonts.Preview, ColorUpcoming, sidePadding, selectListStartY, text.AlignStart, text.AlignStart)
 		return
 	}
 
