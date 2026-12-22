@@ -339,3 +339,17 @@ func TestSearch(t *testing.T) {
 		t.Error("Esc deveria limpar a busca")
 	}
 }
+
+func TestChangeOptionDuringSong(t *testing.T) {
+	s := newTestSelectScreen(testItems())
+	if got := s.changeOption(optionTone, -1); got != "TOM -1" || s.Settings().Transpose != -1 {
+		t.Errorf("tom: %q, %+v", got, s.Settings())
+	}
+	s.changeOption(optionTone, 1)
+	if got := s.changeOption(optionTone, 1); got != "TOM +1" {
+		t.Errorf("tom: %q", got)
+	}
+	if got := s.changeOption(optionSpeed, -1); got != "VELOCIDADE 90%" || s.Settings().Speed != 90 {
+		t.Errorf("velocidade: %q, %+v", got, s.Settings())
+	}
+}

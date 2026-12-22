@@ -80,6 +80,12 @@ func guideIndex(volume int) int {
 	}
 }
 
+// Opções que também podem mudar com a música tocando.
+const (
+	optionTone  = "TOM"
+	optionSpeed = "VELOCIDADE"
+)
+
 // option é um ajuste da barra de opções: como mostrar o valor atual e mudar para o próximo (step 1) ou o
 // anterior (step -1), dando a volta nas pontas.
 type option struct {
@@ -93,7 +99,7 @@ type option struct {
 
 var options = []option{
 	{
-		label: "TOM",
+		label: optionTone,
 		width: 112,
 		value: func(s Settings) string {
 			if s.Transpose == 0 {
@@ -111,7 +117,7 @@ var options = []option{
 		},
 	},
 	{
-		label:  "VELOCIDADE",
+		label:  optionSpeed,
 		width:  134,
 		value:  func(s Settings) string { return fmt.Sprintf("%d%%", s.Speed) },
 		change: func(s *Settings, step int) { s.Speed = nextSpeed(s.Speed, step) },

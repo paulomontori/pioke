@@ -28,7 +28,10 @@ COMO USAR
   Enter          tocar ou mudar a opção
   Digitar        buscar pelo título ou artista
   Espaço         pausar
-  Cima, baixo    volume, durante a música
+  Durante a música:
+    Cima, baixo        volume
+    Esquerda, direita  tom (a música recomeça)
+    - e +              velocidade (a música recomeça)
   Esc            parar ou voltar
   F11            tela cheia
 

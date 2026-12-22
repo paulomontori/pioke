@@ -153,7 +153,9 @@ Partituras no formato `.mscz` podem ser exportadas para MusicXML pelo [MuseScore
 
 ### Durante a música
 
+* Se a letra começa nos 3 primeiros segundos, a música espera uma contagem de 3, 2, 1, já com a letra na tela. Cada número tem uma batida de baqueta, também na volta da pausa.
 * **Espaço** (ou `P`): pausa. Ao apertar de novo, uma contagem de 3 segundos aparece na tela e a música continua do mesmo ponto; apertar durante a contagem cancela a volta. Na janela gráfica, **Enter** também funciona, para controles remotos. A gravação do microfone pausa junto e segue alinhada com a música.
+* **← →** na janela gráfica: tom. **- +**: velocidade. A música recomeça do início com a mudança.
 * **↑ ↓** na janela gráfica: volume.
 * **q** no terminal ou **Esc** na janela gráfica: encerra a música. Com "Dar nota" ligada, mostra a nota do que foi cantado até ali.
 

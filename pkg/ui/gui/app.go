@@ -7,6 +7,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"slices"
 
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/inpututil"
@@ -56,6 +57,7 @@ type App struct {
 	given    map[string]bool // flags da linha de comando, que valem mais que as preferências salvas
 	songFile string          // música tocando
 	ticks    int
+	restart  int // quadros até a música recomeçar com o novo tom ou velocidade; 0 = nada a fazer
 
 	session *playback.Session // nil fora da tela de reprodução
 }
@@ -272,6 +274,7 @@ func (a *App) updateExporting() {
 func (a *App) startLoading(filePath string) {
 	opts := a.sel.Settings().apply(a.opts)
 	opts.SongFile = filePath
+	opts.LeadIn = true
 	a.songFile = filePath
 	a.savePreferences() // já aqui, para não perder se o programa for encerrado à força
 	// Com buffer: se a pessoa cancelar, ninguém lê o resultado e a goroutine ainda termina.
@@ -340,12 +343,46 @@ func (a *App) updatePlayback() {
 		a.changeVolume(-volumeStep)
 	}
 
+	for _, c := range []struct {
+		keys   []ebiten.Key
+		option string
+		step   int
+	}{
+		{[]ebiten.Key{ebiten.KeyRight}, optionTone, 1},
+		{[]ebiten.Key{ebiten.KeyLeft}, optionTone, -1},
+		{[]ebiten.Key{ebiten.KeyEqual, ebiten.KeyNumpadAdd}, optionSpeed, 1},
+		{[]ebiten.Key{ebiten.KeyMinus, ebiten.KeyNumpadSubtract}, optionSpeed, -1},
+	} {
+		if slices.ContainsFunc(c.keys, inpututil.IsKeyJustPressed) {
+			a.player.ShowMessage(a.sel.changeOption(c.option, c.step) + " (a música vai recomeçar)")
+			a.restart = restartDelayTicks
+		}
+	}
+	if a.restart > 0 {
+		if a.restart--; a.restart == 0 {
+			a.restartSong()
+			return
+		}
+	}
+
 	select {
 	case <-a.session.Done():
 		a.finishSong()
 		return
 	default:
 	}
+}
+
+// restartDelayTicks é a espera (cerca de 1s) para a pessoa terminar de escolher o tom ou a velocidade antes
+// de a música recomeçar.
+const restartDelayTicks = 60
+
+// restartSong recomeça a música com as opções atuais. O que já foi cantado, em outro tom ou velocidade, não
+// vale nota.
+func (a *App) restartSong() {
+	a.session.Discard()
+	a.session = nil
+	a.startLoading(a.songFile)
 }
 
 const volumeStep = 10
@@ -422,6 +459,7 @@ func (a *App) backToSelect() {
 		close(a.export.cancelled)
 		a.export = nil
 	}
+	a.restart = 0
 	a.scoreCh = nil
 	a.result = nil
 	a.loadCh = nil // um carregamento em andamento é descartado

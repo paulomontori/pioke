@@ -111,3 +111,13 @@ func TestGuideVolumeChangesOnlyTheGuide(t *testing.T) {
 		}
 	}
 }
+
+func TestCountClickIsShortAndLoud(t *testing.T) {
+	pcm := CountClick()
+	if ms := len(pcm) * 1000 / (SampleRate * ChannelCount * BytesPerSample); ms > 900 {
+		t.Errorf("a batida dura %dms e passaria por cima da seguinte", ms)
+	}
+	if start, rest := levelBetween(pcm, 0, 60), levelBetween(pcm, 300, 500); start < 1500 || rest > start/5 {
+		t.Errorf("nível %.0f no começo e %.0f depois: deveria ser uma batida seca", start, rest)
+	}
+}

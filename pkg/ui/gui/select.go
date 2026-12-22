@@ -192,6 +192,17 @@ func (s *SelectScreen) Confirm() *song.SongMetadata {
 // Settings retorna as escolhas atuais.
 func (s *SelectScreen) Settings() Settings { return s.settings }
 
+// changeOption muda a opção com o rótulo informado e descreve o novo valor (ex: "TOM +2").
+func (s *SelectScreen) changeOption(label string, step int) string {
+	for _, opt := range options {
+		if opt.label == label {
+			opt.change(&s.settings, step)
+			return label + " " + opt.value(s.settings)
+		}
+	}
+	return ""
+}
+
 // navKey é um comando de navegação, comum ao teclado e aos controles remotos.
 type navKey int
 
