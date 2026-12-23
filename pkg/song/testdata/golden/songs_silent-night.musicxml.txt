@@ -1,0 +1,16 @@
+lista: "Silent Night (Noite Feliz)", "Franz Xaver Gruber", 84 BPM, tom "Bb", com letra: true
+música: "Silent Night (Noite Feliz)", "Franz Xaver Gruber", 84 BPM, tom "Bb", compasso "3/4"
+duração: 51429 ms
+letra: true, em 0 ms
+# cifras
+      0 Bb
+   8571 F7
+  12857 Bb
+  17143 Eb
+  21429 Bb
+  25714 Eb
+  30000 Bb
+  34286 F7
+  38571 Bb
+  45000 F7
+  47143 Bb

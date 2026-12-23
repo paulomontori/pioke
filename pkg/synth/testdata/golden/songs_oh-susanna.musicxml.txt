@@ -1,0 +1,477 @@
+# real: melodia
+      0     158 tecla 62 vel 100 programa 72
+    158     316 tecla 64 vel 100 programa 72
+    316     632 tecla 66 vel 100 programa 72
+    632     947 tecla 69 vel 100 programa 72
+    947    1421 tecla 69 vel 100 programa 72
+   1421    1579 tecla 71 vel 100 programa 72
+   1579    1895 tecla 69 vel 100 programa 72
+   1895    2211 tecla 66 vel 100 programa 72
+   2211    2684 tecla 62 vel 100 programa 72
+   2684    2842 tecla 64 vel 100 programa 72
+   2842    3158 tecla 66 vel 100 programa 72
+   3158    3474 tecla 66 vel 100 programa 72
+   3474    3789 tecla 64 vel 100 programa 72
+   3789    4105 tecla 62 vel 100 programa 72
+   4105    5053 tecla 64 vel 100 programa 72
+   5053    5211 tecla 62 vel 100 programa 72
+   5211    5368 tecla 64 vel 100 programa 72
+   5368    5684 tecla 66 vel 100 programa 72
+   5684    6000 tecla 69 vel 100 programa 72
+   6000    6474 tecla 69 vel 100 programa 72
+   6474    6632 tecla 71 vel 100 programa 72
+   6632    6947 tecla 69 vel 100 programa 72
+   6947    7263 tecla 66 vel 100 programa 72
+   7263    7737 tecla 62 vel 100 programa 72
+   7737    7895 tecla 64 vel 100 programa 72
+   7895    8211 tecla 66 vel 100 programa 72
+   8211    8526 tecla 66 vel 100 programa 72
+   8526    8842 tecla 64 vel 100 programa 72
+   8842    9158 tecla 64 vel 100 programa 72
+   9158   10421 tecla 62 vel 100 programa 72
+  10421   11053 tecla 67 vel 100 programa 72
+  11053   11684 tecla 67 vel 100 programa 72
+  11684   12000 tecla 71 vel 100 programa 72
+  12000   12632 tecla 71 vel 100 programa 72
+  12632   12947 tecla 71 vel 100 programa 72
+  12947   13263 tecla 69 vel 100 programa 72
+  13263   13579 tecla 69 vel 100 programa 72
+  13579   13895 tecla 66 vel 100 programa 72
+  13895   14211 tecla 62 vel 100 programa 72
+  14211   15158 tecla 64 vel 100 programa 72
+  15158   15316 tecla 62 vel 100 programa 72
+  15316   15474 tecla 64 vel 100 programa 72
+  15474   15789 tecla 66 vel 100 programa 72
+  15789   16105 tecla 69 vel 100 programa 72
+  16105   16579 tecla 69 vel 100 programa 72
+  16579   16737 tecla 71 vel 100 programa 72
+  16737   17053 tecla 69 vel 100 programa 72
+  17053   17368 tecla 66 vel 100 programa 72
+  17368   17842 tecla 62 vel 100 programa 72
+  17842   18000 tecla 64 vel 100 programa 72
+  18000   18316 tecla 66 vel 100 programa 72
+  18316   18632 tecla 66 vel 100 programa 72
+  18632   18947 tecla 64 vel 100 programa 72
+  18947   19263 tecla 64 vel 100 programa 72
+  19263   20211 tecla 62 vel 100 programa 72
+# real: acompanhamento
+    316     632 tecla 50 vel 80 programa 33
+    632     947 tecla 54 vel 80 programa 25
+    632     947 tecla 57 vel 80 programa 25
+    632     947 tecla 62 vel 80 programa 25
+    947    1263 tecla 50 vel 80 programa 33
+   1263    1579 tecla 54 vel 80 programa 25
+   1263    1579 tecla 57 vel 80 programa 25
+   1263    1579 tecla 62 vel 80 programa 25
+   1579    1895 tecla 50 vel 80 programa 33
+   1895    2211 tecla 54 vel 80 programa 25
+   1895    2211 tecla 57 vel 80 programa 25
+   1895    2211 tecla 62 vel 80 programa 25
+   2211    2526 tecla 50 vel 80 programa 33
+   2526    2842 tecla 54 vel 80 programa 25
+   2526    2842 tecla 57 vel 80 programa 25
+   2526    2842 tecla 62 vel 80 programa 25
+   2842    3158 tecla 50 vel 80 programa 33
+   3158    3474 tecla 54 vel 80 programa 25
+   3158    3474 tecla 57 vel 80 programa 25
+   3158    3474 tecla 62 vel 80 programa 25
+   3474    3789 tecla 50 vel 80 programa 33
+   3789    4105 tecla 54 vel 80 programa 25
+   3789    4105 tecla 57 vel 80 programa 25
+   3789    4105 tecla 62 vel 80 programa 25
+   4105    4421 tecla 45 vel 80 programa 33
+   4421    4737 tecla 52 vel 80 programa 25
+   4421    4737 tecla 55 vel 80 programa 25
+   4421    4737 tecla 57 vel 80 programa 25
+   4421    4737 tecla 61 vel 80 programa 25
+   4737    5053 tecla 45 vel 80 programa 33
+   5053    5368 tecla 52 vel 80 programa 25
+   5053    5368 tecla 55 vel 80 programa 25
+   5053    5368 tecla 57 vel 80 programa 25
+   5053    5368 tecla 61 vel 80 programa 25
+   5368    5684 tecla 50 vel 80 programa 33
+   5684    6000 tecla 54 vel 80 programa 25
+   5684    6000 tecla 57 vel 80 programa 25
+   5684    6000 tecla 62 vel 80 programa 25
+   6000    6316 tecla 50 vel 80 programa 33
+   6316    6632 tecla 54 vel 80 programa 25
+   6316    6632 tecla 57 vel 80 programa 25
+   6316    6632 tecla 62 vel 80 programa 25
+   6632    6947 tecla 50 vel 80 programa 33
+   6947    7263 tecla 54 vel 80 programa 25
+   6947    7263 tecla 57 vel 80 programa 25
+   6947    7263 tecla 62 vel 80 programa 25
+   7263    7579 tecla 50 vel 80 programa 33
+   7579    7895 tecla 54 vel 80 programa 25
+   7579    7895 tecla 57 vel 80 programa 25
+   7579    7895 tecla 62 vel 80 programa 25
+   7895    8211 tecla 50 vel 80 programa 33
+   8211    8526 tecla 54 vel 80 programa 25
+   8211    8526 tecla 57 vel 80 programa 25
+   8211    8526 tecla 62 vel 80 programa 25
+   8526    8842 tecla 45 vel 80 programa 33
+   8842    9158 tecla 52 vel 80 programa 25
+   8842    9158 tecla 55 vel 80 programa 25
+   8842    9158 tecla 57 vel 80 programa 25
+   8842    9158 tecla 61 vel 80 programa 25
+   9158    9474 tecla 50 vel 80 programa 33
+   9474    9789 tecla 54 vel 80 programa 25
+   9474    9789 tecla 57 vel 80 programa 25
+   9474    9789 tecla 62 vel 80 programa 25
+   9789   10105 tecla 50 vel 80 programa 33
+  10105   10421 tecla 54 vel 80 programa 25
+  10105   10421 tecla 57 vel 80 programa 25
+  10105   10421 tecla 62 vel 80 programa 25
+  10421   10737 tecla 43 vel 80 programa 33
+  10737   11053 tecla 55 vel 80 programa 25
+  10737   11053 tecla 59 vel 80 programa 25
+  10737   11053 tecla 62 vel 80 programa 25
+  11053   11368 tecla 43 vel 80 programa 33
+  11368   11684 tecla 55 vel 80 programa 25
+  11368   11684 tecla 59 vel 80 programa 25
+  11368   11684 tecla 62 vel 80 programa 25
+  11684   12000 tecla 43 vel 80 programa 33
+  12000   12316 tecla 55 vel 80 programa 25
+  12000   12316 tecla 59 vel 80 programa 25
+  12000   12316 tecla 62 vel 80 programa 25
+  12316   12632 tecla 43 vel 80 programa 33
+  12632   12947 tecla 55 vel 80 programa 25
+  12632   12947 tecla 59 vel 80 programa 25
+  12632   12947 tecla 62 vel 80 programa 25
+  12947   13263 tecla 50 vel 80 programa 33
+  13263   13579 tecla 54 vel 80 programa 25
+  13263   13579 tecla 57 vel 80 programa 25
+  13263   13579 tecla 62 vel 80 programa 25
+  13579   13895 tecla 50 vel 80 programa 33
+  13895   14211 tecla 54 vel 80 programa 25
+  13895   14211 tecla 57 vel 80 programa 25
+  13895   14211 tecla 62 vel 80 programa 25
+  14211   14526 tecla 45 vel 80 programa 33
+  14526   14842 tecla 52 vel 80 programa 25
+  14526   14842 tecla 55 vel 80 programa 25
+  14526   14842 tecla 57 vel 80 programa 25
+  14526   14842 tecla 61 vel 80 programa 25
+  14842   15158 tecla 45 vel 80 programa 33
+  15158   15474 tecla 52 vel 80 programa 25
+  15158   15474 tecla 55 vel 80 programa 25
+  15158   15474 tecla 57 vel 80 programa 25
+  15158   15474 tecla 61 vel 80 programa 25
+  15474   15789 tecla 50 vel 80 programa 33
+  15789   16105 tecla 54 vel 80 programa 25
+  15789   16105 tecla 57 vel 80 programa 25
+  15789   16105 tecla 62 vel 80 programa 25
+  16105   16421 tecla 50 vel 80 programa 33
+  16421   16737 tecla 54 vel 80 programa 25
+  16421   16737 tecla 57 vel 80 programa 25
+  16421   16737 tecla 62 vel 80 programa 25
+  16737   17053 tecla 50 vel 80 programa 33
+  17053   17368 tecla 54 vel 80 programa 25
+  17053   17368 tecla 57 vel 80 programa 25
+  17053   17368 tecla 62 vel 80 programa 25
+  17368   17684 tecla 50 vel 80 programa 33
+  17684   18000 tecla 54 vel 80 programa 25
+  17684   18000 tecla 57 vel 80 programa 25
+  17684   18000 tecla 62 vel 80 programa 25
+  18000   18316 tecla 50 vel 80 programa 33
+  18316   18632 tecla 54 vel 80 programa 25
+  18316   18632 tecla 57 vel 80 programa 25
+  18316   18632 tecla 62 vel 80 programa 25
+  18632   18947 tecla 45 vel 80 programa 33
+  18947   19263 tecla 52 vel 80 programa 25
+  18947   19263 tecla 55 vel 80 programa 25
+  18947   19263 tecla 57 vel 80 programa 25
+  18947   19263 tecla 61 vel 80 programa 25
+  19263   19579 tecla 50 vel 80 programa 33
+  19579   19895 tecla 54 vel 80 programa 25
+  19579   19895 tecla 57 vel 80 programa 25
+  19579   19895 tecla 62 vel 80 programa 25
+# real: acordes
+    316     947 tecla 62 vel 80 programa 25
+    316     947 tecla 66 vel 80 programa 25
+    316     947 tecla 69 vel 80 programa 25
+    947    1579 tecla 62 vel 80 programa 25
+    947    1579 tecla 66 vel 80 programa 25
+    947    1579 tecla 69 vel 80 programa 25
+   1579    2211 tecla 62 vel 80 programa 25
+   1579    2211 tecla 66 vel 80 programa 25
+   1579    2211 tecla 69 vel 80 programa 25
+   2211    2842 tecla 62 vel 80 programa 25
+   2211    2842 tecla 66 vel 80 programa 25
+   2211    2842 tecla 69 vel 80 programa 25
+   2842    3474 tecla 62 vel 80 programa 25
+   2842    3474 tecla 66 vel 80 programa 25
+   2842    3474 tecla 69 vel 80 programa 25
+   3474    4105 tecla 62 vel 80 programa 25
+   3474    4105 tecla 66 vel 80 programa 25
+   3474    4105 tecla 69 vel 80 programa 25
+   4105    4737 tecla 69 vel 80 programa 25
+   4105    4737 tecla 73 vel 80 programa 25
+   4105    4737 tecla 76 vel 80 programa 25
+   4105    4737 tecla 79 vel 80 programa 25
+   4737    5368 tecla 69 vel 80 programa 25
+   4737    5368 tecla 73 vel 80 programa 25
+   4737    5368 tecla 76 vel 80 programa 25
+   4737    5368 tecla 79 vel 80 programa 25
+   5368    6000 tecla 62 vel 80 programa 25
+   5368    6000 tecla 66 vel 80 programa 25
+   5368    6000 tecla 69 vel 80 programa 25
+   6000    6632 tecla 62 vel 80 programa 25
+   6000    6632 tecla 66 vel 80 programa 25
+   6000    6632 tecla 69 vel 80 programa 25
+   6632    7263 tecla 62 vel 80 programa 25
+   6632    7263 tecla 66 vel 80 programa 25
+   6632    7263 tecla 69 vel 80 programa 25
+   7263    7895 tecla 62 vel 80 programa 25
+   7263    7895 tecla 66 vel 80 programa 25
+   7263    7895 tecla 69 vel 80 programa 25
+   7895    8526 tecla 62 vel 80 programa 25
+   7895    8526 tecla 66 vel 80 programa 25
+   7895    8526 tecla 69 vel 80 programa 25
+   8526    9158 tecla 69 vel 80 programa 25
+   8526    9158 tecla 73 vel 80 programa 25
+   8526    9158 tecla 76 vel 80 programa 25
+   8526    9158 tecla 79 vel 80 programa 25
+   9158    9789 tecla 62 vel 80 programa 25
+   9158    9789 tecla 66 vel 80 programa 25
+   9158    9789 tecla 69 vel 80 programa 25
+   9789   10421 tecla 62 vel 80 programa 25
+   9789   10421 tecla 66 vel 80 programa 25
+   9789   10421 tecla 69 vel 80 programa 25
+  10421   11053 tecla 67 vel 80 programa 25
+  10421   11053 tecla 71 vel 80 programa 25
+  10421   11053 tecla 74 vel 80 programa 25
+  11053   11684 tecla 67 vel 80 programa 25
+  11053   11684 tecla 71 vel 80 programa 25
+  11053   11684 tecla 74 vel 80 programa 25
+  11684   12316 tecla 67 vel 80 programa 25
+  11684   12316 tecla 71 vel 80 programa 25
+  11684   12316 tecla 74 vel 80 programa 25
+  12316   12947 tecla 67 vel 80 programa 25
+  12316   12947 tecla 71 vel 80 programa 25
+  12316   12947 tecla 74 vel 80 programa 25
+  12947   13579 tecla 62 vel 80 programa 25
+  12947   13579 tecla 66 vel 80 programa 25
+  12947   13579 tecla 69 vel 80 programa 25
+  13579   14211 tecla 62 vel 80 programa 25
+  13579   14211 tecla 66 vel 80 programa 25
+  13579   14211 tecla 69 vel 80 programa 25
+  14211   14842 tecla 69 vel 80 programa 25
+  14211   14842 tecla 73 vel 80 programa 25
+  14211   14842 tecla 76 vel 80 programa 25
+  14211   14842 tecla 79 vel 80 programa 25
+  14842   15474 tecla 69 vel 80 programa 25
+  14842   15474 tecla 73 vel 80 programa 25
+  14842   15474 tecla 76 vel 80 programa 25
+  14842   15474 tecla 79 vel 80 programa 25
+  15474   16105 tecla 62 vel 80 programa 25
+  15474   16105 tecla 66 vel 80 programa 25
+  15474   16105 tecla 69 vel 80 programa 25
+  16105   16737 tecla 62 vel 80 programa 25
+  16105   16737 tecla 66 vel 80 programa 25
+  16105   16737 tecla 69 vel 80 programa 25
+  16737   17368 tecla 62 vel 80 programa 25
+  16737   17368 tecla 66 vel 80 programa 25
+  16737   17368 tecla 69 vel 80 programa 25
+  17368   18000 tecla 62 vel 80 programa 25
+  17368   18000 tecla 66 vel 80 programa 25
+  17368   18000 tecla 69 vel 80 programa 25
+  18000   18632 tecla 62 vel 80 programa 25
+  18000   18632 tecla 66 vel 80 programa 25
+  18000   18632 tecla 69 vel 80 programa 25
+  18632   19263 tecla 69 vel 80 programa 25
+  18632   19263 tecla 73 vel 80 programa 25
+  18632   19263 tecla 76 vel 80 programa 25
+  18632   19263 tecla 79 vel 80 programa 25
+  19263   19895 tecla 62 vel 80 programa 25
+  19263   19895 tecla 66 vel 80 programa 25
+  19263   19895 tecla 69 vel 80 programa 25
+  19895   20211 tecla 62 vel 80 programa 25
+  19895   20211 tecla 66 vel 80 programa 25
+  19895   20211 tecla 69 vel 80 programa 25
+# leves: melodia
+      0     158 [293.66]
+    158     316 [329.63]
+    316     632 [369.99]
+    632     947 [440.00]
+    947    1421 [440.00]
+   1421    1579 [493.88]
+   1579    1895 [440.00]
+   1895    2211 [369.99]
+   2211    2684 [293.66]
+   2684    2842 [329.63]
+   2842    3158 [369.99]
+   3158    3474 [369.99]
+   3474    3789 [329.63]
+   3789    4105 [293.66]
+   4105    5053 [329.63]
+   5053    5211 [293.66]
+   5211    5368 [329.63]
+   5368    5684 [369.99]
+   5684    6000 [440.00]
+   6000    6474 [440.00]
+   6474    6632 [493.88]
+   6632    6947 [440.00]
+   6947    7263 [369.99]
+   7263    7737 [293.66]
+   7737    7895 [329.63]
+   7895    8211 [369.99]
+   8211    8526 [369.99]
+   8526    8842 [329.63]
+   8842    9158 [329.63]
+   9158   10421 [293.66]
+  10421   11053 [392.00]
+  11053   11684 [392.00]
+  11684   12000 [493.88]
+  12000   12632 [493.88]
+  12632   12947 [493.88]
+  12947   13263 [440.00]
+  13263   13579 [440.00]
+  13579   13895 [369.99]
+  13895   14211 [293.66]
+  14211   15158 [329.63]
+  15158   15316 [293.66]
+  15316   15474 [329.63]
+  15474   15789 [369.99]
+  15789   16105 [440.00]
+  16105   16579 [440.00]
+  16579   16737 [493.88]
+  16737   17053 [440.00]
+  17053   17368 [369.99]
+  17368   17842 [293.66]
+  17842   18000 [329.63]
+  18000   18316 [369.99]
+  18316   18632 [369.99]
+  18632   18947 [329.63]
+  18947   19263 [329.63]
+  19263   20211 [293.66]
+# leves: acompanhamento
+    316     632 [146.83]
+    632     947 [185.00]
+    632     947 [220.00]
+    632     947 [293.66]
+    947    1263 [146.83]
+   1263    1579 [185.00]
+   1263    1579 [220.00]
+   1263    1579 [293.66]
+   1579    1895 [146.83]
+   1895    2211 [185.00]
+   1895    2211 [220.00]
+   1895    2211 [293.66]
+   2211    2526 [146.83]
+   2526    2842 [185.00]
+   2526    2842 [220.00]
+   2526    2842 [293.66]
+   2842    3158 [146.83]
+   3158    3474 [185.00]
+   3158    3474 [220.00]
+   3158    3474 [293.66]
+   3474    3789 [146.83]
+   3789    4105 [185.00]
+   3789    4105 [220.00]
+   3789    4105 [293.66]
+   4105    4421 [110.00]
+   4421    4737 [164.81]
+   4421    4737 [196.00]
+   4421    4737 [220.00]
+   4421    4737 [277.18]
+   4737    5053 [110.00]
+   5053    5368 [164.81]
+   5053    5368 [196.00]
+   5053    5368 [220.00]
+   5053    5368 [277.18]
+   5368    5684 [146.83]
+   5684    6000 [185.00]
+   5684    6000 [220.00]
+   5684    6000 [293.66]
+   6000    6316 [146.83]
+   6316    6632 [185.00]
+   6316    6632 [220.00]
+   6316    6632 [293.66]
+   6632    6947 [146.83]
+   6947    7263 [185.00]
+   6947    7263 [220.00]
+   6947    7263 [293.66]
+   7263    7579 [146.83]
+   7579    7895 [185.00]
+   7579    7895 [220.00]
+   7579    7895 [293.66]
+   7895    8211 [146.83]
+   8211    8526 [185.00]
+   8211    8526 [220.00]
+   8211    8526 [293.66]
+   8526    8842 [110.00]
+   8842    9158 [164.81]
+   8842    9158 [196.00]
+   8842    9158 [220.00]
+   8842    9158 [277.18]
+   9158    9474 [146.83]
+   9474    9789 [185.00]
+   9474    9789 [220.00]
+   9474    9789 [293.66]
+   9789   10105 [146.83]
+  10105   10421 [185.00]
+  10105   10421 [220.00]
+  10105   10421 [293.66]
+  10421   10737 [98.00]
+  10737   11053 [196.00]
+  10737   11053 [246.94]
+  10737   11053 [293.66]
+  11053   11368 [98.00]
+  11368   11684 [196.00]
+  11368   11684 [246.94]
+  11368   11684 [293.66]
+  11684   12000 [98.00]
+  12000   12316 [196.00]
+  12000   12316 [246.94]
+  12000   12316 [293.66]
+  12316   12632 [98.00]
+  12632   12947 [196.00]
+  12632   12947 [246.94]
+  12632   12947 [293.66]
+  12947   13263 [146.83]
+  13263   13579 [185.00]
+  13263   13579 [220.00]
+  13263   13579 [293.66]
+  13579   13895 [146.83]
+  13895   14211 [185.00]
+  13895   14211 [220.00]
+  13895   14211 [293.66]
+  14211   14526 [110.00]
+  14526   14842 [164.81]
+  14526   14842 [196.00]
+  14526   14842 [220.00]
+  14526   14842 [277.18]
+  14842   15158 [110.00]
+  15158   15474 [164.81]
+  15158   15474 [196.00]
+  15158   15474 [220.00]
+  15158   15474 [277.18]
+  15474   15789 [146.83]
+  15789   16105 [185.00]
+  15789   16105 [220.00]
+  15789   16105 [293.66]
+  16105   16421 [146.83]
+  16421   16737 [185.00]
+  16421   16737 [220.00]
+  16421   16737 [293.66]
+  16737   17053 [146.83]
+  17053   17368 [185.00]
+  17053   17368 [220.00]
+  17053   17368 [293.66]
+  17368   17684 [146.83]
+  17684   18000 [185.00]
+  17684   18000 [220.00]
+  17684   18000 [293.66]
+  18000   18316 [146.83]
+  18316   18632 [185.00]
+  18316   18632 [220.00]
+  18316   18632 [293.66]
+  18632   18947 [110.00]
+  18947   19263 [164.81]
+  18947   19263 [196.00]
+  18947   19263 [220.00]
+  18947   19263 [277.18]
+  19263   19579 [146.83]
+  19579   19895 [185.00]
+  19579   19895 [220.00]
+  19579   19895 [293.66]

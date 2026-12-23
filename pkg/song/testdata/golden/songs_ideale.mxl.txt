@@ -1,0 +1,5 @@
+lista: "Ideale", "Francesco Paolo Tosti", 58 BPM, tom "A", com letra: true
+música: "Ideale", "Francesco Paolo Tosti", 58 BPM, tom "A", compasso "4/4"
+duração: 173793 ms
+letra: true, em 19138 ms
+# cifras

@@ -1,0 +1,82 @@
+# real: melodia
+      0     300 tecla 67 vel 100 programa 72
+    300     600 tecla 67 vel 100 programa 72
+    600    1200 tecla 69 vel 100 programa 72
+   1200    1800 tecla 67 vel 100 programa 72
+   1800    2400 tecla 72 vel 100 programa 72
+   2400    3600 tecla 71 vel 100 programa 72
+   3600    3900 tecla 67 vel 100 programa 72
+   3900    4200 tecla 67 vel 100 programa 72
+   4200    4800 tecla 69 vel 100 programa 72
+   4800    5400 tecla 67 vel 100 programa 72
+   5400    6000 tecla 74 vel 100 programa 72
+   6000    6600 tecla 72 vel 100 programa 72
+   6600    7200 tecla 72 vel 100 programa 72
+   7200    7500 tecla 67 vel 100 programa 72
+   7500    7800 tecla 67 vel 100 programa 72
+   7800    8400 tecla 79 vel 100 programa 72
+   8400    9000 tecla 76 vel 100 programa 72
+   9000    9600 tecla 72 vel 100 programa 72
+   9600   10200 tecla 71 vel 100 programa 72
+  10200   12000 tecla 69 vel 100 programa 72
+  12000   12300 tecla 77 vel 100 programa 72
+  12300   12600 tecla 77 vel 100 programa 72
+  12600   13200 tecla 76 vel 100 programa 72
+  13200   13800 tecla 72 vel 100 programa 72
+  13800   14400 tecla 74 vel 100 programa 72
+  14400   15000 tecla 72 vel 100 programa 72
+  15000   16800 tecla 72 vel 100 programa 72
+# real: acompanhamento
+
+# real: acordes
+      0    3600 tecla 60 vel 80 programa 25
+      0    3600 tecla 64 vel 80 programa 25
+      0    3600 tecla 67 vel 80 programa 25
+   3600    7200 tecla 67 vel 80 programa 25
+   3600    7200 tecla 71 vel 80 programa 25
+   3600    7200 tecla 74 vel 80 programa 25
+   7200    9600 tecla 60 vel 80 programa 25
+   7200    9600 tecla 64 vel 80 programa 25
+   7200    9600 tecla 67 vel 80 programa 25
+   9600   12000 tecla 53 vel 80 programa 25
+   9600   12000 tecla 57 vel 80 programa 25
+   9600   12000 tecla 60 vel 80 programa 25
+  12000   13800 tecla 60 vel 80 programa 25
+  12000   13800 tecla 64 vel 80 programa 25
+  12000   13800 tecla 67 vel 80 programa 25
+  13800   15000 tecla 67 vel 80 programa 25
+  13800   15000 tecla 71 vel 80 programa 25
+  13800   15000 tecla 74 vel 80 programa 25
+  15000   16800 tecla 60 vel 80 programa 25
+  15000   16800 tecla 64 vel 80 programa 25
+  15000   16800 tecla 67 vel 80 programa 25
+# leves: melodia
+      0     300 [392.00]
+    300     600 [392.00]
+    600    1200 [440.00]
+   1200    1800 [392.00]
+   1800    2400 [523.25]
+   2400    3600 [493.88]
+   3600    3900 [392.00]
+   3900    4200 [392.00]
+   4200    4800 [440.00]
+   4800    5400 [392.00]
+   5400    6000 [587.33]
+   6000    6600 [523.25]
+   6600    7200 [523.25]
+   7200    7500 [392.00]
+   7500    7800 [392.00]
+   7800    8400 [783.99]
+   8400    9000 [659.26]
+   9000    9600 [523.25]
+   9600   10200 [493.88]
+  10200   12000 [440.00]
+  12000   12300 [698.46]
+  12300   12600 [698.46]
+  12600   13200 [659.26]
+  13200   13800 [523.25]
+  13800   14400 [587.33]
+  14400   15000 [523.25]
+  15000   16800 [523.25]
+# leves: acompanhamento
+

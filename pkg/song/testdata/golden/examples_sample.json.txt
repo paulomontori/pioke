@@ -1,0 +1,7 @@
+lista: "Evidências", "Chitãozinho & Xororó", 100 BPM, tom "E", com letra: true
+música: "Evidências", "Chitãozinho & Xororó", 100 BPM, tom "E", compasso "4/4"
+duração: 15700 ms
+letra: true, em 12500 ms
+# cifras
+  12500 E
+  13700 G#m

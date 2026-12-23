@@ -1,0 +1,788 @@
+# real: melodia
+      0     326 tecla 64 vel 100 programa 72
+    326     652 tecla 67 vel 100 programa 72
+    652     978 tecla 67 vel 100 programa 72
+    978    1304 tecla 65 vel 100 programa 72
+   1304    1630 tecla 65 vel 100 programa 72
+   1630    1957 tecla 69 vel 100 programa 72
+   1957    2283 tecla 69 vel 100 programa 72
+   2283    3261 tecla 67 vel 100 programa 72
+   3261    3587 tecla 64 vel 100 programa 72
+   3587    3913 tecla 67 vel 100 programa 72
+   3913    4239 tecla 67 vel 100 programa 72
+   4239    4565 tecla 65 vel 100 programa 72
+   4565    4891 tecla 62 vel 100 programa 72
+   4891    5217 tecla 65 vel 100 programa 72
+   5217    5543 tecla 65 vel 100 programa 72
+   5543    6522 tecla 64 vel 100 programa 72
+   6522    6848 tecla 64 vel 100 programa 72
+   6848    7174 tecla 67 vel 100 programa 72
+   7174    7500 tecla 67 vel 100 programa 72
+   7500    7826 tecla 65 vel 100 programa 72
+   7826    8152 tecla 65 vel 100 programa 72
+   8152    8478 tecla 69 vel 100 programa 72
+   8478    8804 tecla 69 vel 100 programa 72
+   8804    9783 tecla 67 vel 100 programa 72
+   9783   10109 tecla 64 vel 100 programa 72
+  10109   10435 tecla 67 vel 100 programa 72
+  10435   10761 tecla 67 vel 100 programa 72
+  10761   11087 tecla 65 vel 100 programa 72
+  11087   11413 tecla 62 vel 100 programa 72
+  11413   11739 tecla 65 vel 100 programa 72
+  11739   12065 tecla 65 vel 100 programa 72
+  12065   13043 tecla 64 vel 100 programa 72
+  13043   13370 tecla 72 vel 100 programa 72
+  13370   13696 tecla 72 vel 100 programa 72
+  13696   14022 tecla 69 vel 100 programa 72
+  14022   14348 tecla 71 vel 100 programa 72
+  14348   15000 tecla 72 vel 100 programa 72
+  15000   15326 tecla 71 vel 100 programa 72
+  15326   15652 tecla 69 vel 100 programa 72
+  15652   16957 tecla 67 vel 100 programa 72
+  16957   17283 tecla 72 vel 100 programa 72
+  17283   17609 tecla 72 vel 100 programa 72
+  17609   17935 tecla 69 vel 100 programa 72
+  17935   18261 tecla 71 vel 100 programa 72
+  18261   18913 tecla 72 vel 100 programa 72
+  18913   19239 tecla 71 vel 100 programa 72
+  19239   19565 tecla 69 vel 100 programa 72
+  19565   20870 tecla 67 vel 100 programa 72
+  20870   21196 tecla 64 vel 100 programa 72
+  21196   21522 tecla 67 vel 100 programa 72
+  21522   21848 tecla 67 vel 100 programa 72
+  21848   22174 tecla 65 vel 100 programa 72
+  22174   22500 tecla 65 vel 100 programa 72
+  22500   22826 tecla 69 vel 100 programa 72
+  22826   23152 tecla 69 vel 100 programa 72
+  23152   24130 tecla 67 vel 100 programa 72
+  24130   24457 tecla 64 vel 100 programa 72
+  24457   24783 tecla 67 vel 100 programa 72
+  24783   25109 tecla 67 vel 100 programa 72
+  25109   25435 tecla 65 vel 100 programa 72
+  25435   25761 tecla 62 vel 100 programa 72
+  25761   26087 tecla 65 vel 100 programa 72
+  26087   26413 tecla 65 vel 100 programa 72
+  26413   27391 tecla 64 vel 100 programa 72
+  27391   27717 tecla 64 vel 100 programa 72
+  27717   28043 tecla 67 vel 100 programa 72
+  28043   28370 tecla 67 vel 100 programa 72
+  28370   28696 tecla 65 vel 100 programa 72
+  28696   29022 tecla 65 vel 100 programa 72
+  29022   29348 tecla 69 vel 100 programa 72
+  29348   29674 tecla 69 vel 100 programa 72
+  29674   30652 tecla 67 vel 100 programa 72
+  30652   30978 tecla 64 vel 100 programa 72
+  30978   31304 tecla 67 vel 100 programa 72
+  31304   31630 tecla 67 vel 100 programa 72
+  31630   31957 tecla 65 vel 100 programa 72
+  31957   32283 tecla 62 vel 100 programa 72
+  32283   32609 tecla 64 vel 100 programa 72
+  32609   32935 tecla 60 vel 100 programa 72
+  32935   33913 tecla 60 vel 100 programa 72
+# real: acompanhamento
+      0     163 tecla 80 vel 80 percussão
+    163     326 tecla 80 vel 80 percussão
+    326     489 tecla 37 vel 80 percussão
+    326     489 tecla 81 vel 80 percussão
+    489     652 tecla 37 vel 80 percussão
+    489     652 tecla 80 vel 80 percussão
+    652     815 tecla 80 vel 80 percussão
+    652     978 tecla 36 vel 94 percussão
+    652    1304 tecla 41 vel 80 programa 33
+    815     978 tecla 80 vel 80 percussão
+    978    1141 tecla 37 vel 80 percussão
+    978    1141 tecla 81 vel 80 percussão
+   1141    1304 tecla 80 vel 80 percussão
+   1141    1467 tecla 36 vel 80 percussão
+   1304    1467 tecla 80 vel 80 percussão
+   1304    1957 tecla 53 vel 80 programa 25
+   1304    1957 tecla 57 vel 80 programa 25
+   1304    1957 tecla 60 vel 80 programa 25
+   1467    1630 tecla 80 vel 80 percussão
+   1467    1793 tecla 37 vel 80 percussão
+   1630    1793 tecla 81 vel 80 percussão
+   1793    1957 tecla 37 vel 80 percussão
+   1793    1957 tecla 80 vel 80 percussão
+   1957    2120 tecla 80 vel 80 percussão
+   1957    2283 tecla 36 vel 94 percussão
+   1957    2609 tecla 48 vel 80 programa 33
+   2120    2283 tecla 80 vel 80 percussão
+   2283    2446 tecla 37 vel 80 percussão
+   2283    2446 tecla 81 vel 80 percussão
+   2446    2609 tecla 80 vel 80 percussão
+   2446    2772 tecla 36 vel 80 percussão
+   2609    2772 tecla 80 vel 80 percussão
+   2609    3261 tecla 52 vel 80 programa 25
+   2609    3261 tecla 55 vel 80 programa 25
+   2609    3261 tecla 60 vel 80 programa 25
+   2772    2935 tecla 80 vel 80 percussão
+   2772    3098 tecla 37 vel 80 percussão
+   2935    3098 tecla 81 vel 80 percussão
+   3098    3261 tecla 37 vel 80 percussão
+   3098    3261 tecla 80 vel 80 percussão
+   3261    3424 tecla 80 vel 80 percussão
+   3261    3587 tecla 36 vel 94 percussão
+   3261    3913 tecla 48 vel 80 programa 33
+   3424    3587 tecla 80 vel 80 percussão
+   3587    3750 tecla 37 vel 80 percussão
+   3587    3750 tecla 81 vel 80 percussão
+   3750    3913 tecla 80 vel 80 percussão
+   3750    4076 tecla 36 vel 80 percussão
+   3913    4076 tecla 80 vel 80 percussão
+   3913    4565 tecla 52 vel 80 programa 25
+   3913    4565 tecla 55 vel 80 programa 25
+   3913    4565 tecla 60 vel 80 programa 25
+   4076    4239 tecla 80 vel 80 percussão
+   4076    4402 tecla 37 vel 80 percussão
+   4239    4402 tecla 81 vel 80 percussão
+   4402    4565 tecla 37 vel 80 percussão
+   4402    4565 tecla 80 vel 80 percussão
+   4565    4728 tecla 80 vel 80 percussão
+   4565    4891 tecla 36 vel 94 percussão
+   4565    5217 tecla 43 vel 80 programa 33
+   4728    4891 tecla 80 vel 80 percussão
+   4891    5054 tecla 37 vel 80 percussão
+   4891    5054 tecla 81 vel 80 percussão
+   5054    5217 tecla 80 vel 80 percussão
+   5054    5380 tecla 36 vel 80 percussão
+   5217    5380 tecla 80 vel 80 percussão
+   5217    5870 tecla 53 vel 80 programa 25
+   5217    5870 tecla 55 vel 80 programa 25
+   5217    5870 tecla 59 vel 80 programa 25
+   5217    5870 tecla 62 vel 80 programa 25
+   5380    5543 tecla 37 vel 94 percussão
+   5380    5543 tecla 80 vel 80 percussão
+   5543    5707 tecla 36 vel 80 percussão
+   5543    5707 tecla 81 vel 80 percussão
+   5707    5870 tecla 36 vel 80 percussão
+   5707    5870 tecla 80 vel 80 percussão
+   5870    6033 tecla 80 vel 80 percussão
+   5870    6196 tecla 36 vel 94 percussão
+   5870    6522 tecla 48 vel 80 programa 33
+   6033    6196 tecla 80 vel 80 percussão
+   6196    6359 tecla 37 vel 80 percussão
+   6196    6359 tecla 81 vel 80 percussão
+   6359    6522 tecla 80 vel 80 percussão
+   6359    6685 tecla 36 vel 80 percussão
+   6522    6685 tecla 80 vel 80 percussão
+   6522    7174 tecla 52 vel 80 programa 25
+   6522    7174 tecla 55 vel 80 programa 25
+   6522    7174 tecla 60 vel 80 programa 25
+   6685    6848 tecla 80 vel 80 percussão
+   6685    7011 tecla 37 vel 80 percussão
+   6848    7011 tecla 81 vel 80 percussão
+   7011    7174 tecla 37 vel 80 percussão
+   7011    7174 tecla 80 vel 80 percussão
+   7174    7337 tecla 80 vel 80 percussão
+   7174    7500 tecla 36 vel 94 percussão
+   7174    7826 tecla 41 vel 80 programa 33
+   7337    7500 tecla 80 vel 80 percussão
+   7500    7663 tecla 37 vel 80 percussão
+   7500    7663 tecla 81 vel 80 percussão
+   7663    7826 tecla 80 vel 80 percussão
+   7663    7989 tecla 36 vel 80 percussão
+   7826    7989 tecla 80 vel 80 percussão
+   7826    8478 tecla 53 vel 80 programa 25
+   7826    8478 tecla 57 vel 80 programa 25
+   7826    8478 tecla 60 vel 80 programa 25
+   7989    8152 tecla 80 vel 80 percussão
+   7989    8315 tecla 37 vel 80 percussão
+   8152    8315 tecla 81 vel 80 percussão
+   8315    8478 tecla 37 vel 80 percussão
+   8315    8478 tecla 80 vel 80 percussão
+   8478    8641 tecla 80 vel 80 percussão
+   8478    8804 tecla 36 vel 94 percussão
+   8478    9130 tecla 48 vel 80 programa 33
+   8641    8804 tecla 80 vel 80 percussão
+   8804    8967 tecla 37 vel 80 percussão
+   8804    8967 tecla 81 vel 80 percussão
+   8967    9130 tecla 80 vel 80 percussão
+   8967    9293 tecla 36 vel 80 percussão
+   9130    9293 tecla 80 vel 80 percussão
+   9130    9783 tecla 52 vel 80 programa 25
+   9130    9783 tecla 55 vel 80 programa 25
+   9130    9783 tecla 60 vel 80 programa 25
+   9293    9457 tecla 80 vel 80 percussão
+   9293    9620 tecla 37 vel 80 percussão
+   9457    9620 tecla 81 vel 80 percussão
+   9620    9783 tecla 37 vel 80 percussão
+   9620    9783 tecla 80 vel 80 percussão
+   9783    9946 tecla 80 vel 80 percussão
+   9783   10109 tecla 36 vel 94 percussão
+   9783   10435 tecla 48 vel 80 programa 33
+   9946   10109 tecla 80 vel 80 percussão
+  10109   10272 tecla 37 vel 80 percussão
+  10109   10272 tecla 81 vel 80 percussão
+  10272   10435 tecla 80 vel 80 percussão
+  10272   10598 tecla 36 vel 80 percussão
+  10435   10598 tecla 80 vel 80 percussão
+  10435   11087 tecla 52 vel 80 programa 25
+  10435   11087 tecla 55 vel 80 programa 25
+  10435   11087 tecla 60 vel 80 programa 25
+  10598   10761 tecla 37 vel 94 percussão
+  10598   10761 tecla 80 vel 80 percussão
+  10761   10924 tecla 36 vel 80 percussão
+  10761   10924 tecla 81 vel 80 percussão
+  10924   11087 tecla 36 vel 80 percussão
+  10924   11087 tecla 80 vel 80 percussão
+  11087   11250 tecla 80 vel 80 percussão
+  11087   11413 tecla 36 vel 94 percussão
+  11087   11739 tecla 43 vel 80 programa 33
+  11250   11413 tecla 80 vel 80 percussão
+  11413   11576 tecla 37 vel 80 percussão
+  11413   11576 tecla 81 vel 80 percussão
+  11576   11739 tecla 80 vel 80 percussão
+  11576   11902 tecla 36 vel 80 percussão
+  11739   11902 tecla 80 vel 80 percussão
+  11739   12391 tecla 53 vel 80 programa 25
+  11739   12391 tecla 55 vel 80 programa 25
+  11739   12391 tecla 59 vel 80 programa 25
+  11739   12391 tecla 62 vel 80 programa 25
+  11902   12065 tecla 80 vel 80 percussão
+  11902   12228 tecla 37 vel 80 percussão
+  12065   12228 tecla 81 vel 80 percussão
+  12228   12391 tecla 37 vel 80 percussão
+  12228   12391 tecla 80 vel 80 percussão
+  12391   12554 tecla 80 vel 80 percussão
+  12391   12717 tecla 36 vel 94 percussão
+  12391   13043 tecla 48 vel 80 programa 33
+  12554   12717 tecla 80 vel 80 percussão
+  12717   12880 tecla 37 vel 80 percussão
+  12717   12880 tecla 81 vel 80 percussão
+  12880   13043 tecla 80 vel 80 percussão
+  12880   13207 tecla 36 vel 80 percussão
+  13043   13207 tecla 80 vel 80 percussão
+  13043   13696 tecla 52 vel 80 programa 25
+  13043   13696 tecla 55 vel 80 programa 25
+  13043   13696 tecla 60 vel 80 programa 25
+  13207   13370 tecla 80 vel 80 percussão
+  13207   13533 tecla 37 vel 80 percussão
+  13370   13533 tecla 81 vel 80 percussão
+  13533   13696 tecla 37 vel 80 percussão
+  13533   13696 tecla 80 vel 80 percussão
+  13696   13859 tecla 80 vel 80 percussão
+  13696   14022 tecla 36 vel 94 percussão
+  13696   14348 tecla 41 vel 80 programa 33
+  13859   14022 tecla 80 vel 80 percussão
+  14022   14185 tecla 37 vel 80 percussão
+  14022   14185 tecla 81 vel 80 percussão
+  14185   14348 tecla 80 vel 80 percussão
+  14185   14511 tecla 36 vel 80 percussão
+  14348   14511 tecla 80 vel 80 percussão
+  14348   15000 tecla 53 vel 80 programa 25
+  14348   15000 tecla 57 vel 80 programa 25
+  14348   15000 tecla 60 vel 80 programa 25
+  14511   14674 tecla 80 vel 80 percussão
+  14511   14837 tecla 37 vel 80 percussão
+  14674   14837 tecla 81 vel 80 percussão
+  14837   15000 tecla 37 vel 80 percussão
+  14837   15000 tecla 80 vel 80 percussão
+  15000   15163 tecla 80 vel 80 percussão
+  15000   15326 tecla 36 vel 94 percussão
+  15000   15652 tecla 43 vel 80 programa 33
+  15163   15326 tecla 80 vel 80 percussão
+  15326   15489 tecla 37 vel 80 percussão
+  15326   15489 tecla 81 vel 80 percussão
+  15489   15652 tecla 80 vel 80 percussão
+  15489   15815 tecla 36 vel 80 percussão
+  15652   15815 tecla 80 vel 80 percussão
+  15652   16304 tecla 48 vel 80 programa 33
+  15815   15978 tecla 37 vel 94 percussão
+  15815   15978 tecla 80 vel 80 percussão
+  15978   16141 tecla 36 vel 80 percussão
+  15978   16141 tecla 81 vel 80 percussão
+  16141   16304 tecla 36 vel 80 percussão
+  16141   16304 tecla 80 vel 80 percussão
+  16304   16467 tecla 80 vel 80 percussão
+  16304   16630 tecla 36 vel 94 percussão
+  16304   16957 tecla 48 vel 80 programa 33
+  16467   16630 tecla 80 vel 80 percussão
+  16630   16793 tecla 37 vel 80 percussão
+  16630   16793 tecla 81 vel 80 percussão
+  16793   16957 tecla 80 vel 80 percussão
+  16793   17120 tecla 36 vel 80 percussão
+  16957   17120 tecla 80 vel 80 percussão
+  16957   17609 tecla 52 vel 80 programa 25
+  16957   17609 tecla 55 vel 80 programa 25
+  16957   17609 tecla 60 vel 80 programa 25
+  17120   17283 tecla 80 vel 80 percussão
+  17120   17446 tecla 37 vel 80 percussão
+  17283   17446 tecla 81 vel 80 percussão
+  17446   17609 tecla 37 vel 80 percussão
+  17446   17609 tecla 80 vel 80 percussão
+  17609   17772 tecla 80 vel 80 percussão
+  17609   17935 tecla 36 vel 94 percussão
+  17609   18261 tecla 41 vel 80 programa 33
+  17772   17935 tecla 80 vel 80 percussão
+  17935   18098 tecla 37 vel 80 percussão
+  17935   18098 tecla 81 vel 80 percussão
+  18098   18261 tecla 80 vel 80 percussão
+  18098   18424 tecla 36 vel 80 percussão
+  18261   18424 tecla 80 vel 80 percussão
+  18261   18913 tecla 53 vel 80 programa 25
+  18261   18913 tecla 57 vel 80 programa 25
+  18261   18913 tecla 60 vel 80 programa 25
+  18424   18587 tecla 80 vel 80 percussão
+  18424   18750 tecla 37 vel 80 percussão
+  18587   18750 tecla 81 vel 80 percussão
+  18750   18913 tecla 37 vel 80 percussão
+  18750   18913 tecla 80 vel 80 percussão
+  18913   19076 tecla 80 vel 80 percussão
+  18913   19239 tecla 36 vel 94 percussão
+  18913   19565 tecla 43 vel 80 programa 33
+  19076   19239 tecla 80 vel 80 percussão
+  19239   19402 tecla 37 vel 80 percussão
+  19239   19402 tecla 81 vel 80 percussão
+  19402   19565 tecla 80 vel 80 percussão
+  19402   19728 tecla 36 vel 80 percussão
+  19565   19728 tecla 80 vel 80 percussão
+  19565   20217 tecla 48 vel 80 programa 33
+  19728   19891 tecla 80 vel 80 percussão
+  19728   20054 tecla 37 vel 80 percussão
+  19891   20054 tecla 81 vel 80 percussão
+  20054   20217 tecla 37 vel 80 percussão
+  20054   20217 tecla 80 vel 80 percussão
+  20217   20380 tecla 80 vel 80 percussão
+  20217   20543 tecla 36 vel 94 percussão
+  20217   20870 tecla 48 vel 80 programa 33
+  20380   20543 tecla 80 vel 80 percussão
+  20543   20707 tecla 37 vel 80 percussão
+  20543   20707 tecla 81 vel 80 percussão
+  20707   20870 tecla 80 vel 80 percussão
+  20707   21033 tecla 36 vel 80 percussão
+  20870   21033 tecla 80 vel 80 percussão
+  20870   21522 tecla 52 vel 80 programa 25
+  20870   21522 tecla 55 vel 80 programa 25
+  20870   21522 tecla 60 vel 80 programa 25
+  21033   21196 tecla 37 vel 94 percussão
+  21033   21196 tecla 80 vel 80 percussão
+  21196   21359 tecla 36 vel 80 percussão
+  21196   21359 tecla 81 vel 80 percussão
+  21359   21522 tecla 36 vel 80 percussão
+  21359   21522 tecla 80 vel 80 percussão
+  21522   21685 tecla 80 vel 80 percussão
+  21522   21848 tecla 36 vel 94 percussão
+  21522   22174 tecla 41 vel 80 programa 33
+  21685   21848 tecla 80 vel 80 percussão
+  21848   22011 tecla 37 vel 80 percussão
+  21848   22011 tecla 81 vel 80 percussão
+  22011   22174 tecla 80 vel 80 percussão
+  22011   22337 tecla 36 vel 80 percussão
+  22174   22337 tecla 80 vel 80 percussão
+  22174   22826 tecla 53 vel 80 programa 25
+  22174   22826 tecla 57 vel 80 programa 25
+  22174   22826 tecla 60 vel 80 programa 25
+  22337   22500 tecla 80 vel 80 percussão
+  22337   22663 tecla 37 vel 80 percussão
+  22500   22663 tecla 81 vel 80 percussão
+  22663   22826 tecla 37 vel 80 percussão
+  22663   22826 tecla 80 vel 80 percussão
+  22826   22989 tecla 80 vel 80 percussão
+  22826   23152 tecla 36 vel 94 percussão
+  22826   23478 tecla 48 vel 80 programa 33
+  22989   23152 tecla 80 vel 80 percussão
+  23152   23315 tecla 37 vel 80 percussão
+  23152   23315 tecla 81 vel 80 percussão
+  23315   23478 tecla 80 vel 80 percussão
+  23315   23641 tecla 36 vel 80 percussão
+  23478   23641 tecla 80 vel 80 percussão
+  23478   24130 tecla 52 vel 80 programa 25
+  23478   24130 tecla 55 vel 80 programa 25
+  23478   24130 tecla 60 vel 80 programa 25
+  23641   23804 tecla 80 vel 80 percussão
+  23641   23967 tecla 37 vel 80 percussão
+  23804   23967 tecla 81 vel 80 percussão
+  23967   24130 tecla 37 vel 80 percussão
+  23967   24130 tecla 80 vel 80 percussão
+  24130   24293 tecla 80 vel 80 percussão
+  24130   24457 tecla 36 vel 94 percussão
+  24130   24783 tecla 48 vel 80 programa 33
+  24293   24457 tecla 80 vel 80 percussão
+  24457   24620 tecla 37 vel 80 percussão
+  24457   24620 tecla 81 vel 80 percussão
+  24620   24783 tecla 80 vel 80 percussão
+  24620   24946 tecla 36 vel 80 percussão
+  24783   24946 tecla 80 vel 80 percussão
+  24783   25435 tecla 52 vel 80 programa 25
+  24783   25435 tecla 55 vel 80 programa 25
+  24783   25435 tecla 60 vel 80 programa 25
+  24946   25109 tecla 80 vel 80 percussão
+  24946   25272 tecla 37 vel 80 percussão
+  25109   25272 tecla 81 vel 80 percussão
+  25272   25435 tecla 37 vel 80 percussão
+  25272   25435 tecla 80 vel 80 percussão
+  25435   25598 tecla 80 vel 80 percussão
+  25435   25761 tecla 36 vel 94 percussão
+  25435   26087 tecla 43 vel 80 programa 33
+  25598   25761 tecla 80 vel 80 percussão
+  25761   25924 tecla 37 vel 80 percussão
+  25761   25924 tecla 81 vel 80 percussão
+  25924   26087 tecla 80 vel 80 percussão
+  25924   26250 tecla 36 vel 80 percussão
+  26087   26250 tecla 80 vel 80 percussão
+  26087   26739 tecla 53 vel 80 programa 25
+  26087   26739 tecla 55 vel 80 programa 25
+  26087   26739 tecla 59 vel 80 programa 25
+  26087   26739 tecla 62 vel 80 programa 25
+  26250   26413 tecla 37 vel 94 percussão
+  26250   26413 tecla 80 vel 80 percussão
+  26413   26576 tecla 36 vel 80 percussão
+  26413   26576 tecla 81 vel 80 percussão
+  26576   26739 tecla 36 vel 80 percussão
+  26576   26739 tecla 80 vel 80 percussão
+  26739   26902 tecla 80 vel 80 percussão
+  26739   27065 tecla 36 vel 94 percussão
+  26739   27391 tecla 48 vel 80 programa 33
+  26902   27065 tecla 80 vel 80 percussão
+  27065   27228 tecla 37 vel 80 percussão
+  27065   27228 tecla 81 vel 80 percussão
+  27228   27391 tecla 80 vel 80 percussão
+  27228   27554 tecla 36 vel 80 percussão
+  27391   27554 tecla 80 vel 80 percussão
+  27391   28043 tecla 52 vel 80 programa 25
+  27391   28043 tecla 55 vel 80 programa 25
+  27391   28043 tecla 60 vel 80 programa 25
+  27554   27717 tecla 80 vel 80 percussão
+  27554   27880 tecla 37 vel 80 percussão
+  27717   27880 tecla 81 vel 80 percussão
+  27880   28043 tecla 37 vel 80 percussão
+  27880   28043 tecla 80 vel 80 percussão
+  28043   28207 tecla 80 vel 80 percussão
+  28043   28370 tecla 36 vel 94 percussão
+  28043   28696 tecla 41 vel 80 programa 33
+  28207   28370 tecla 80 vel 80 percussão
+  28370   28533 tecla 37 vel 80 percussão
+  28370   28533 tecla 81 vel 80 percussão
+  28533   28696 tecla 80 vel 80 percussão
+  28533   28859 tecla 36 vel 80 percussão
+  28696   28859 tecla 80 vel 80 percussão
+  28696   29348 tecla 53 vel 80 programa 25
+  28696   29348 tecla 57 vel 80 programa 25
+  28696   29348 tecla 60 vel 80 programa 25
+  28859   29022 tecla 80 vel 80 percussão
+  28859   29185 tecla 37 vel 80 percussão
+  29022   29185 tecla 81 vel 80 percussão
+  29185   29348 tecla 37 vel 80 percussão
+  29185   29348 tecla 80 vel 80 percussão
+  29348   29511 tecla 80 vel 80 percussão
+  29348   29674 tecla 36 vel 94 percussão
+  29348   30000 tecla 48 vel 80 programa 33
+  29511   29674 tecla 80 vel 80 percussão
+  29674   29837 tecla 37 vel 80 percussão
+  29674   29837 tecla 81 vel 80 percussão
+  29837   30000 tecla 80 vel 80 percussão
+  29837   30163 tecla 36 vel 80 percussão
+  30000   30163 tecla 80 vel 80 percussão
+  30000   30652 tecla 52 vel 80 programa 25
+  30000   30652 tecla 55 vel 80 programa 25
+  30000   30652 tecla 60 vel 80 programa 25
+  30163   30326 tecla 80 vel 80 percussão
+  30163   30489 tecla 37 vel 80 percussão
+  30326   30489 tecla 81 vel 80 percussão
+  30489   30652 tecla 37 vel 80 percussão
+  30489   30652 tecla 80 vel 80 percussão
+  30652   30815 tecla 80 vel 80 percussão
+  30652   30978 tecla 36 vel 94 percussão
+  30652   31304 tecla 48 vel 80 programa 33
+  30815   30978 tecla 80 vel 80 percussão
+  30978   31141 tecla 37 vel 80 percussão
+  30978   31141 tecla 81 vel 80 percussão
+  31141   31304 tecla 80 vel 80 percussão
+  31141   31467 tecla 36 vel 80 percussão
+  31304   31467 tecla 80 vel 80 percussão
+  31304   31957 tecla 52 vel 80 programa 25
+  31304   31957 tecla 55 vel 80 programa 25
+  31304   31957 tecla 60 vel 80 programa 25
+  31467   31630 tecla 37 vel 94 percussão
+  31467   31630 tecla 80 vel 80 percussão
+  31630   31793 tecla 36 vel 80 percussão
+  31630   31793 tecla 81 vel 80 percussão
+  31793   31957 tecla 36 vel 80 percussão
+  31793   31957 tecla 80 vel 80 percussão
+  31957   32120 tecla 80 vel 80 percussão
+  31957   32283 tecla 36 vel 94 percussão
+  31957   32609 tecla 43 vel 80 programa 33
+  32120   32283 tecla 80 vel 80 percussão
+  32283   32446 tecla 37 vel 80 percussão
+  32283   32446 tecla 81 vel 80 percussão
+  32446   32609 tecla 80 vel 80 percussão
+  32446   32772 tecla 36 vel 80 percussão
+  32609   32772 tecla 80 vel 80 percussão
+  32609   33261 tecla 53 vel 80 programa 25
+  32609   33261 tecla 55 vel 80 programa 25
+  32609   33261 tecla 59 vel 80 programa 25
+  32609   33261 tecla 62 vel 80 programa 25
+  32772   32935 tecla 80 vel 80 percussão
+  32772   33098 tecla 37 vel 80 percussão
+  32935   33098 tecla 81 vel 80 percussão
+  33098   33261 tecla 37 vel 80 percussão
+  33098   33261 tecla 80 vel 80 percussão
+  33261   33913 tecla 36 vel 94 percussão
+  33261   33913 tecla 81 vel 94 percussão
+# real: acordes
+    652    1957 tecla 53 vel 80 programa 25
+    652    1957 tecla 57 vel 80 programa 25
+    652    1957 tecla 60 vel 80 programa 25
+   1957    3261 tecla 60 vel 80 programa 25
+   1957    3261 tecla 64 vel 80 programa 25
+   1957    3261 tecla 67 vel 80 programa 25
+   3261    4565 tecla 60 vel 80 programa 25
+   3261    4565 tecla 64 vel 80 programa 25
+   3261    4565 tecla 67 vel 80 programa 25
+   4565    5870 tecla 55 vel 80 programa 25
+   4565    5870 tecla 59 vel 80 programa 25
+   4565    5870 tecla 62 vel 80 programa 25
+   4565    5870 tecla 65 vel 80 programa 25
+   5870    7174 tecla 60 vel 80 programa 25
+   5870    7174 tecla 64 vel 80 programa 25
+   5870    7174 tecla 67 vel 80 programa 25
+   7174    8478 tecla 53 vel 80 programa 25
+   7174    8478 tecla 57 vel 80 programa 25
+   7174    8478 tecla 60 vel 80 programa 25
+   8478    9783 tecla 60 vel 80 programa 25
+   8478    9783 tecla 64 vel 80 programa 25
+   8478    9783 tecla 67 vel 80 programa 25
+   9783   11087 tecla 60 vel 80 programa 25
+   9783   11087 tecla 64 vel 80 programa 25
+   9783   11087 tecla 67 vel 80 programa 25
+  11087   12391 tecla 55 vel 80 programa 25
+  11087   12391 tecla 59 vel 80 programa 25
+  11087   12391 tecla 62 vel 80 programa 25
+  11087   12391 tecla 65 vel 80 programa 25
+  12391   13696 tecla 60 vel 80 programa 25
+  12391   13696 tecla 64 vel 80 programa 25
+  12391   13696 tecla 67 vel 80 programa 25
+  13696   15000 tecla 53 vel 80 programa 25
+  13696   15000 tecla 57 vel 80 programa 25
+  13696   15000 tecla 60 vel 80 programa 25
+  15000   16304 tecla 55 vel 80 programa 25
+  15000   16304 tecla 59 vel 80 programa 25
+  15000   16304 tecla 62 vel 80 programa 25
+  15000   16304 tecla 65 vel 80 programa 25
+  16304   17609 tecla 60 vel 80 programa 25
+  16304   17609 tecla 64 vel 80 programa 25
+  16304   17609 tecla 67 vel 80 programa 25
+  17609   18913 tecla 53 vel 80 programa 25
+  17609   18913 tecla 57 vel 80 programa 25
+  17609   18913 tecla 60 vel 80 programa 25
+  18913   20217 tecla 55 vel 80 programa 25
+  18913   20217 tecla 59 vel 80 programa 25
+  18913   20217 tecla 62 vel 80 programa 25
+  18913   20217 tecla 65 vel 80 programa 25
+  20217   21522 tecla 60 vel 80 programa 25
+  20217   21522 tecla 64 vel 80 programa 25
+  20217   21522 tecla 67 vel 80 programa 25
+  21522   22826 tecla 53 vel 80 programa 25
+  21522   22826 tecla 57 vel 80 programa 25
+  21522   22826 tecla 60 vel 80 programa 25
+  22826   24130 tecla 60 vel 80 programa 25
+  22826   24130 tecla 64 vel 80 programa 25
+  22826   24130 tecla 67 vel 80 programa 25
+  24130   25435 tecla 60 vel 80 programa 25
+  24130   25435 tecla 64 vel 80 programa 25
+  24130   25435 tecla 67 vel 80 programa 25
+  25435   26739 tecla 55 vel 80 programa 25
+  25435   26739 tecla 59 vel 80 programa 25
+  25435   26739 tecla 62 vel 80 programa 25
+  25435   26739 tecla 65 vel 80 programa 25
+  26739   28043 tecla 60 vel 80 programa 25
+  26739   28043 tecla 64 vel 80 programa 25
+  26739   28043 tecla 67 vel 80 programa 25
+  28043   29348 tecla 53 vel 80 programa 25
+  28043   29348 tecla 57 vel 80 programa 25
+  28043   29348 tecla 60 vel 80 programa 25
+  29348   30652 tecla 60 vel 80 programa 25
+  29348   30652 tecla 64 vel 80 programa 25
+  29348   30652 tecla 67 vel 80 programa 25
+  30652   31957 tecla 60 vel 80 programa 25
+  30652   31957 tecla 64 vel 80 programa 25
+  30652   31957 tecla 67 vel 80 programa 25
+  31957   33261 tecla 55 vel 80 programa 25
+  31957   33261 tecla 59 vel 80 programa 25
+  31957   33261 tecla 62 vel 80 programa 25
+  31957   33261 tecla 65 vel 80 programa 25
+  33261   33913 tecla 60 vel 80 programa 25
+  33261   33913 tecla 64 vel 80 programa 25
+  33261   33913 tecla 67 vel 80 programa 25
+# leves: melodia
+      0     326 [329.63]
+    326     652 [392.00]
+    652     978 [392.00]
+    978    1304 [349.23]
+   1304    1630 [349.23]
+   1630    1957 [440.00]
+   1957    2283 [440.00]
+   2283    3261 [392.00]
+   3261    3587 [329.63]
+   3587    3913 [392.00]
+   3913    4239 [392.00]
+   4239    4565 [349.23]
+   4565    4891 [293.66]
+   4891    5217 [349.23]
+   5217    5543 [349.23]
+   5543    6522 [329.63]
+   6522    6848 [329.63]
+   6848    7174 [392.00]
+   7174    7500 [392.00]
+   7500    7826 [349.23]
+   7826    8152 [349.23]
+   8152    8478 [440.00]
+   8478    8804 [440.00]
+   8804    9783 [392.00]
+   9783   10109 [329.63]
+  10109   10435 [392.00]
+  10435   10761 [392.00]
+  10761   11087 [349.23]
+  11087   11413 [293.66]
+  11413   11739 [349.23]
+  11739   12065 [349.23]
+  12065   13043 [329.63]
+  13043   13370 [523.25]
+  13370   13696 [523.25]
+  13696   14022 [440.00]
+  14022   14348 [493.88]
+  14348   15000 [523.25]
+  15000   15326 [493.88]
+  15326   15652 [440.00]
+  15652   16957 [392.00]
+  16957   17283 [523.25]
+  17283   17609 [523.25]
+  17609   17935 [440.00]
+  17935   18261 [493.88]
+  18261   18913 [523.25]
+  18913   19239 [493.88]
+  19239   19565 [440.00]
+  19565   20870 [392.00]
+  20870   21196 [329.63]
+  21196   21522 [392.00]
+  21522   21848 [392.00]
+  21848   22174 [349.23]
+  22174   22500 [349.23]
+  22500   22826 [440.00]
+  22826   23152 [440.00]
+  23152   24130 [392.00]
+  24130   24457 [329.63]
+  24457   24783 [392.00]
+  24783   25109 [392.00]
+  25109   25435 [349.23]
+  25435   25761 [293.66]
+  25761   26087 [349.23]
+  26087   26413 [349.23]
+  26413   27391 [329.63]
+  27391   27717 [329.63]
+  27717   28043 [392.00]
+  28043   28370 [392.00]
+  28370   28696 [349.23]
+  28696   29022 [349.23]
+  29022   29348 [440.00]
+  29348   29674 [440.00]
+  29674   30652 [392.00]
+  30652   30978 [329.63]
+  30978   31304 [392.00]
+  31304   31630 [392.00]
+  31630   31957 [349.23]
+  31957   32283 [293.66]
+  32283   32609 [329.63]
+  32609   32935 [261.63]
+  32935   33913 [261.63]
+# leves: acompanhamento
+    652    1304 [87.31]
+   1304    1957 [174.61]
+   1304    1957 [220.00]
+   1304    1957 [261.63]
+   1957    2609 [130.81]
+   2609    3261 [164.81]
+   2609    3261 [196.00]
+   2609    3261 [261.63]
+   3261    3913 [130.81]
+   3913    4565 [164.81]
+   3913    4565 [196.00]
+   3913    4565 [261.63]
+   4565    5217 [98.00]
+   5217    5870 [174.61]
+   5217    5870 [196.00]
+   5217    5870 [246.94]
+   5217    5870 [293.66]
+   5870    6522 [130.81]
+   6522    7174 [164.81]
+   6522    7174 [196.00]
+   6522    7174 [261.63]
+   7174    7826 [87.31]
+   7826    8478 [174.61]
+   7826    8478 [220.00]
+   7826    8478 [261.63]
+   8478    9130 [130.81]
+   9130    9783 [164.81]
+   9130    9783 [196.00]
+   9130    9783 [261.63]
+   9783   10435 [130.81]
+  10435   11087 [164.81]
+  10435   11087 [196.00]
+  10435   11087 [261.63]
+  11087   11739 [98.00]
+  11739   12391 [174.61]
+  11739   12391 [196.00]
+  11739   12391 [246.94]
+  11739   12391 [293.66]
+  12391   13043 [130.81]
+  13043   13696 [164.81]
+  13043   13696 [196.00]
+  13043   13696 [261.63]
+  13696   14348 [87.31]
+  14348   15000 [174.61]
+  14348   15000 [220.00]
+  14348   15000 [261.63]
+  15000   15652 [98.00]
+  15652   16304 [130.81]
+  16304   16957 [130.81]
+  16957   17609 [164.81]
+  16957   17609 [196.00]
+  16957   17609 [261.63]
+  17609   18261 [87.31]
+  18261   18913 [174.61]
+  18261   18913 [220.00]
+  18261   18913 [261.63]
+  18913   19565 [98.00]
+  19565   20217 [130.81]
+  20217   20870 [130.81]
+  20870   21522 [164.81]
+  20870   21522 [196.00]
+  20870   21522 [261.63]
+  21522   22174 [87.31]
+  22174   22826 [174.61]
+  22174   22826 [220.00]
+  22174   22826 [261.63]
+  22826   23478 [130.81]
+  23478   24130 [164.81]
+  23478   24130 [196.00]
+  23478   24130 [261.63]
+  24130   24783 [130.81]
+  24783   25435 [164.81]
+  24783   25435 [196.00]
+  24783   25435 [261.63]
+  25435   26087 [98.00]
+  26087   26739 [174.61]
+  26087   26739 [196.00]
+  26087   26739 [246.94]
+  26087   26739 [293.66]
+  26739   27391 [130.81]
+  27391   28043 [164.81]
+  27391   28043 [196.00]
+  27391   28043 [261.63]
+  28043   28696 [87.31]
+  28696   29348 [174.61]
+  28696   29348 [220.00]
+  28696   29348 [261.63]
+  29348   30000 [130.81]
+  30000   30652 [164.81]
+  30000   30652 [196.00]
+  30000   30652 [261.63]
+  30652   31304 [130.81]
+  31304   31957 [164.81]
+  31304   31957 [196.00]
+  31304   31957 [261.63]
+  31957   32609 [98.00]
+  32609   33261 [174.61]
+  32609   33261 [196.00]
+  32609   33261 [246.94]
+  32609   33261 [293.66]

@@ -1,0 +1,16 @@
+lista: "Oh! Susanna", "Stephen Foster", 190 BPM, tom "D", com letra: true
+música: "Oh! Susanna", "Stephen Foster", 190 BPM, tom "D", compasso "2/4"
+duração: 20211 ms
+letra: true, em 0 ms
+# cifras
+    316 D
+   4105 A7
+   5368 D
+   8526 A7
+   9158 D
+  10421 G
+  12947 D
+  14211 A7
+  15474 D
+  18632 A7
+  19263 D

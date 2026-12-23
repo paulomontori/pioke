@@ -1,0 +1,30 @@
+lista: "Scarborough Fair", "Tradicional inglesa", 120 BPM, tom "C", com letra: true
+música: "Scarborough Fair", "Tradicional inglesa", 120 BPM, tom "C", compasso "3/4"
+duração: 54000 ms
+letra: true, em 0 ms
+# cifras
+      0 Dm
+   3000 C
+   4500 Dm
+   7500 F
+   9000 G
+  10500 Am
+  13500 Dm
+  15000 F
+  18000 C
+  19500 Dm
+  21000 C
+  22500 Am
+  24000 Dm
+  30000 C
+  31500 Dm
+  34500 F
+  36000 G
+  37500 Am
+  40500 Dm
+  42000 F
+  45000 C
+  46500 Dm
+  48000 C
+  49500 Am
+  51000 Dm

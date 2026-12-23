@@ -1,0 +1,27 @@
+lista: "Peixe Vivo", "Tradicional brasileira", 92 BPM, tom "C", com letra: true
+música: "Peixe Vivo", "Tradicional brasileira", 92 BPM, tom "C", compasso "2/4"
+duração: 33913 ms
+letra: true, em 0 ms
+# cifras
+    652 F
+   1957 C
+   4565 G7
+   5870 C
+   7174 F
+   8478 C
+  11087 G7
+  12391 C
+  13696 F
+  15000 G7
+  16304 C
+  17609 F
+  18913 G7
+  20217 C
+  21522 F
+  22826 C
+  25435 G7
+  26739 C
+  28043 F
+  29348 C
+  31957 G7
+  33261 C

@@ -1,0 +1,18 @@
+lista: "Evidências", "Chitãozinho & Xororó", 99 BPM, tom "E", com letra: false
+música: "Evidências", "Chitãozinho & Xororó", 99 BPM, tom "E", compasso "4/4"
+duração: 31512 ms
+letra: false, em 0 ms
+# cifras
+      0 E
+   2424 E5+
+   4848 A
+   7272 F#m
+   9696 A/B
+  12120 E
+  14544 E5+
+  16968 A
+  19392 E/G#
+  21816 F#m
+  24240 A/B
+  26664 E
+  29088 A/B

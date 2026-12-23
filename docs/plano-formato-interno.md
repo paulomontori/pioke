@@ -1,6 +1,6 @@
 # Plano: formato interno do PioKe e leitura de .kar
 
-> **Status: planejamento.** Nada daqui foi implementado. As decisões tomadas estão no fim.
+> **Status: em desenvolvimento.** Etapa 1 pronta. As decisões tomadas estão no fim.
 
 ## Objetivo
 
@@ -263,7 +263,7 @@ Se nenhuma faixa passar do mínimo, a música toca e mostra a letra, mas **não 
 
 Cada etapa é um PR com os testes passando. As etapas 1 a 4 não mudam o que a pessoa ouve, fora o que está indicado.
 
-1. **Rede de segurança.** Para cada música de `songs/` e `examples/`, guardar um retrato das notas que vão ao sintetizador, das notas de referência e da letra com seus tempos. As etapas seguintes comparam com ele.
+1. **Rede de segurança.** Para cada música de `songs/` e `examples/`, guardar um retrato das notas que vão ao sintetizador, das notas de referência e da letra com seus tempos. As etapas seguintes comparam com ele. **Pronta:** `pkg/golden` e os testes `TestGolden*`; `PIOKE_UPDATE_GOLDEN=1` aceita uma mudança intencional.
 2. **Tipo novo.** Mover `Song` para `pkg/songfile`, criar `Karaoke`, `Validate` e `fromSong`. O MusicXML passa por `fromSong` provisoriamente.
 3. **Consumidores.** Migrar `scoring`, `synth`, `playback`, `engine` e `ui` para `Karaoke`.
 4. **MusicXML direto.** `timelineBuilder` monta `Karaoke`. Diferença esperada: todos os acordes do compasso aparecem na tela.
