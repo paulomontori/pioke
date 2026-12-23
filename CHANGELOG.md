@@ -2,6 +2,14 @@
 
 O que mudou em cada versão do PioKe. O histórico completo está nos [commits](https://github.com/paulomontori/pioke/commits/main).
 
+## Próxima versão
+
+- Leitura de karaokê em MIDI (`.kar` e `.mid`): letra com as quebras de linha do arquivo, todas as faixas, e volume, pan, pedal e pitch bend no timbre `real`. A melodia que vale nota é encontrada automaticamente.
+- No terminal, a letra aparece em linhas, e não por compasso.
+- As cifras mudam na hora certa dentro do compasso.
+- Uma nota ligada interrompida no meio não conta mais pela metade na nota parcial.
+- Uma música com letra mas sem melodia conhecida avisa que não vale nota antes de gravar.
+
 ## v0.1.0-beta.1 (2026-12-22)
 
 Primeira versão com pacotes prontos, para teste.

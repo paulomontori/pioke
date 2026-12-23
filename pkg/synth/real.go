@@ -41,6 +41,14 @@ type realNote struct {
 	key, velocity  int
 	program        int // 1 a 128
 	drum, melody   bool
+	mixer          int // índice em mixers; 0 = sem controles próprios
+}
+
+// mixer são os controles que um grupo de faixas segue durante a música.
+type mixer struct {
+	drums    bool
+	program  int
+	controls []model.Control
 }
 
 // renderReal sintetiza a música com amostras de instrumentos gravados, cada parte com o instrumento
@@ -73,116 +81,243 @@ func renderRealMix(s *model.Karaoke, guideGain float64) ([]byte, error) {
 		}
 	}
 
-	settings := meltysynth.NewSynthesizerSettings(SampleRate)
-	settings.MaximumPolyphony = 160
-	syn, err := meltysynth.NewSynthesizer(font, settings)
-	if err != nil {
-		return nil, fmt.Errorf("erro ao preparar o sintetizador: %w", err)
-	}
-
 	end := s.DurationMS
 	for _, n := range notes {
 		end = max(end, n.endMS)
 	}
+	bank := &synthBank{font: font, complete: complete, guideGain: guideGain, volume: volume, channels: map[voice]bankChannel{}}
+	events := bank.schedule(notes, mixersOf(s))
+	if bank.err != nil {
+		return nil, fmt.Errorf("erro ao preparar o sintetizador: %w", bank.err)
+	}
+
 	left := make([]float32, sampleAt(end+tailMS))
 	right := make([]float32, len(left))
 	pos := 0
-	for _, e := range scheduleEvents(syn, notes, guideGain, volume, complete) {
+	for _, e := range events {
 		if at := min(sampleAt(e.ms), len(left)); at > pos {
-			syn.Render(left[pos:at], right[pos:at])
+			bank.render(left[pos:at], right[pos:at])
 			pos = at
 		}
 		e.play()
 	}
-	syn.Render(left[pos:], right[pos:])
+	bank.render(left[pos:], right[pos:])
 	return stereoPCM(left, right), nil
 }
 
 type synthEvent struct {
-	ms   int64
-	off  bool
-	play func()
+	ms    int64
+	order int // no mesmo instante: solta, ajusta e só então toca, para notas repetidas soarem separadas
+	play  func()
 }
 
-// scheduleEvents distribui as notas pelos canais e as transforma em uma lista de eventos em ordem.
-func scheduleEvents(syn *meltysynth.Synthesizer, notes []realNote, guideGain float64, accompanimentVolume int, complete bool) []synthEvent {
-	type voice struct {
-		program int
-		melody  bool
-	}
-	channels := map[voice]int32{}
-	next := int32(0)
-	channelOf := func(n realNote) int32 {
-		if n.drum {
-			return drumChannel
-		}
-		v := voice{n.program, n.melody}
-		if ch, ok := channels[v]; ok {
-			return ch
-		}
-		ch := next
-		if ch > 15 { // mais de 15 instrumentos: os últimos dividem um canal
-			ch = 15
-		} else if next++; next == drumChannel {
-			next++
-		}
-		channels[v] = ch
+const (
+	orderRelease = iota
+	orderControl
+	orderPlay
+)
 
-		program := n.program - 1
-		if !complete {
+// voice é quem divide um canal: o mesmo instrumento, com os mesmos controles.
+type voice struct {
+	program      int
+	melody, drum bool
+	mixer        int
+}
+
+type bankChannel struct {
+	syn     *meltysynth.Synthesizer
+	channel int32
+}
+
+// synthBank toca quantos canais a música precisar: cada sintetizador tem só 16, um deles para percussão, e
+// abre-se outro quando eles acabam.
+type synthBank struct {
+	font      *meltysynth.SoundFont
+	complete  bool // o SoundFont tem todos os instrumentos
+	guideGain float64
+	volume    int // do acompanhamento, 0 a 127
+
+	synths         []*meltysynth.Synthesizer
+	melodic, drums int // canais já usados de cada tipo
+	channels       map[voice]bankChannel
+	mixL, mixR     []float32
+	err            error
+}
+
+func (b *synthBank) synth(i int) *meltysynth.Synthesizer {
+	for len(b.synths) <= i {
+		settings := meltysynth.NewSynthesizerSettings(SampleRate)
+		settings.MaximumPolyphony = 160
+		syn, err := meltysynth.NewSynthesizer(b.font, settings)
+		if err != nil {
+			b.err = err
+			return nil
+		}
+		b.synths = append(b.synths, syn)
+	}
+	return b.synths[i]
+}
+
+func (b *synthBank) render(left, right []float32) {
+	for i, syn := range b.synths {
+		if i == 0 {
+			syn.Render(left, right)
+			continue
+		}
+		if len(b.mixL) < len(left) {
+			b.mixL, b.mixR = make([]float32, len(left)), make([]float32, len(left))
+		}
+		l, r := b.mixL[:len(left)], b.mixR[:len(left)]
+		syn.Render(l, r)
+		for j := range l {
+			left[j] += l[j]
+			right[j] += r[j]
+		}
+	}
+}
+
+// open reserva um canal e o prepara para v.
+func (b *synthBank) open(v voice) bankChannel {
+	const melodicChannels = 15
+	var c bankChannel
+	if v.drum {
+		c = bankChannel{b.synth(b.drums), drumChannel}
+		b.drums++
+	} else {
+		n := int32(b.melodic % melodicChannels)
+		if n >= drumChannel {
+			n++
+		}
+		c = bankChannel{b.synth(b.melodic / melodicChannels), n}
+		b.melodic++
+	}
+	if b.err != nil {
+		return c
+	}
+	if !v.drum {
+		b.control(c, model.Control{Kind: model.ProgramChange, Value: v.program}, 0)
+	}
+	b.control(c, model.Control{Kind: model.Volume, Value: defaultTrackVolume}, b.baseVolume(v))
+	return c
+}
+
+// baseVolume é o volume do canal, de 0 a 127, para uma faixa no volume padrão.
+func (b *synthBank) baseVolume(v voice) float64 {
+	switch {
+	case v.melody:
+		// O volume do canal age ao quadrado sobre a amplitude.
+		return math.Round(melodyVolume * math.Sqrt(b.guideGain))
+	case v.drum:
+		return math.Floor(float64(b.volume) * drumGain)
+	}
+	return float64(b.volume)
+}
+
+// defaultTrackVolume é o volume de uma faixa que não informa o seu, na escala do MIDI.
+const defaultTrackVolume = 100
+
+// control aplica um controle. O volume da faixa é relativo a base, para o equilíbrio com a melodia guia ser o
+// mesmo em qualquer formato de música.
+func (b *synthBank) control(c bankChannel, ctl model.Control, base float64) {
+	const controlChange, programChange, pitchBend = 0xB0, 0xC0, 0xE0
+	send := func(controller, value int) {
+		c.syn.ProcessMidiMessage(c.channel, controlChange, int32(controller), int32(min(max(value, 0), 127)))
+	}
+	switch ctl.Kind {
+	case model.ProgramChange:
+		program := ctl.Value - 1
+		if !b.complete {
 			program = soundfont.Closest(program)
 		}
-		volume := accompanimentVolume
-		if n.melody {
-			// O volume do canal age ao quadrado sobre a amplitude.
-			volume = int(math.Round(melodyVolume * math.Sqrt(guideGain)))
-		}
-		const programChange, controlChange, volumeController = 0xC0, 0xB0, 7
-		syn.ProcessMidiMessage(ch, programChange, int32(program), 0)
-		syn.ProcessMidiMessage(ch, controlChange, volumeController, int32(volume))
-		return ch
+		c.syn.ProcessMidiMessage(c.channel, programChange, int32(program), 0)
+	case model.Volume:
+		send(7, int(base*float64(ctl.Value)/defaultTrackVolume))
+	case model.Pan:
+		send(10, ctl.Value)
+	case model.Expression:
+		send(11, ctl.Value)
+	case model.Sustain:
+		send(64, ctl.Value)
+	case model.BendRange:
+		send(101, 0)
+		send(100, 0)
+		send(6, ctl.Value)
+	case model.PitchBend:
+		v := int32(min(max(ctl.Value+8192, 0), 16383))
+		c.syn.ProcessMidiMessage(c.channel, pitchBend, v&0x7F, v>>7)
 	}
-	syn.ProcessMidiMessage(drumChannel, 0xB0, 7, min(int32(float64(accompanimentVolume)*drumGain), 127))
+}
 
+// schedule distribui as notas pelos canais e as transforma em uma lista de eventos em ordem.
+func (b *synthBank) schedule(notes []realNote, mixers []mixer) []synthEvent {
 	// Duas vozes podem tocar a mesma tecla do mesmo instrumento ao mesmo tempo; a tecla só é solta
 	// quando a última delas termina.
-	type key struct{ channel, key int32 }
+	type key struct {
+		bankChannel
+		key int32
+	}
 	held := map[key]int{}
 
 	events := make([]synthEvent, 0, 2*len(notes))
 	for _, n := range notes {
-		if n.drum && !complete {
-			n.key = soundfont.ClosestDrum(n.key)
+		v := voice{n.program, n.melody, n.drum, n.mixer}
+		if n.drum {
+			v.program = 0
+			if !b.complete {
+				n.key = soundfont.ClosestDrum(n.key)
+			}
 		}
-		k := key{channelOf(n), int32(n.key)}
+		c, ok := b.channels[v]
+		if !ok {
+			if c = b.open(v); b.err != nil {
+				return nil
+			}
+			b.channels[v] = c
+			for _, ctl := range mixers[n.mixer].controls {
+				base := b.baseVolume(v)
+				events = append(events, synthEvent{ctl.StartMS, orderControl, func() { b.control(c, ctl, base) }})
+			}
+		}
+		k := key{c, int32(n.key)}
 		velocity := int32(n.velocity)
 		events = append(events,
-			synthEvent{ms: n.startMS, play: func() {
-				if held[k] > 0 && k.channel != drumChannel {
-					syn.NoteOff(k.channel, k.key)
+			synthEvent{n.startMS, orderPlay, func() {
+				if held[k] > 0 && !n.drum {
+					c.syn.NoteOff(c.channel, k.key)
 				}
 				held[k]++
-				syn.NoteOn(k.channel, k.key, velocity)
+				c.syn.NoteOn(c.channel, k.key, velocity)
 			}},
-			synthEvent{ms: n.endMS, off: true, play: func() {
+			synthEvent{n.endMS, orderRelease, func() {
 				if held[k]--; held[k] == 0 {
-					syn.NoteOff(k.channel, k.key)
+					c.syn.NoteOff(c.channel, k.key)
 				}
 			}})
 	}
 	slices.SortStableFunc(events, func(a, b synthEvent) int {
-		if c := cmp.Compare(a.ms, b.ms); c != 0 {
-			return c
-		}
-		switch { // no mesmo instante, solta antes de tocar, para notas repetidas soarem separadas
-		case a.off && !b.off:
-			return -1
-		case b.off && !a.off:
-			return 1
-		}
-		return 0
+		return cmp.Or(cmp.Compare(a.ms, b.ms), cmp.Compare(a.order, b.order))
 	})
 	return events
+}
+
+// mixersOf agrupa as faixas pelos controles que seguem. O primeiro grupo é o das que não têm nenhum.
+func mixersOf(s *model.Karaoke) []mixer {
+	mixers := []mixer{{}}
+	for _, t := range s.Tracks {
+		if len(t.Controls) > 0 && mixerIndex(mixers, t) < 0 {
+			mixers = append(mixers, mixer{t.Drums, t.Program, t.Controls})
+		}
+	}
+	return mixers
+}
+
+func mixerIndex(mixers []mixer, t model.Track) int {
+	if len(t.Controls) == 0 {
+		return 0
+	}
+	return slices.IndexFunc(mixers, func(m mixer) bool {
+		return m.drums == t.Drums && m.program == t.Program && slices.Equal(m.controls, t.Controls)
+	})
 }
 
 // melodyNotes converte a melodia, com os mesmos tempos usados pelos outros timbres. Numa música sem
@@ -220,9 +355,11 @@ func segmentNotes(segments []Segment, program int) []realNote {
 
 func accompanimentNotes(s *model.Karaoke) []realNote {
 	var notes []realNote
+	mixers := mixersOf(s)
 	for _, t := range s.Tracks {
+		group := mixerIndex(mixers, t)
 		for _, n := range t.Notes {
-			notes = append(notes, realNote{startMS: n.StartMS, endMS: n.EndMS(), key: n.Key, velocity: n.Velocity, program: t.Program, drum: t.Drums})
+			notes = append(notes, realNote{startMS: n.StartMS, endMS: n.EndMS(), key: n.Key, velocity: n.Velocity, program: t.Program, drum: t.Drums, mixer: group})
 		}
 	}
 	return notes

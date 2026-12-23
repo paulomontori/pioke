@@ -111,9 +111,15 @@ func (v *View) ensureCache(song *model.Karaoke) {
 }
 
 func (v *View) drawHeader(screen *ebiten.Image, song *model.Karaoke) {
-	header := fmt.Sprintf("%s - %s", song.Title, song.Artist)
-	if song.BPM() > 0 || song.Key != "" {
-		header += fmt.Sprintf("  |  BPM: %d  |  Tom: %s", song.BPM(), song.Key)
+	header := song.Title
+	if song.Artist != "" {
+		header += " - " + song.Artist
+	}
+	if bpm := song.BPM(); bpm > 0 {
+		header += fmt.Sprintf("  |  BPM: %d", bpm)
+	}
+	if song.Key != "" {
+		header += "  |  Tom: " + song.Key
 	}
 	v.drawText(screen, header, v.fonts.Header, ColorHeader, sidePadding, 20, text.AlignStart)
 }

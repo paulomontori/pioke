@@ -2,7 +2,7 @@
 
 Este manual orienta como criar arquivos de música compatíveis com o **PioKe** nos formatos **JSON** ou **YAML**. Salve os arquivos na pasta `songs/`.
 
-Se você já tem a partitura em MusicXML (`.musicxml`, `.xml` ou `.mxl`), não precisa deste guia: basta copiá-la para a mesma pasta.
+Se você já tem a música em MusicXML (`.musicxml`, `.xml` ou `.mxl`) ou em karaokê MIDI (`.kar` ou `.mid`), não precisa deste guia: basta copiá-la para a mesma pasta.
 
 ---
 

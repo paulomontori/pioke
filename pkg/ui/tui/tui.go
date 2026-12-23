@@ -97,7 +97,11 @@ func (m Model) View() string {
 	mins := seconds / 60
 	secs := seconds % 60
 
-	res := fmt.Sprintf("=== %s - %s [%02d:%02d] ===\n\n", m.Song.Title, m.Song.Artist, mins, secs)
+	title := m.Song.Title
+	if m.Song.Artist != "" {
+		title += " - " + m.Song.Artist
+	}
+	res := fmt.Sprintf("=== %s [%02d:%02d] ===\n\n", title, mins, secs)
 
 	line := "..."
 	if len(m.lines) > 0 {

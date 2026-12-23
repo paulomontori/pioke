@@ -24,7 +24,7 @@ func Songs(t testing.TB) []string {
 	root := filepath.Join(filepath.Dir(file), "..", "..")
 	var songs []string
 	for _, dir := range []string{"songs", "examples"} {
-		for _, ext := range []string{"json", "yaml", "musicxml", "mxl"} {
+		for _, ext := range []string{"json", "yaml", "musicxml", "mxl", "kar"} {
 			found, err := filepath.Glob(filepath.Join(root, dir, "*."+ext))
 			if err != nil {
 				t.Fatal(err)

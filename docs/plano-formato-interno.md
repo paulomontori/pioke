@@ -1,6 +1,6 @@
 # Plano: formato interno do PioKe e leitura de .kar
 
-> **Status: em desenvolvimento.** Etapas 1 e 2 prontas. As decisões tomadas estão no fim.
+> **Status: implementado.** Falta calibrar a escolha da melodia com arquivos `.kar` reais. As decisões tomadas estão no fim.
 
 ## Objetivo
 
@@ -16,9 +16,9 @@ arquivo            leitura              tradução            tipo único
 
 Leitura e tradução ficam separadas de propósito. A leitura só entende o arquivo e falha se ele estiver corrompido. A tradução decide o que é melodia, letra e acompanhamento.
 
-## Situação atual
+## Situação anterior
 
-Já existe um tipo comum, `model.Song`: o parser de MusicXML o preenche, e som, tela e nota leem dele. Ele tem dois papéis, o esquema dos arquivos JSON/YAML e o modelo em memória, e isso atrapalha:
+(Antes deste trabalho.) Já existia um tipo comum, `model.Song`: o parser de MusicXML o preenche, e som, tela e nota leem dele. Ele tem dois papéis, o esquema dos arquivos JSON/YAML e o modelo em memória, e isso atrapalha:
 
 | Limite do `model.Song` | Consequência |
 | :--- | :--- |
@@ -145,7 +145,7 @@ Os tipos `mx*` de `pkg/parser/musicxml.go` ficam como estão. Muda só a última
 | MusicXML | `Karaoke` |
 | :--- | :--- |
 | Voz com mais letra | `Melody` e `Lyrics` |
-| Demais vozes | `Tracks`, uma por voz e instrumento |
+| Demais vozes | `Tracks`, uma por parte e instrumento |
 | Percussão | `Track` com `Drums` |
 | `<harmony>` | `Chords`, um item por mudança |
 | `<sound tempo>` e metrônomo | `Tempos`, já na ordem em que a música toca |
@@ -212,7 +212,7 @@ Proposta: escrever o leitor, sem dependência nova. O formato é pequeno e está
 
 `@T` é convenção, não norma, e alguns arquivos trocam título e artista. O nome do arquivo não ajuda a decidir, então a primeira versão segue a ordem.
 
-**Letra.** Se houver textos `FF 01` e `FF 05`, vale o conjunto com mais sílabas, para a letra não aparecer duplicada.
+**Letra.** Se houver letra em `FF 01` e `FF 05`, ou em várias faixas, vale a sequência com mais sílabas, para nada aparecer duplicado. Num `.mid` sem as marcas `@`, poucos textos `FF 01` são créditos, e não letra. Arquivos sem espaços usam o hífen no fim da sílaba para dizer que a palavra continua.
 
 **Codificação.** O arquivo não informa qual usa. Regra: UTF-8 se todos os textos forem válidos, senão Windows-1252, que cobre o português. `golang.org/x/text` já é dependência.
 
@@ -232,7 +232,7 @@ Proposta: escrever o leitor, sem dependência nova. O formato é pequeno e está
 
 Os dois primeiros se completam: um chimbal ou arpejo acompanha todas as sílabas, mas tem notas demais; um baixo tem poucas notas, mas não acompanha a letra.
 
-Se nenhuma faixa passar do mínimo, a música toca e mostra a letra, mas **não vale nota**. Avaliar o canto contra a faixa errada seria pior. Pesos e mínimo serão calibrados com arquivos reais.
+Se nenhuma faixa passar do mínimo, a música toca e mostra a letra, mas **não vale nota**. Avaliar o canto contra a faixa errada seria pior. Os valores estão em `pkg/parser/kar_melody.go`. Nas partituras do repositório escritas em `.kar`, sem nome nas faixas e com a letra até 60 ms fora do tempo, a escolha acerta todas; falta calibrar com arquivos reais.
 
 ## JSON/YAML
 
@@ -269,12 +269,12 @@ Cada etapa é um PR com os testes passando. As etapas 1 a 4 não mudam o que a p
 
 1. **Rede de segurança.** Para cada música de `songs/` e `examples/`, guardar um retrato das notas que vão ao sintetizador, das notas de referência e da letra com seus tempos. As etapas seguintes comparam com ele. **Pronta:** `pkg/golden` e os testes `TestGolden*`; `PIOKE_UPDATE_GOLDEN=1` aceita uma mudança intencional.
 2. **Tipo novo.** Mover `Song` para `pkg/songfile`, criar `Karaoke`, `Validate` e `fromSong`. O MusicXML passa por `fromSong` provisoriamente. **Pronta:** `parser.FromSong`; os testes `*Karaoke*` conferem que melodia, letra, cifras e acompanhamento das músicas do repositório saem iguais pelos dois tipos.
-3. **Consumidores.** Migrar `scoring`, `synth`, `playback`, `engine` e `ui` para `Karaoke`.
-4. **MusicXML direto.** `timelineBuilder` monta `Karaoke`. Diferença esperada: todos os acordes do compasso aparecem na tela.
-5. **Leitor de MIDI.** `pkg/smf`, com testes de arquivo corrompido e *fuzzing*.
-6. **Tradutor de `.kar`.** Letra, andamento, faixas e escolha da melodia. No fim desta etapa o `.kar` toca e vale nota.
-7. **Controles.** Volume, pan, pedal e pitch bend no timbre `real`.
-8. **Acabamento.** README, `doc.md`, CHANGELOG e um `.kar` de exemplo em domínio público no pacote.
+3. **Consumidores.** Migrar `scoring`, `synth`, `playback`, `engine` e `ui` para `Karaoke`. **Pronta.**
+4. **MusicXML direto.** `timelineBuilder` monta `Karaoke`. Diferença esperada: todos os acordes do compasso aparecem na tela. **Pronta.**
+5. **Leitor de MIDI.** `pkg/smf`, com testes de arquivo corrompido e *fuzzing*. **Pronta.**
+6. **Tradutor de `.kar`.** Letra, andamento, faixas e escolha da melodia. No fim desta etapa o `.kar` toca e vale nota. **Pronta.**
+7. **Controles.** Volume, pan, pedal e pitch bend no timbre `real`. **Pronta.** Com mais de 15 instrumentos, o PioKe usa um segundo sintetizador.
+8. **Acabamento.** README, `doc.md`, CHANGELOG e um `.kar` de exemplo em domínio público. **Pronta.** O exemplo ficou em `examples/`, para não repetir uma música na lista do pacote.
 
 ## Testes do `.kar`
 

@@ -42,8 +42,8 @@ COMO USAR
 
 MÚSICAS
 
-  Coloque suas partituras (.mxl, .musicxml ou .xml, com letra e melodia) na
-  pasta songs. As músicas exportadas vão para a pasta exports, e as gravações
+  Coloque suas músicas na pasta songs: partituras (.mxl, .musicxml ou .xml) com
+  letra e melodia, ou arquivos de karaokê (.kar ou .mid). As músicas exportadas vão para a pasta exports, e as gravações
   da sua voz para a pasta recordings, que ficam só no seu computador.
 
 LICENÇA
