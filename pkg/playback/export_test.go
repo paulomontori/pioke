@@ -6,20 +6,21 @@ import (
 	"strings"
 	"testing"
 
-	"pioke/pkg/model"
+	"pioke/pkg/parser"
+	"pioke/pkg/songfile"
 	"pioke/pkg/synth"
 )
 
 func TestExport(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "x.mp3")
-	s := &model.Song{Title: "X", Timeline: []model.TimelineEvent{{DurationMS: 500, ChordStr: "C"}}}
+	s := parser.FromSong(&songfile.Song{Title: "X", Timeline: []songfile.TimelineEvent{{DurationMS: 500, ChordStr: "C"}}})
 	if err := Export(s, path, Options{Timbre: synth.TimbreAdditive}); err != nil {
 		t.Fatal(err)
 	}
 	if info, err := os.Stat(path); err != nil || info.Size() < 10_000 {
 		t.Errorf("arquivo exportado: %v, %v", info, err)
 	}
-	if err := Export(&model.Song{}, path, Options{Timbre: synth.TimbreAdditive}); err == nil {
+	if err := Export(parser.FromSong(&songfile.Song{}), path, Options{Timbre: synth.TimbreAdditive}); err == nil {
 		t.Error("uma música vazia deveria dar erro")
 	}
 }

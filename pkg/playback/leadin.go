@@ -7,7 +7,7 @@ import "pioke/pkg/model"
 const leadInMS = 3000
 
 // needsLeadIn informa se a letra começa logo no início da música.
-func needsLeadIn(s *model.Song) bool {
+func needsLeadIn(s *model.Karaoke) bool {
 	start, ok := s.FirstLyricMS()
 	return ok && start < leadInMS
 }

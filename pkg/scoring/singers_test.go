@@ -31,7 +31,7 @@ var (
 
 // perform gera a gravação da voz, com volume RMS level enquanto canta, atrasada em delayMS e com o ruído
 // de um microfone comum.
-func (p singer) perform(s *model.Song, level float64, delayMS int, seed int64) []float64 {
+func (p singer) perform(s *model.Karaoke, level float64, delayMS int, seed int64) []float64 {
 	rng := rand.New(rand.NewSource(seed))
 	notes := ExtractReferenceNotes(s)
 	out := make([]float64, (int(notes[len(notes)-1].EndMS())+delayMS+500)*testSampleRate/1000)

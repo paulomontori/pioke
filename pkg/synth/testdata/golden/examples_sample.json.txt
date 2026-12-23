@@ -1,0 +1,21 @@
+# real: melodia
+  12500   13700 tecla 64 vel 100 programa 25
+  12500   13700 tecla 68 vel 100 programa 25
+  12500   13700 tecla 71 vel 100 programa 25
+  13700   15700 tecla 68 vel 100 programa 25
+  13700   15700 tecla 71 vel 100 programa 25
+  13700   15700 tecla 75 vel 100 programa 25
+# real: acompanhamento
+
+# real: acordes
+  12500   13700 tecla 64 vel 80 programa 25
+  12500   13700 tecla 68 vel 80 programa 25
+  12500   13700 tecla 71 vel 80 programa 25
+  13700   15700 tecla 68 vel 80 programa 25
+  13700   15700 tecla 71 vel 80 programa 25
+  13700   15700 tecla 75 vel 80 programa 25
+# leves: melodia
+  12500   13700 [329.63 415.30 493.88]
+  13700   15700 [415.30 493.88 622.25]
+# leves: acompanhamento
+

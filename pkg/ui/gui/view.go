@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"image/color"
 	"strconv"
-	"strings"
 
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/text/v2"
@@ -12,6 +11,7 @@ import (
 
 	"pioke/pkg/model"
 	"pioke/pkg/scoring"
+	"pioke/pkg/ui/lyrics"
 )
 
 const (
@@ -55,10 +55,9 @@ var (
 type View struct {
 	fonts *Fonts
 
-	cachedSong *model.Song
-	spans      []lyricSpan
-	lines      [][]lyricSpan
-	lastChord  string
+	cachedSong *model.Karaoke
+	spans      []lyrics.Span
+	lines      [][]lyrics.Span
 	lane       noteLane
 }
 
@@ -66,7 +65,7 @@ func NewView() *View {
 	return &View{fonts: NewFonts()}
 }
 
-func (v *View) Render(screen *ebiten.Image, song *model.Song, activeEvent *model.TimelineEvent, posMS int64, paused bool, countdown int) {
+func (v *View) Render(screen *ebiten.Image, song *model.Karaoke, posMS int64, paused bool, countdown int) {
 	screen.Fill(ColorBackground)
 
 	if song == nil {
@@ -77,7 +76,7 @@ func (v *View) Render(screen *ebiten.Image, song *model.Song, activeEvent *model
 	v.ensureCache(song)
 
 	v.drawHeader(screen, song)
-	v.drawChordBadge(screen, activeEvent)
+	v.drawChordBadge(screen, song.ChordAt(posMS))
 	v.drawLyrics(screen, posMS)
 	v.drawProgressBar(screen, song, posMS)
 	v.drawControls(screen, paused, countdown)
@@ -99,39 +98,41 @@ func (v *View) drawControls(screen *ebiten.Image, paused bool, countdown int) {
 
 // ensureCache recalcula spans/lines quando a música mudou desde o último Render — elas não
 // dependem de posMS, só do conteúdo da música e da largura disponível na tela (fixa aqui).
-func (v *View) ensureCache(song *model.Song) {
+func (v *View) ensureCache(song *model.Karaoke) {
 	if song == v.cachedSong {
 		return
 	}
 	v.cachedSong = song
-	v.spans = buildLyricSpans(song)
-	v.lines = wrapSpansIntoLines(v.spans, lyricAreaMaxWidth, func(s string) float64 {
+	v.spans = lyrics.Spans(song)
+	v.lines = lyrics.Wrap(v.spans, lyricAreaMaxWidth, func(s string) float64 {
 		return text.Advance(s, v.fonts.Line)
 	})
-	v.lastChord = ""
 	v.lane = newNoteLane(scoring.ExtractReferenceNotes(song))
 }
 
-func (v *View) drawHeader(screen *ebiten.Image, song *model.Song) {
-	header := fmt.Sprintf("%s - %s", song.Title, song.Artist)
-	if song.BPM > 0 || song.Key != "" {
-		header += fmt.Sprintf("  |  BPM: %d  |  Tom: %s", song.BPM, song.Key)
+func (v *View) drawHeader(screen *ebiten.Image, song *model.Karaoke) {
+	header := song.Title
+	if song.Artist != "" {
+		header += " - " + song.Artist
+	}
+	if bpm := song.BPM(); bpm > 0 {
+		header += fmt.Sprintf("  |  BPM: %d", bpm)
+	}
+	if song.Key != "" {
+		header += "  |  Tom: " + song.Key
 	}
 	v.drawText(screen, header, v.fonts.Header, ColorHeader, sidePadding, 20, text.AlignStart)
 }
 
-func (v *View) drawChordBadge(screen *ebiten.Image, activeEvent *model.TimelineEvent) {
-	if activeEvent != nil && activeEvent.ChordStr != "" {
-		v.lastChord = activeEvent.ChordStr
-	}
-	if v.lastChord == "" {
+func (v *View) drawChordBadge(screen *ebiten.Image, chord string) {
+	if chord == "" {
 		return
 	}
 
 	vector.FillRect(screen, chordBadgeX, chordBadgeY, chordBadgeW, chordBadgeH, ColorChordBadgeBG, true)
 	cx := float64(chordBadgeX) + float64(chordBadgeW)/2
 	cy := float64(chordBadgeY) + float64(chordBadgeH)/2
-	v.drawTextAligned(screen, v.lastChord, v.fonts.Chord, ColorChordText, cx, cy, text.AlignCenter, text.AlignCenter)
+	v.drawTextAligned(screen, chord, v.fonts.Chord, ColorChordText, cx, cy, text.AlignCenter, text.AlignCenter)
 }
 
 func (v *View) drawLyrics(screen *ebiten.Image, posMS int64) {
@@ -140,14 +141,14 @@ func (v *View) drawLyrics(screen *ebiten.Image, posMS int64) {
 		return
 	}
 
-	activeIdx := activeSpanIndex(v.spans, posMS)
-	lineIdx := lineIndexForSpan(v.lines, activeIdx)
+	activeIdx := lyrics.Active(v.spans, posMS)
+	lineIdx := lyrics.LineOf(v.lines, activeIdx)
 	lineStart := v.lineStartSpanIndex(lineIdx)
 
 	v.drawLine(screen, v.lines[lineIdx], lineStart, activeIdx, currentLineY)
 
 	if lineIdx+1 < len(v.lines) {
-		preview := spansText(v.lines[lineIdx+1])
+		preview := lyrics.Text(v.lines[lineIdx+1])
 		v.drawCentered(screen, preview, v.fonts.Preview, ColorUpcoming, previewLineY)
 	}
 }
@@ -155,8 +156,8 @@ func (v *View) drawLyrics(screen *ebiten.Image, posMS int64) {
 // drawLine desenha os spans de uma linha lado a lado, centralizados horizontalmente, coloridos
 // conforme já foram cantados (índice global < activeIdx), estão tocando agora (== activeIdx) ou
 // ainda não chegaram (> activeIdx).
-func (v *View) drawLine(screen *ebiten.Image, line []lyricSpan, lineStart, activeIdx int, y float64) {
-	full := spansText(line)
+func (v *View) drawLine(screen *ebiten.Image, line []lyrics.Span, lineStart, activeIdx int, y float64) {
+	full := lyrics.Text(line)
 	totalWidth := text.Advance(full, v.fonts.Line)
 	x := (float64(screenWidth) - totalWidth) / 2
 
@@ -183,8 +184,8 @@ func (v *View) lineStartSpanIndex(lineIdx int) int {
 	return start
 }
 
-func (v *View) drawProgressBar(screen *ebiten.Image, song *model.Song, posMS int64) {
-	totalMS := song.TotalDurationMS()
+func (v *View) drawProgressBar(screen *ebiten.Image, song *model.Karaoke, posMS int64) {
+	totalMS := song.DurationMS
 
 	vector.FillRect(screen, progressBarX, progressBarY, progressBarW, progressBarH, ColorProgressTrack, false)
 	if totalMS > 0 {
@@ -225,16 +226,6 @@ func drawTextAt(screen *ebiten.Image, s string, face *text.GoTextFace, col color
 	op.SecondaryAlign = secondaryAlign
 	op.ColorScale.ScaleWithColor(col)
 	text.Draw(screen, s, face, op)
-}
-
-// spansText concatena os textos de uma linha de spans (cada texto já traz o espaçamento entre
-// palavras que precisar, seguindo a convenção usada nos arquivos de música).
-func spansText(line []lyricSpan) string {
-	var b strings.Builder
-	for _, sp := range line {
-		b.WriteString(sp.Text)
-	}
-	return b.String()
 }
 
 func formatMS(ms int64) string {

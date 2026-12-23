@@ -1,0 +1,26 @@
+lista: "Amazing Grace", "Tradicional; letra de John Newton", 84 BPM, tom "G", com letra: true
+música: "Amazing Grace", "Tradicional; letra de John Newton", 84 BPM, tom "G", compasso "3/4"
+duração: 68571 ms
+letra: true, em 0 ms
+# cifras
+    714 G
+   5000 C
+   7143 G
+  11429 Em
+  13571 D
+  15714 D7
+  17857 G
+  22143 C
+  24286 G
+  28571 D7
+  30714 G
+  39286 C
+  41429 G
+  45714 Em
+  47857 D
+  50000 D7
+  52143 G
+  56429 C
+  58571 G
+  62857 D7
+  65000 G

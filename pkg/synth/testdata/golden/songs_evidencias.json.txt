@@ -1,0 +1,153 @@
+# real: melodia
+      0     297 tecla 64 vel 100 programa 25
+      0     297 tecla 68 vel 100 programa 25
+      0     297 tecla 71 vel 100 programa 25
+    297     594 tecla 64 vel 100 programa 25
+    297     594 tecla 68 vel 100 programa 25
+    297     594 tecla 72 vel 100 programa 25
+    594     891 tecla 69 vel 100 programa 25
+    594     891 tecla 73 vel 100 programa 25
+    594     891 tecla 76 vel 100 programa 25
+    891    1188 tecla 66 vel 100 programa 25
+    891    1188 tecla 69 vel 100 programa 25
+    891    1188 tecla 73 vel 100 programa 25
+   1188    1485 tecla 59 vel 100 programa 25
+   1188    1485 tecla 69 vel 100 programa 25
+   1188    1485 tecla 73 vel 100 programa 25
+   1188    1485 tecla 76 vel 100 programa 25
+   1485    1782 tecla 64 vel 100 programa 25
+   1485    1782 tecla 68 vel 100 programa 25
+   1485    1782 tecla 71 vel 100 programa 25
+   1782    2079 tecla 64 vel 100 programa 25
+   1782    2079 tecla 68 vel 100 programa 25
+   1782    2079 tecla 72 vel 100 programa 25
+   2079    2376 tecla 69 vel 100 programa 25
+   2079    2376 tecla 73 vel 100 programa 25
+   2079    2376 tecla 76 vel 100 programa 25
+   2376    2673 tecla 56 vel 100 programa 25
+   2376    2673 tecla 64 vel 100 programa 25
+   2376    2673 tecla 68 vel 100 programa 25
+   2376    2673 tecla 71 vel 100 programa 25
+   2673    2970 tecla 66 vel 100 programa 25
+   2673    2970 tecla 69 vel 100 programa 25
+   2673    2970 tecla 73 vel 100 programa 25
+   2970    3267 tecla 59 vel 100 programa 25
+   2970    3267 tecla 69 vel 100 programa 25
+   2970    3267 tecla 73 vel 100 programa 25
+   2970    3267 tecla 76 vel 100 programa 25
+   3267    3564 tecla 64 vel 100 programa 25
+   3267    3564 tecla 68 vel 100 programa 25
+   3267    3564 tecla 71 vel 100 programa 25
+   3564    3861 tecla 64 vel 100 programa 72
+   3861    4158 tecla 66 vel 100 programa 72
+   4158    4455 tecla 68 vel 100 programa 72
+   4455    4752 tecla 69 vel 100 programa 72
+   4752    5049 tecla 71 vel 100 programa 72
+   5049    5346 tecla 73 vel 100 programa 72
+   5346    5643 tecla 71 vel 100 programa 72
+   5643    5940 tecla 69 vel 100 programa 72
+   5940    6237 tecla 68 vel 100 programa 72
+   6237    6534 tecla 66 vel 100 programa 72
+   6534    7534 tecla 64 vel 100 programa 72
+# real: acompanhamento
+
+# real: acordes
+      0     297 tecla 64 vel 80 programa 25
+      0     297 tecla 68 vel 80 programa 25
+      0     297 tecla 71 vel 80 programa 25
+    297     594 tecla 64 vel 80 programa 25
+    297     594 tecla 68 vel 80 programa 25
+    297     594 tecla 72 vel 80 programa 25
+    594     891 tecla 69 vel 80 programa 25
+    594     891 tecla 73 vel 80 programa 25
+    594     891 tecla 76 vel 80 programa 25
+    891    1188 tecla 66 vel 80 programa 25
+    891    1188 tecla 69 vel 80 programa 25
+    891    1188 tecla 73 vel 80 programa 25
+   1188    1485 tecla 59 vel 80 programa 25
+   1188    1485 tecla 69 vel 80 programa 25
+   1188    1485 tecla 73 vel 80 programa 25
+   1188    1485 tecla 76 vel 80 programa 25
+   1485    1782 tecla 64 vel 80 programa 25
+   1485    1782 tecla 68 vel 80 programa 25
+   1485    1782 tecla 71 vel 80 programa 25
+   1782    2079 tecla 64 vel 80 programa 25
+   1782    2079 tecla 68 vel 80 programa 25
+   1782    2079 tecla 72 vel 80 programa 25
+   2079    2376 tecla 69 vel 80 programa 25
+   2079    2376 tecla 73 vel 80 programa 25
+   2079    2376 tecla 76 vel 80 programa 25
+   2376    2673 tecla 56 vel 80 programa 25
+   2376    2673 tecla 64 vel 80 programa 25
+   2376    2673 tecla 68 vel 80 programa 25
+   2376    2673 tecla 71 vel 80 programa 25
+   2673    2970 tecla 66 vel 80 programa 25
+   2673    2970 tecla 69 vel 80 programa 25
+   2673    2970 tecla 73 vel 80 programa 25
+   2970    3267 tecla 59 vel 80 programa 25
+   2970    3267 tecla 69 vel 80 programa 25
+   2970    3267 tecla 73 vel 80 programa 25
+   2970    3267 tecla 76 vel 80 programa 25
+   3267    3564 tecla 64 vel 80 programa 25
+   3267    3564 tecla 68 vel 80 programa 25
+   3267    3564 tecla 71 vel 80 programa 25
+   3564    3861 tecla 59 vel 80 programa 25
+   3564    3861 tecla 69 vel 80 programa 25
+   3564    3861 tecla 73 vel 80 programa 25
+   3564    3861 tecla 76 vel 80 programa 25
+   3861    4158 tecla 64 vel 80 programa 25
+   3861    4158 tecla 68 vel 80 programa 25
+   3861    4158 tecla 71 vel 80 programa 25
+   4158    4455 tecla 64 vel 80 programa 25
+   4158    4455 tecla 68 vel 80 programa 25
+   4158    4455 tecla 71 vel 80 programa 25
+   4455    4752 tecla 64 vel 80 programa 25
+   4455    4752 tecla 68 vel 80 programa 25
+   4455    4752 tecla 71 vel 80 programa 25
+   4752    5049 tecla 64 vel 80 programa 25
+   4752    5049 tecla 68 vel 80 programa 25
+   4752    5049 tecla 71 vel 80 programa 25
+   5049    5346 tecla 64 vel 80 programa 25
+   5049    5346 tecla 68 vel 80 programa 25
+   5049    5346 tecla 71 vel 80 programa 25
+   5346    5643 tecla 64 vel 80 programa 25
+   5346    5643 tecla 68 vel 80 programa 25
+   5346    5643 tecla 71 vel 80 programa 25
+   5643    5940 tecla 64 vel 80 programa 25
+   5643    5940 tecla 68 vel 80 programa 25
+   5643    5940 tecla 71 vel 80 programa 25
+   5940    6237 tecla 64 vel 80 programa 25
+   5940    6237 tecla 68 vel 80 programa 25
+   5940    6237 tecla 71 vel 80 programa 25
+   6237    6534 tecla 64 vel 80 programa 25
+   6237    6534 tecla 68 vel 80 programa 25
+   6237    6534 tecla 71 vel 80 programa 25
+   6534    7534 tecla 64 vel 80 programa 25
+   6534    7534 tecla 68 vel 80 programa 25
+   6534    7534 tecla 71 vel 80 programa 25
+# leves: melodia
+      0     297 [329.63 415.30 493.88]
+    297     594 [329.63 415.30 523.25]
+    594     891 [440.00 554.37 659.26]
+    891    1188 [369.99 440.00 554.37]
+   1188    1485 [246.94 440.00 554.37 659.26]
+   1485    1782 [329.63 415.30 493.88]
+   1782    2079 [329.63 415.30 523.25]
+   2079    2376 [440.00 554.37 659.26]
+   2376    2673 [207.65 329.63 415.30 493.88]
+   2673    2970 [369.99 440.00 554.37]
+   2970    3267 [246.94 440.00 554.37 659.26]
+   3267    3564 [329.63 415.30 493.88]
+   3564    3861 [329.63]
+   3861    4158 [369.99]
+   4158    4455 [415.30]
+   4455    4752 [440.00]
+   4752    5049 [493.88]
+   5049    5346 [554.37]
+   5346    5643 [493.88]
+   5643    5940 [440.00]
+   5940    6237 [415.30]
+   6237    6534 [369.99]
+   6534    7534 [329.63]
+# leves: acompanhamento
+

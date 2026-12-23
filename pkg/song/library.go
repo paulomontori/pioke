@@ -12,13 +12,13 @@ import (
 
 // SongMetadata armazena os cabeçalhos e informações principais de uma música
 type SongMetadata struct {
-	FilePath string `json:"file_path" yaml:"file_path"`
-	Title    string `json:"title" yaml:"title"`
-	Artist   string `json:"artist" yaml:"artist"`
-	BPM      int    `json:"bpm" yaml:"bpm"`
-	Key      string `json:"key" yaml:"key"`
+	FilePath string
+	Title    string
+	Artist   string
+	BPM      int
+	Key      string
 
-	HasLyrics bool `json:"-" yaml:"-"` // tem letra para cantar, e não só melodia ou cifras
+	HasLyrics bool // tem letra para cantar, e não só melodia ou cifras
 }
 
 // Library gerencia o diretório de músicas e sua listagem
@@ -35,7 +35,7 @@ func NewLibrary(dir string) *Library {
 	}
 }
 
-// Scan varre o diretório e mapeia os arquivos .json, .yaml e .yml
+// Scan varre o diretório e mapeia os arquivos de música, em qualquer formato reconhecido
 func (l *Library) Scan() ([]SongMetadata, error) {
 	l.items = make([]SongMetadata, 0)
 
@@ -49,8 +49,7 @@ func (l *Library) Scan() ([]SongMetadata, error) {
 			continue
 		}
 
-		ext := strings.ToLower(filepath.Ext(entry.Name()))
-		if ext != ".json" && ext != ".yaml" && ext != ".yml" && ext != ".musicxml" && ext != ".xml" && ext != ".mxl" {
+		if _, ok := readerFor(entry.Name()); !ok {
 			continue
 		}
 
@@ -72,8 +71,8 @@ func (l *Library) Scan() ([]SongMetadata, error) {
 	return l.items, nil
 }
 
-// GetSong carrega o objeto Song completo para reprodução no engine
-func (l *Library) GetSong(filePath string) (*model.Song, error) {
+// GetSong carrega a música completa para reprodução no engine
+func (l *Library) GetSong(filePath string) (*model.Karaoke, error) {
 	return LoadSong(filePath)
 }
 

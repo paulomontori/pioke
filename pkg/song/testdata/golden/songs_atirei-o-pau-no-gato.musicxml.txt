@@ -1,0 +1,20 @@
+lista: "Atirei o Pau no Gato", "Tradicional brasileira", 108 BPM, tom "C", com letra: true
+música: "Atirei o Pau no Gato", "Tradicional brasileira", 108 BPM, tom "C", compasso "2/4"
+duração: 26667 ms
+letra: true, em 0 ms
+# cifras
+    556 C
+   2778 F
+   3889 G7
+   5000 C
+   6111 F
+   8333 C
+  10556 G7
+  12222 C
+  16111 F
+  17222 G7
+  18333 C
+  19444 F
+  21667 C
+  23889 G7
+  25556 C

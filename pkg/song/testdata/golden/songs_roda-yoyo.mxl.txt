@@ -1,0 +1,5 @@
+lista: "Roda, Ioiô", "Chiquinha Gonzaga", 80 BPM, tom "F", com letra: true
+música: "Roda, Ioiô", "Chiquinha Gonzaga", 80 BPM, tom "F", compasso "2/4"
+duração: 70500 ms
+letra: true, em 21563 ms
+# cifras

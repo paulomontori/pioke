@@ -94,6 +94,6 @@ func addSequenceKS(out []float32, segments []Segment, gain float64) {
 
 // RenderSongKS espelha RenderSong, mas usando RenderSequenceKS (Karplus-Strong) para sintetizar
 // tanto a melodia quanto o acompanhamento.
-func RenderSongKS(s *model.Song) []byte {
+func RenderSongKS(s *model.Karaoke) []byte {
 	return renderSong(s, addSequenceKS, 1)
 }

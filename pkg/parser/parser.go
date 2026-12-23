@@ -10,20 +10,20 @@ import (
 	"strings"
 	"time"
 
-	"pioke/pkg/model"
+	"pioke/pkg/songfile"
 
 	"gopkg.in/yaml.v3"
 )
 
 // ParseSong lê um arquivo (.json ou .yaml), valida sua estrutura, converte marcas de tempo e carrega para a memória.
-func ParseSong(filePath string) (*model.Song, error) {
+func ParseSong(filePath string) (*songfile.Song, error) {
 	data, err := os.ReadFile(filePath)
 	if err != nil {
 		return nil, fmt.Errorf("erro ao ler arquivo de música: %w", err)
 	}
 
 	ext := strings.ToLower(filepath.Ext(filePath))
-	var s model.Song
+	var s songfile.Song
 
 	switch ext {
 	case ".json":
@@ -46,7 +46,7 @@ func ParseSong(filePath string) (*model.Song, error) {
 }
 
 // validateAndProcessSong valida campos obrigatórios e converte timestamps para time.Duration
-func validateAndProcessSong(s *model.Song) error {
+func validateAndProcessSong(s *songfile.Song) error {
 	if s.Title == "" && s.Metadata.Title != "" {
 		s.Title = s.Metadata.Title
 	}
@@ -146,7 +146,7 @@ func validateAndProcessSong(s *model.Song) error {
 
 		// Garante que o objeto Chord esteja preenchido para o sintetizador
 		if event.ChordStr != "" && event.Chord == nil {
-			event.Chord = &model.ChordEvent{
+			event.Chord = &songfile.ChordEvent{
 				Name:     event.ChordStr,
 				Duration: fmt.Sprintf("%dms", event.DurationMS),
 			}

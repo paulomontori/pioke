@@ -1,11 +1,14 @@
-package model
+// Package songfile descreve os arquivos de música em JSON e YAML do PioKe.
+//
+// São só o que está escrito no arquivo: parser.FromSong traduz Song para model.Karaoke, que é o que o
+// resto do PioKe usa.
+package songfile
 
 import (
-	"strings"
 	"time"
 )
 
-// Song representa a estrutura completa de uma música no PioKe
+// Song é o conteúdo de um arquivo de música em JSON ou YAML
 type Song struct {
 	Metadata Metadata        `json:"metadata" yaml:"metadata"`
 	Title    string          `json:"title,omitempty" yaml:"title,omitempty"`
@@ -18,40 +21,6 @@ type Song struct {
 
 // DefaultEventDurationMS é a duração assumida para um evento que não informa DurationMS.
 const DefaultEventDurationMS = 2000
-
-// TotalDurationMS retorna o instante em que o último evento da música termina, ou 0 se a música
-// for nil ou não tiver eventos.
-func (s *Song) TotalDurationMS() int64 {
-	if s == nil || len(s.Timeline) == 0 {
-		return 0
-	}
-	last := s.Timeline[len(s.Timeline)-1]
-	dur := last.DurationMS
-	if dur <= 0 {
-		dur = DefaultEventDurationMS
-	}
-	return last.TimeMS + dur
-}
-
-// FirstLyricMS retorna quando a letra começa; ok é false numa música sem letra.
-func (s *Song) FirstLyricMS() (ms int64, ok bool) {
-	for _, ev := range s.Timeline {
-		for _, syl := range ev.Syllables {
-			if strings.TrimSpace(syl.Text) != "" {
-				return ev.TimeMS + syl.OffsetMS, true
-			}
-		}
-		lyric := ev.Lyric
-		if lyric == "" && ev.Lyrics != nil {
-			lyric = ev.Lyrics.Text
-		}
-		// Um marcador como "[INTRO]" não é letra.
-		if lyric = strings.TrimSpace(lyric); lyric != "" && !strings.HasPrefix(lyric, "[") {
-			return ev.TimeMS, true
-		}
-	}
-	return 0, false
-}
 
 // Metadata armazena as informações gerais sobre a música
 type Metadata struct {
@@ -77,7 +46,7 @@ type TimelineEvent struct {
 	Syllables    []Syllable    `json:"syllables,omitempty" yaml:"syllables,omitempty"`
 	// Accompaniment lista notas de outras vozes simultâneas (ex: baixo de uma partitura de
 	// violão) que soam junto com Syllables — mesma base de tempo (offset relativo ao início do
-	// evento), mas sem letra. Preenchido só pelo parser de MusicXML com mais de uma voz.
+	// evento), mas sem letra.
 	Accompaniment []Syllable `json:"accompaniment,omitempty" yaml:"accompaniment,omitempty"`
 }
 

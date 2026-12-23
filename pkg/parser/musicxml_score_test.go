@@ -8,6 +8,7 @@ import (
 	"unicode/utf16"
 
 	"pioke/pkg/model"
+	"pioke/pkg/synth"
 )
 
 func TestPlayOrder(t *testing.T) {
@@ -82,7 +83,7 @@ func TestParseEndingNumbers(t *testing.T) {
 }
 
 // parseScore monta uma partitura com as partes informadas (nome -> compassos) e a carrega.
-func parseScore(t *testing.T, parts ...[]string) *model.Song {
+func parseScore(t *testing.T, parts ...[]string) *model.Karaoke {
 	t.Helper()
 	var list, body strings.Builder
 	for i, p := range parts {
@@ -92,6 +93,9 @@ func parseScore(t *testing.T, parts ...[]string) *model.Song {
 	}
 	s, err := parseMusicXMLBytes([]byte(`<score-partwise><part-list>`+list.String()+`</part-list>`+body.String()+`</score-partwise>`), "Do arquivo")
 	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Validate(); err != nil {
 		t.Fatal(err)
 	}
 	return s
@@ -110,10 +114,10 @@ func lyric(number, syllabic, text string) string {
 	return `<lyric number="` + number + `"><syllabic>` + syllabic + `</syllabic><text>` + text + `</text></lyric>`
 }
 
-func pitches(syllables []model.Syllable) []string {
+func pitches(notes []model.Note) []string {
 	var out []string
-	for _, s := range syllables {
-		out = append(out, s.Pitch)
+	for _, n := range notes {
+		out = append(out, synth.NoteName(n.Key))
 	}
 	return out
 }
@@ -129,14 +133,14 @@ func TestWholeScoreIsPlayed(t *testing.T) {
 	if s.Title != "Do arquivo" {
 		t.Errorf("sem título na partitura, esperava o do arquivo, obtido %q", s.Title)
 	}
-	if s.BPM != 120 || s.Timeline[0].DurationMS != 2000 {
-		t.Errorf("sem andamento, esperava 120 BPM: %d, compasso de %dms", s.BPM, s.Timeline[0].DurationMS)
+	if s.BPM() != 120 || s.DurationMS != 2000 {
+		t.Errorf("sem andamento, esperava 120 BPM: %d, compasso de %dms", s.BPM(), s.DurationMS)
 	}
 	// A melodia é a voz com letra, mesmo sem ser a primeira parte.
-	if got := pitches(s.Timeline[0].Syllables); !slices.Equal(got, []string{"E4", "F4"}) {
+	if got := pitches(s.Melody); !slices.Equal(got, []string{"E4", "F4"}) {
 		t.Errorf("melodia = %v", got)
 	}
-	acc := pitches(s.Timeline[0].Accompaniment)
+	acc := pitches(accompaniment(s))
 	slices.Sort(acc)
 	if !slices.Equal(acc, []string{"C3", "E5", "G3"}) {
 		t.Errorf("acompanhamento = %v", acc)
@@ -145,7 +149,7 @@ func TestWholeScoreIsPlayed(t *testing.T) {
 
 func TestTransposingInstrument(t *testing.T) {
 	s := parseScore(t, []string{"Violão", `<attributes><divisions>1</divisions><transpose><chromatic>-2</chromatic><octave-change>-1</octave-change></transpose></attributes>` + xmlNote("D", "5", "4", "")})
-	if got := s.Timeline[0].Syllables[0].Pitch; got != "C4" {
+	if got := synth.NoteName(s.Melody[0].Key); got != "C4" {
 		t.Errorf("Ré5 escrito, transposto uma oitava e um tom abaixo = %s, esperado C4", got)
 	}
 }
@@ -156,15 +160,10 @@ func TestVersesFollowRepeats(t *testing.T) {
 			xmlNote("D", "4", "2", lyric("1", "end", "ma")+lyric("2", "single", "três")) +
 			`<barline><repeat direction="backward"/></barline>`,
 	})
-	if len(s.Timeline) != 2 || s.Timeline[1].TimeMS != 2000 {
-		t.Fatalf("esperava o compasso tocado duas vezes: %+v", s.Timeline)
-	}
-	if a, b := s.Timeline[0].Lyric, s.Timeline[1].Lyric; a != "uma" || b != "dois três" {
-		t.Errorf("letras = %q e %q", a, b)
-	}
-	if got := s.Timeline[0].Syllables[1].Text; got != "ma " {
-		t.Errorf("a última sílaba da 1ª estrofe precisa separar da 2ª: %q", got)
-	}
+	expect(t, "letra", s.Lyrics, []model.Syllable{
+		{Text: "u", DurationMS: 1000}, {Text: "ma ", StartMS: 1000, DurationMS: 1000}, // o espaço separa as estrofes
+		{Text: "dois ", StartMS: 2000, DurationMS: 1000}, {Text: "três", StartMS: 3000, DurationMS: 1000},
+	})
 }
 
 func TestElidedSyllables(t *testing.T) {
@@ -185,12 +184,29 @@ func TestTempoFromMetronomeAndMidMeasureChange(t *testing.T) {
 			xmlNote("C", "4", "2", "") + `<direction><sound tempo="60"/></direction>` + xmlNote("D", "4", "2", ""),
 		xmlNote("E", "4", "4", ""),
 	})
-	if s.BPM != 120 {
-		t.Errorf("BPM = %d, esperado o do início (120)", s.BPM)
-	}
+	expect(t, "andamentos", s.Tempos, []model.Tempo{{BPM: 120}, {StartMS: 1000, BPM: 60}})
 	// 2 tempos a 120 (1s) + 2 tempos a 60 (2s); o compasso seguinte continua a 60.
-	if s.Timeline[0].Syllables[1].OffsetMS != 1000 || s.Timeline[1].TimeMS != 3000 || s.Timeline[1].DurationMS != 4000 {
-		t.Errorf("timeline = %+v", s.Timeline)
+	if got := melodyLine(s); got != "C4 0-1000, D4 1000-3000, E4 3000-7000" {
+		t.Errorf("melodia: %s", got)
+	}
+}
+
+func TestChordChangesInsideMeasure(t *testing.T) {
+	chord := func(step, kind string) string {
+		return `<harmony><root><root-step>` + step + `</root-step></root><kind>` + kind + `</kind></harmony>`
+	}
+	half := xmlNote("C", "4", "2", "")
+	s := parseScore(t, []string{"Voz", fourFour + chord("C", "major") + half + chord("G", "dominant") + half, chord("G", "dominant") + half + chord("C", "none") + half, half + half})
+	expect(t, "cifras", s.Chords, []model.Chord{{DurationMS: 1000, Name: "C"}, {StartMS: 1000, DurationMS: 2000, Name: "G7"}})
+}
+
+func TestLongTieIsOneNoteAndSyllable(t *testing.T) {
+	const start, stop = `<tie type="start"/>`, `<tie type="stop"/>`
+	s := parseScore(t, []string{"Voz", fourFour + xmlNote("C", "4", "4", start+lyric("1", "single", "la")), xmlNote("C", "4", "4", stop+start), xmlNote("C", "4", "4", stop)},
+		[]string{"Piano", xmlNote("E", "3", "4", start), xmlNote("E", "3", "4", stop), xmlNote("E", "3", "4", "")})
+	expect(t, "letra", s.Lyrics, []model.Syllable{{Text: "la", DurationMS: 6000}})
+	if m, a := melodyLine(s), describeNotes(accompaniment(s)); m != "C4 0-6000" || a != "E3 0-4000, E3 4000-6000" {
+		t.Errorf("melodia %s; acompanhamento %s", m, a)
 	}
 }
 
@@ -200,24 +216,24 @@ func TestChordSymbolsBecomeAccompaniment(t *testing.T) {
 		fourFour + c + xmlNote("G", "4", "1", ""), // anacruse: a melodia entra sozinha
 		xmlNote("C", "5", "4", ""),
 	})
-	if n := len(s.Timeline[0].Accompaniment); n != 0 {
-		t.Errorf("a anacruse ganhou %d notas de acompanhamento", n)
-	}
 	var bass, upper int
-	for _, n := range s.Timeline[1].Accompaniment {
-		if n.Pitch == "C3" && (n.OffsetMS == 0 || n.OffsetMS == 1000) && n.DurationMS == 500 {
+	for _, n := range accompaniment(s) {
+		switch at := n.StartMS - 500; {
+		case at < 0:
+			t.Error("a anacruse ganhou acompanhamento")
+		case n.Key == 48 && (at == 0 || at == 1000) && n.DurationMS == 500:
 			bass++
-		} else {
+		default:
 			upper++
 		}
 	}
 	if bass != 2 || upper != 6 {
-		t.Errorf("esperava baixo nos tempos 1 e 3 e tríade nos tempos 2 e 4: %+v", s.Timeline[1].Accompaniment)
+		t.Errorf("esperava baixo nos tempos 1 e 3 e tríade nos tempos 2 e 4: %+v", s.Tracks)
 	}
 
 	// Com outro instrumento na partitura, vale o que está escrito.
 	s = parseScore(t, []string{"Voz", fourFour + c + xmlNote("C", "5", "4", "")}, []string{"Baixo", xmlNote("C", "2", "4", "")})
-	if got := pitches(s.Timeline[0].Accompaniment); !slices.Equal(got, []string{"C2"}) {
+	if got := pitches(accompaniment(s)); !slices.Equal(got, []string{"C2"}) {
 		t.Errorf("acompanhamento = %v", got)
 	}
 }

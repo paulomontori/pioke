@@ -5,7 +5,6 @@ import (
 	"math"
 	"slices"
 	"strings"
-	"time"
 
 	"pioke/pkg/model"
 	"pioke/pkg/synth"
@@ -28,45 +27,79 @@ func (o Options) speed() int {
 
 // Arrange retorna a música no tom e na velocidade escolhidos, sem alterar s. Som, letra, cifras e nota
 // saem todos dela, então quem carrega uma música deve chamar Arrange uma vez e usar só o resultado.
-func (o Options) Arrange(s *model.Song) *model.Song {
+func (o Options) Arrange(s *model.Karaoke) *model.Karaoke {
 	if o.Transpose == 0 && o.speed() == 100 {
 		return s
 	}
 	scale := func(ms int64) int64 { return int64(math.Round(float64(ms) * 100 / float64(o.speed()))) }
+	// Converte início e fim, e não a duração, para o arredondamento não abrir vãos entre notas.
+	span := func(start, dur *int64) {
+		end := scale(*start + *dur)
+		*start = scale(*start)
+		*dur = max(end-*start, 1)
+	}
 	out := *s
 	out.Key = synth.TransposeKey(s.Key, o.Transpose)
-	out.BPM = int(math.Round(float64(s.BPM) * float64(o.speed()) / 100))
-	out.Metadata.Key, out.Metadata.BPM = out.Key, out.BPM
+	out.DurationMS = scale(s.DurationMS)
+	cover := func(start, dur int64) { out.DurationMS = max(out.DurationMS, start+dur) }
 
-	out.Timeline = slices.Clone(s.Timeline)
-	for i := range out.Timeline {
-		ev := &out.Timeline[i]
-		start := ev.TimeMS
-		// Converte início e fim, e não a duração, para o arredondamento não abrir vãos entre notas.
-		ev.TimeMS = scale(start)
-		ev.DurationMS = scale(start+ev.DurationMS) - ev.TimeMS
-		ev.Duration = time.Duration(ev.TimeMS) * time.Millisecond
-		ev.Timestamp = "" // só serve para ler a música, e não valeria mais
+	out.Tempos = slices.Clone(s.Tempos)
+	for i := range out.Tempos {
+		t := &out.Tempos[i]
+		t.StartMS, t.BPM = scale(t.StartMS), t.BPM*float64(o.speed())/100
+	}
+	out.Lyrics = slices.Clone(s.Lyrics)
+	for i := range out.Lyrics {
+		l := &out.Lyrics[i]
+		span(&l.StartMS, &l.DurationMS)
+		cover(l.StartMS, l.DurationMS)
+	}
+	out.Sections = slices.Clone(s.Sections)
+	for i := range out.Sections {
+		sec := &out.Sections[i]
+		span(&sec.StartMS, &sec.DurationMS)
+		cover(sec.StartMS, sec.DurationMS)
+	}
+	out.Chords = slices.Clone(s.Chords)
+	for i := range out.Chords {
+		c := &out.Chords[i]
+		span(&c.StartMS, &c.DurationMS)
+		cover(c.StartMS, c.DurationMS)
+		c.Name = synth.TransposeChord(c.Name, o.Transpose, out.Key)
+	}
 
-		ev.ChordStr = synth.TransposeChord(ev.ChordStr, o.Transpose, out.Key)
-		if ev.Chord != nil {
-			chord := *ev.Chord
-			chord.Name = synth.TransposeChord(chord.Name, o.Transpose, out.Key)
-			ev.Chord = &chord
-		}
-		notes := func(list []model.Syllable) []model.Syllable {
-			list = slices.Clone(list)
-			for j := range list {
-				n := &list[j]
-				from := start + n.OffsetMS
-				n.OffsetMS = scale(from) - ev.TimeMS
-				n.DurationMS = scale(from+n.DurationMS) - scale(from)
-				n.Pitch = synth.TransposeNote(n.Pitch, o.Transpose)
+	notes := func(list []model.Note, semitones int) []model.Note {
+		arranged := make([]model.Note, 0, len(list))
+		for _, n := range list {
+			n.Key += semitones
+			if n.Key < 0 || n.Key > 127 {
+				continue // fora do que existe em MIDI
 			}
-			return list
+			span(&n.StartMS, &n.DurationMS)
+			cover(n.StartMS, n.DurationMS)
+			arranged = append(arranged, n)
 		}
-		ev.Syllables = notes(ev.Syllables)
-		ev.Accompaniment = notes(ev.Accompaniment)
+		return arranged
+	}
+	out.Melody = notes(s.Melody, o.Transpose)
+	for i := 1; i < len(out.Melody); i++ {
+		// Notas de menos de 1 ms depois de acelerar: a melodia continua sem sobreposição.
+		previous := out.Melody[i-1]
+		out.Melody[i].StartMS = max(out.Melody[i].StartMS, previous.EndMS())
+		cover(out.Melody[i].StartMS, out.Melody[i].DurationMS)
+	}
+	out.Tracks = slices.Clone(s.Tracks)
+	for i := range out.Tracks {
+		t := &out.Tracks[i]
+		semitones := o.Transpose
+		if t.Drums {
+			semitones = 0 // cada tecla é uma peça, não uma altura
+		}
+		t.Notes = notes(t.Notes, semitones)
+		t.Controls = slices.Clone(t.Controls)
+		for j := range t.Controls {
+			t.Controls[j].StartMS = scale(t.Controls[j].StartMS)
+		}
 	}
 	return &out
 }

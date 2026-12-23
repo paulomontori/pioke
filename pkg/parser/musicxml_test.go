@@ -2,10 +2,15 @@ package parser
 
 import (
 	"archive/zip"
+	"cmp"
+	"fmt"
 	"os"
+	"slices"
+	"strings"
 	"testing"
 
 	"pioke/pkg/model"
+	"pioke/pkg/synth"
 )
 
 const testParabensMusicXML = `<?xml version="1.0" encoding="UTF-8"?>
@@ -110,8 +115,8 @@ func TestParseMusicXML(t *testing.T) {
 	if s.Artist != "Domínio Público" {
 		t.Errorf("Artist esperado 'Domínio Público', obtido %q", s.Artist)
 	}
-	if s.BPM != 100 {
-		t.Errorf("BPM esperado 100, obtido %d", s.BPM)
+	if s.BPM() != 100 {
+		t.Errorf("BPM esperado 100, obtido %d", s.BPM())
 	}
 	if s.Key != "C" {
 		t.Errorf("Key esperado 'C', obtido %q", s.Key)
@@ -120,58 +125,43 @@ func TestParseMusicXML(t *testing.T) {
 		t.Errorf("TimeSig esperado '4/4', obtido %q", s.TimeSig)
 	}
 
-	if len(s.Timeline) != 2 {
-		t.Fatalf("Esperado 2 eventos (1 por compasso), obtido %d", len(s.Timeline))
+	if s.DurationMS != 4800 {
+		t.Errorf("duração esperada 4800, obtida %d", s.DurationMS)
 	}
-
-	ev0 := s.Timeline[0]
-	if ev0.TimeMS != 0 || ev0.DurationMS != 2400 {
-		t.Errorf("Evento 0: TimeMS/DurationMS esperados 0/2400, obtidos %d/%d", ev0.TimeMS, ev0.DurationMS)
-	}
-	if ev0.ChordStr != "C" {
-		t.Errorf("Evento 0: ChordStr esperado 'C', obtido %q", ev0.ChordStr)
-	}
-	if ev0.Lyric != "Parabéns pra vo" {
-		t.Errorf("Evento 0: Lyric esperado 'Parabéns pra vo', obtido %q", ev0.Lyric)
-	}
-
-	wantSyllables := []model.Syllable{
-		{Text: "Pa", OffsetMS: 0, DurationMS: 300, Pitch: "G4"},
-		{Text: "ra", OffsetMS: 300, DurationMS: 300, Pitch: "G4"},
-		// "béns" e "pra" trazem o espaço de separação embutido no texto porque a sílaba seguinte
-		// começa uma palavra nova (<syllabic> "single"/"begin") — ver comentário em
-		// parseMusicXMLBytes. "vo" não leva espaço porque "cê" (evento seguinte) é <syllabic>
-		// "end": mesma palavra ("você"), só partida em dois eventos por causa da nota ligada.
-		{Text: "béns ", OffsetMS: 600, DurationMS: 600, Pitch: "A4"},
-		{Text: "pra ", OffsetMS: 1200, DurationMS: 600, Pitch: "G4"},
-		{Text: "vo", OffsetMS: 1800, DurationMS: 600, Pitch: "C5"},
-	}
-	assertSyllables(t, "Evento 0", ev0.Syllables, wantSyllables)
-
-	ev1 := s.Timeline[1]
-	if ev1.TimeMS != 2400 || ev1.DurationMS != 2400 {
-		t.Errorf("Evento 1: TimeMS/DurationMS esperados 2400/2400, obtidos %d/%d", ev1.TimeMS, ev1.DurationMS)
-	}
-	if ev1.ChordStr != "G7" {
-		t.Errorf("Evento 1: ChordStr esperado 'G7' (dominant -> 7), obtido %q", ev1.ChordStr)
-	}
-	// A nota ligada (tie stop) deve estender a sílaba "cê" em vez de criar uma segunda sílaba.
-	assertSyllables(t, "Evento 1", ev1.Syllables, []model.Syllable{
-		{Text: "cê", OffsetMS: 0, DurationMS: 2400, Pitch: "B4"},
+	expect(t, "cifras", s.Chords, []model.Chord{{DurationMS: 2400, Name: "C"}, {StartMS: 2400, DurationMS: 2400, Name: "G7"}})
+	// "béns" e "pra" trazem o espaço de separação embutido no texto porque a sílaba seguinte começa uma
+	// palavra nova (<syllabic> "single"/"begin"). "vo" não leva espaço porque "cê" é "end": mesma palavra,
+	// só partida em dois compassos.
+	expect(t, "letra", s.Lyrics, []model.Syllable{
+		{Text: "Pa", DurationMS: 300}, {Text: "ra", StartMS: 300, DurationMS: 300}, {Text: "béns ", StartMS: 600, DurationMS: 600},
+		{Text: "pra ", StartMS: 1200, DurationMS: 600}, {Text: "vo", StartMS: 1800, DurationMS: 600},
+		{Text: "cê", StartMS: 2400, DurationMS: 2400}, // a nota ligada prolonga a sílaba em vez de criar outra
 	})
+	if got := melodyLine(s); got != "G4 0-300, G4 300-600, A4 600-1200, G4 1200-1800, C5 1800-2400, B4 2400-4800" {
+		t.Errorf("melodia: %s", got)
+	}
 }
 
-func assertSyllables(t *testing.T, label string, got, want []model.Syllable) {
-	t.Helper()
-	if len(got) != len(want) {
-		t.Fatalf("%s: esperado %d sílabas, obtido %d (%+v)", label, len(want), len(got), got)
+// describeNotes escreve notas como "C4 0-500", em ordem.
+func describeNotes(notes []model.Note) string {
+	notes = slices.Clone(notes)
+	slices.SortStableFunc(notes, func(a, b model.Note) int { return cmp.Compare(a.StartMS, b.StartMS) })
+	out := make([]string, len(notes))
+	for i, n := range notes {
+		out[i] = fmt.Sprintf("%s %d-%d", synth.NoteName(n.Key), n.StartMS, n.EndMS())
 	}
-	for i := range want {
-		got[i].Program, got[i].Velocity = 0, 0 // verificados à parte
-		if got[i] != want[i] {
-			t.Errorf("%s: sílaba %d esperada %+v, obtida %+v", label, i, want[i], got[i])
-		}
+	return strings.Join(out, ", ")
+}
+
+func melodyLine(s *model.Karaoke) string { return describeNotes(s.Melody) }
+
+// accompaniment junta as notas de todas as faixas.
+func accompaniment(s *model.Karaoke) []model.Note {
+	var notes []model.Note
+	for _, tr := range s.Tracks {
+		notes = append(notes, tr.Notes...)
 	}
+	return notes
 }
 
 func TestPitchName(t *testing.T) {
@@ -264,20 +254,14 @@ func TestParseMusicXML_SecondVoiceAccompanies(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ParseMusicXML falhou: %v", err)
 	}
-	if len(s.Timeline) != 1 {
-		t.Fatalf("Esperado 1 evento (1 compasso), obtido %d", len(s.Timeline))
+	// A melodia tem só as 2 notas da voice 1 (mão direita); a nota da voice 2 (mão esquerda, depois do
+	// <backup>) soa junto, como acompanhamento.
+	if got := melodyLine(s); got != "C5 0-2000, D5 2000-4000" {
+		t.Errorf("melodia: %s", got)
 	}
-
-	ev := s.Timeline[0]
-	if ev.TimeMS != 0 || ev.DurationMS != 4000 {
-		t.Errorf("Evento: TimeMS/DurationMS esperados 0/4000 (largura total do compasso), obtidos %d/%d", ev.TimeMS, ev.DurationMS)
+	if got := describeNotes(accompaniment(s)); got != "C3 0-4000" || s.DurationMS != 4000 {
+		t.Errorf("acompanhamento: %s, duração %d", got, s.DurationMS)
 	}
-	// A melodia tem só as 2 notas da voice 1 (mão direita); a nota da voice 2 (mão
-	// esquerda, depois do <backup>) soa junto, como acompanhamento.
-	assertSyllables(t, "Evento", ev.Syllables, []model.Syllable{
-		{Text: "", OffsetMS: 0, DurationMS: 2000, Pitch: "C5"},
-		{Text: "", OffsetMS: 2000, DurationMS: 2000, Pitch: "D5"},
-	})
 }
 
 func writeTempMXL(t *testing.T, entries map[string]string) string {
@@ -326,8 +310,8 @@ func TestParseMXL_WithContainerManifest(t *testing.T) {
 	if s.Title != "Parabéns a Você" {
 		t.Errorf("Title esperado 'Parabéns a Você', obtido %q", s.Title)
 	}
-	if len(s.Timeline) != 2 {
-		t.Errorf("Esperado 2 eventos, obtido %d", len(s.Timeline))
+	if len(s.Melody) != 6 {
+		t.Errorf("Esperado 6 notas, obtido %d", len(s.Melody))
 	}
 }
 

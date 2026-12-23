@@ -1,0 +1,5 @@
+lista: "Manhã de Amor", "Chiquinha Gonzaga", 190 BPM, tom "Eb", com letra: true
+música: "Manhã de Amor", "Chiquinha Gonzaga", 190 BPM, tom "Eb", compasso "3/4"
+duração: 137368 ms
+letra: true, em 16105 ms
+# cifras

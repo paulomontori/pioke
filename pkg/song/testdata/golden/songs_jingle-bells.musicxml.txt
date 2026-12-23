@@ -1,0 +1,20 @@
+lista: "Jingle Bells", "James Pierpont", 190 BPM, tom "C", com letra: true
+música: "Jingle Bells", "James Pierpont", 190 BPM, tom "C", compasso "4/4"
+duração: 40421 ms
+letra: true, em 0 ms
+# cifras
+      0 C
+   3789 F
+   6316 G7
+   8842 C
+  13895 F
+  16421 G7
+  18947 C
+  25263 F
+  26526 C
+  27789 G7
+  30316 C
+  35368 F
+  36632 C
+  37895 G7
+  39158 C

@@ -8,7 +8,7 @@ This document explains how PioKe works inside. For installation, controls and fl
 
 ## 1. Project Overview
 
-PioKe reads a song file, either a MusicXML score (`.musicxml`, `.xml`, `.mxl`) or its own JSON/YAML format, and:
+PioKe reads a song file, either a MusicXML score (`.musicxml`, `.xml`, `.mxl`), a MIDI karaoke file (`.kar`, `.mid`) or its own JSON/YAML format, and:
 
 1. **Shows synchronized lyrics** in the terminal or in a graphical window.
 2. **Synthesizes the music** (guide melody, accompaniment, chords and percussion), with no pre-recorded backing track.
@@ -26,11 +26,11 @@ PioKe reads a song file, either a MusicXML score (`.musicxml`, `.xml`, `.mxl`) o
 ## 2. System Architecture
 
 ```
-        Song file (.json / .yaml / .musicxml / .mxl)
+        Song file (.musicxml / .mxl / .kar / .mid / .json / .yaml)
                              │
                              ▼
                  pkg/song + pkg/parser
-                             │ model.Song
+                             │ model.Karaoke
                              ▼
     pkg/playback (key, speed, pause, recording, scoring)
           │                  │                    │
@@ -51,20 +51,27 @@ PioKe reads a song file, either a MusicXML score (`.musicxml`, `.xml`, `.mxl`) o
 | `pkg/cli` | Command line shared by `main.go` and `cmd/pioke-cli`, including the `score` subcommand. |
 | `pkg/cliflags` | Accepts flags before or after positional arguments. |
 | `pkg/song` | Scans the songs folder and loads any supported format. |
-| `pkg/parser` | Reads and validates JSON/YAML and converts MusicXML scores. |
-| `pkg/model` | Shared data types: `Song`, `TimelineEvent`, `Syllable`, `PlaybackEvent`. |
+| `pkg/parser` | Translates every file format into `model.Karaoke`. |
+| `pkg/smf` | Reads standard MIDI files, without interpreting them. |
+| `pkg/model` | Shared data types: `Karaoke`, the internal song format, and `PlaybackEvent`. |
+| `pkg/songfile` | The JSON/YAML file schema: `Song`, `TimelineEvent`, `Syllable`. |
 | `pkg/playback` | Runs a session: key and speed changes, countdowns, pause, recording and export. |
-| `pkg/engine` | Tracks the position and emits the active timeline event. |
+| `pkg/engine` | Tracks the position and emits it to the UI. |
 | `pkg/synth` | Renders the song to PCM with one of three timbres. |
 | `pkg/soundfont` | Embedded instrument samples (a reduced Fluid R3 GM), or a custom `.sf2`. |
 | `pkg/audio` | Audio output, microphone capture, and WAV/MP3 files. |
 | `pkg/scoring` | Pitch detection (YIN) and note-by-note scoring. |
+| `pkg/golden` | Test helper: snapshots of what each bundled song produces. |
 | `pkg/profile` | Preferences and best scores, stored in `pioke.json`. |
 | `pkg/ui` | The `Renderer` interface, with `tui` (Bubble Tea) and `gui` (Ebitengine) implementations. |
 
 ---
 
 ## 3. Design Decisions
+
+### One internal format
+
+Each file format has a translator into `model.Karaoke`: melody, lyrics, chords and accompaniment in separate lists, with absolute times. Sound, screens and scoring only know that type, so a new format only needs a translator. `Validate` states the rules a translator must follow. Details are in the [plan](docs/plano-formato-interno.md) (in Portuguese).
 
 ### The whole song is rendered before playback
 
@@ -121,6 +128,8 @@ Scores are generous on purpose: singing badly should not be discouraging, while 
 ## 5. Song Formats
 
 **MusicXML** is the most complete option. PioKe reads parts, voices, lyrics, chord symbols, tempo, instruments, percussion, dynamics and ornaments, and follows repeats, endings, D.C., D.S., Coda and Fine.
+
+**MIDI karaoke** (`.kar`, `.mid`) carries lyrics as text events but does not say which track is sung. PioKe picks the track whose notes best match the syllables (`pkg/parser/kar_melody.go`). If none is convincing, the song plays and shows its lyrics but is not scored.
 
 **JSON/YAML** is meant for songs written by hand. The fields are described in the [song creation guide](docs/song_creation_guide.md) (in Portuguese).
 

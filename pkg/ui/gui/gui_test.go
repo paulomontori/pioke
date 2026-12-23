@@ -3,16 +3,17 @@ package gui
 import (
 	"testing"
 
-	"pioke/pkg/model"
+	"pioke/pkg/parser"
+	"pioke/pkg/songfile"
 	"pioke/pkg/ui"
 )
 
 func TestGUIRendererState(t *testing.T) {
 	gui := NewGUIRenderer()
-	song := &model.Song{
+	song := parser.FromSong(&songfile.Song{
 		Title:  "GUI Test Song",
 		Artist: "GUI Test Artist",
-	}
+	})
 
 	gui.DisplayHeader(song)
 	if gui.song == nil || gui.song.Title != "GUI Test Song" {
@@ -20,11 +21,7 @@ func TestGUIRendererState(t *testing.T) {
 	}
 
 	event := ui.PlaybackEvent{
-		Song: song,
-		Current: &model.TimelineEvent{
-			ChordStr: "C",
-			Lyric:    "Test Lyric",
-		},
+		Song:     song,
 		Position: 500,
 		Paused:   true,
 	}
@@ -40,9 +37,5 @@ func TestGUIRendererState(t *testing.T) {
 
 	if !gui.paused {
 		t.Error("esperava o estado de pausa")
-	}
-
-	if gui.activeEvent == nil || gui.activeEvent.ChordStr != "C" {
-		t.Errorf("Acorde esperado 'C', obtido '%v'", gui.activeEvent)
 	}
 }

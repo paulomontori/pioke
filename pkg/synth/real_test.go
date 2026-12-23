@@ -7,8 +7,36 @@ import (
 	"pioke/pkg/model"
 )
 
-func accompanied(syl ...model.Syllable) *model.Song {
-	return &model.Song{Timeline: []model.TimelineEvent{{DurationMS: 2000, Accompaniment: syl}}}
+// sound é uma nota do acompanhamento de uma música de teste.
+type sound struct {
+	OffsetMS, DurationMS    int64
+	Pitch                   string
+	Program, Velocity, Drum int
+}
+
+// accompanied monta uma música de 2 segundos só com acompanhamento.
+func accompanied(sounds ...sound) *model.Karaoke {
+	k := &model.Karaoke{Title: "T", DurationMS: 2000}
+	for _, s := range sounds {
+		n := model.Note{StartMS: s.OffsetMS, DurationMS: s.DurationMS, Key: s.Drum, Velocity: s.Velocity, Syllable: -1}
+		if s.Drum == 0 {
+			n.Key = keyOf(s.Pitch)
+		}
+		k.Tracks = append(k.Tracks, model.Track{Program: s.Program, Drums: s.Drum > 0, Notes: []model.Note{n}})
+	}
+	return k
+}
+
+// sung acrescenta uma nota cantada.
+func sung(k *model.Karaoke, start, duration int64, pitch string) *model.Karaoke {
+	k.Lyrics = append(k.Lyrics, model.Syllable{StartMS: start, DurationMS: duration, Text: "la"})
+	k.Melody = append(k.Melody, model.Note{StartMS: start, DurationMS: duration, Key: keyOf(pitch), Velocity: 100, Syllable: len(k.Lyrics) - 1})
+	return k
+}
+
+func keyOf(pitch string) int {
+	f, _ := NoteNameToFrequency(pitch)
+	return FrequencyToNote(f)
 }
 
 func levelBetween(pcm []byte, fromMS, toMS int) float64 {
@@ -23,8 +51,8 @@ func levelBetween(pcm []byte, fromMS, toMS int) float64 {
 
 func TestRealTimbreFollowsVelocity(t *testing.T) {
 	pcm, err := renderReal(accompanied(
-		model.Syllable{DurationMS: 800, Pitch: "C4", Program: 49, Velocity: 40},
-		model.Syllable{OffsetMS: 1000, DurationMS: 800, Pitch: "C4", Program: 49, Velocity: 110},
+		sound{DurationMS: 800, Pitch: "C4", Program: 49, Velocity: 40},
+		sound{OffsetMS: 1000, DurationMS: 800, Pitch: "C4", Program: 49, Velocity: 110},
 	), false)
 	if err != nil {
 		t.Fatal(err)
@@ -35,19 +63,19 @@ func TestRealTimbreFollowsVelocity(t *testing.T) {
 }
 
 func TestRealTimbrePlaysDrumsAndInstruments(t *testing.T) {
-	render := func(syl model.Syllable) []byte {
+	render := func(syl sound) []byte {
 		pcm, err := renderReal(accompanied(syl), false)
 		if err != nil {
 			t.Fatal(err)
 		}
 		return pcm
 	}
-	drum := render(model.Syllable{DurationMS: 200, Drum: 38, Velocity: 90})
+	drum := render(sound{DurationMS: 200, Drum: 38, Velocity: 90})
 	if levelBetween(drum, 0, 100) < 500 {
 		t.Error("a caixa da bateria não soou")
 	}
-	flute := render(model.Syllable{DurationMS: 1000, Pitch: "A4", Program: 74, Velocity: 90})
-	guitar := render(model.Syllable{DurationMS: 1000, Pitch: "A4", Program: 25, Velocity: 90})
+	flute := render(sound{DurationMS: 1000, Pitch: "A4", Program: 74, Velocity: 90})
+	guitar := render(sound{DurationMS: 1000, Pitch: "A4", Program: 25, Velocity: 90})
 	// A flauta sustenta a nota; a corda do violão decai.
 	hold := func(pcm []byte) float64 { return levelBetween(pcm, 800, 950) / levelBetween(pcm, 100, 250) }
 	if hold(flute) < 1.5*hold(guitar) {
@@ -56,8 +84,7 @@ func TestRealTimbrePlaysDrumsAndInstruments(t *testing.T) {
 }
 
 func TestRealTimbreWithoutGuideHasNoMelody(t *testing.T) {
-	s := accompanied(model.Syllable{DurationMS: 300, Pitch: "C3", Program: 25, Velocity: 80})
-	s.Timeline[0].Syllables = []model.Syllable{{Text: "la", OffsetMS: 1200, DurationMS: 600, Pitch: "A4"}}
+	s := sung(accompanied(sound{DurationMS: 300, Pitch: "C3", Program: 25, Velocity: 80}), 1200, 600, "A4")
 	with, err := renderReal(s, true)
 	if err != nil {
 		t.Fatal(err)
@@ -72,7 +99,7 @@ func TestRealTimbreWithoutGuideHasNoMelody(t *testing.T) {
 }
 
 func TestRealTimbreIsRepeatable(t *testing.T) {
-	s := accompanied(model.Syllable{DurationMS: 500, Pitch: "E4", Program: 1, Velocity: 80})
+	s := accompanied(sound{DurationMS: 500, Pitch: "E4", Program: 1, Velocity: 80})
 	for _, timbre := range Timbres {
 		if string(RenderSongWithTimbre(s, timbre)) != string(RenderSongWithTimbre(s, timbre)) {
 			t.Errorf("%s: a mesma música saiu diferente", timbre)
@@ -84,8 +111,8 @@ func TestEveryDrumPieceSounds(t *testing.T) {
 	for key := 27; key <= 87; key++ {
 		// A nota aguda no fim serve de referência de volume.
 		pcm, err := renderReal(accompanied(
-			model.Syllable{DurationMS: 300, Drum: key, Velocity: 90},
-			model.Syllable{OffsetMS: 1000, DurationMS: 300, Pitch: "C5", Program: 1, Velocity: 90},
+			sound{DurationMS: 300, Drum: key, Velocity: 90},
+			sound{OffsetMS: 1000, DurationMS: 300, Pitch: "C5", Program: 1, Velocity: 90},
 		), false)
 		if err != nil {
 			t.Fatal(err)
@@ -97,10 +124,7 @@ func TestEveryDrumPieceSounds(t *testing.T) {
 }
 
 func TestGuideVolumeChangesOnlyTheGuide(t *testing.T) {
-	s := &model.Song{Timeline: []model.TimelineEvent{{DurationMS: 2000,
-		Syllables:     []model.Syllable{{Text: "la", DurationMS: 800, Pitch: "A4"}},
-		Accompaniment: []model.Syllable{{OffsetMS: 1000, DurationMS: 800, Pitch: "C3", Program: 49, Velocity: 80}},
-	}}}
+	s := sung(accompanied(sound{OffsetMS: 1000, DurationMS: 800, Pitch: "C3", Program: 49, Velocity: 80}), 0, 800, "A4")
 	for _, timbre := range []Timbre{TimbreReal, TimbreAdditive} {
 		balance := func(gain float64) float64 { // guia em relação ao acompanhamento
 			pcm := RenderSongMix(s, timbre, gain)

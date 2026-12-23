@@ -28,12 +28,10 @@ func mark(content string) string {
 
 func dynamics(name string) string { return mark(`<dynamics><` + name + `/></dynamics>`) }
 
-func velocities(events ...model.TimelineEvent) []int {
+func velocities(s *model.Karaoke) []int {
 	var out []int
-	for _, ev := range events {
-		for _, a := range ev.Accompaniment {
-			out = append(out, a.Velocity)
-		}
+	for _, n := range accompaniment(s) {
+		out = append(out, n.Velocity)
 	}
 	return out
 }
@@ -57,7 +55,7 @@ func TestDynamics(t *testing.T) {
 	} {
 		tc.measures[0] = fourFour + tc.measures[0]
 		s := parseScore(t, melodyPart(len(tc.measures)), append([]string{"Piano"}, tc.measures...))
-		if got := velocities(s.Timeline...); !slices.Equal(got, tc.want) {
+		if got := velocities(s); !slices.Equal(got, tc.want) {
 			t.Errorf("%s: %v, esperado %v", name, got, tc.want)
 		}
 	}
@@ -88,22 +86,14 @@ func TestOrnaments(t *testing.T) {
 		},
 	} {
 		s := parseScore(t, melodyPart(1), []string{"Piano", fourFour + tc.notes})
-		acc := s.Timeline[0].Accompaniment
-		slices.SortStableFunc(acc, func(a, b model.Syllable) int { return int(a.OffsetMS - b.OffsetMS) })
-		got := ""
-		for i, a := range acc {
-			if i > 0 {
-				got += ", "
-			}
-			got += fmt.Sprintf("%s %d-%d", a.Pitch, a.OffsetMS, a.OffsetMS+a.DurationMS)
-		}
+		got := describeNotes(accompaniment(s))
 		if got != tc.want {
 			t.Errorf("%s: %s, esperado %s", name, got, tc.want)
 		}
 	}
 
 	s := parseScore(t, melodyPart(1), []string{"Piano", fourFour + xmlNote("C", "5", "4", ornament("<trill-mark/>"))})
-	if got := pitches(s.Timeline[0].Accompaniment); len(got) != 24 || got[0] != "C5" || got[1] != "D5" {
+	if got := pitches(accompaniment(s)); len(got) != 24 || got[0] != "C5" || got[1] != "D5" {
 		t.Errorf("trinado de 2s = %v", got)
 	}
 }
@@ -111,8 +101,8 @@ func TestOrnaments(t *testing.T) {
 func TestSungNotesKeepTheirTiming(t *testing.T) {
 	trill := `<notations><ornaments><trill-mark/></ornaments><articulations><staccato/></articulations></notations>`
 	s := parseScore(t, []string{"Voz", fourFour + xmlNote("C", "4", "4", lyric("1", "single", "la")+trill)})
-	if syl := s.Timeline[0].Syllables; len(syl) != 1 || syl[0].DurationMS != 2000 {
-		t.Errorf("a melodia cantada não pode mudar com os enfeites: %+v", syl)
+	if got := melodyLine(s); got != "C4 0-2000" {
+		t.Errorf("a melodia cantada não pode mudar com os enfeites: %s", got)
 	}
 }
 
@@ -140,13 +130,15 @@ func TestInstruments(t *testing.T) {
 		t.Fatal(err)
 	}
 	var got []string
-	for _, a := range s.Timeline[0].Accompaniment {
-		got = append(got, fmt.Sprintf("%s/%d/%d@%d", a.Pitch, a.Program, a.Drum, a.OffsetMS))
+	for _, tr := range s.Tracks {
+		for _, n := range tr.Notes {
+			got = append(got, fmt.Sprintf("%s/%d/%t/%d@%d", tr.Name, tr.Program, tr.Drums, n.Key, n.StartMS))
+		}
 	}
 	slices.Sort(got)
-	want := []string{"/0/36@0", "/0/38@1000", "/0/42@0", "C3/25/0@0", "C6/73/0@0"}
+	want := []string{"Bateria/0/true/36@0", "Bateria/0/true/38@1000", "Percussão/0/true/42@0", "Pífano/73/false/84@0", "Violao/25/false/48@0"}
 	if !slices.Equal(got, want) {
-		t.Errorf("nota/instrumento/peça = %v, esperado %v", got, want)
+		t.Errorf("parte/instrumento/percussão/tecla = %v, esperado %v", got, want)
 	}
 }
 

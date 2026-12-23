@@ -6,6 +6,8 @@ import (
 	"time"
 
 	"pioke/pkg/model"
+	"pioke/pkg/parser"
+	"pioke/pkg/songfile"
 	"pioke/pkg/synth"
 	"pioke/pkg/ui"
 )
@@ -18,9 +20,9 @@ type fakeRenderer struct {
 	last  ui.PlaybackEvent
 }
 
-func (f *fakeRenderer) Init() error               { return nil }
-func (f *fakeRenderer) DisplayHeader(*model.Song) {}
-func (f *fakeRenderer) Close() error              { return nil }
+func (f *fakeRenderer) Init() error                  { return nil }
+func (f *fakeRenderer) DisplayHeader(*model.Karaoke) {}
+func (f *fakeRenderer) Close() error                 { return nil }
 func (f *fakeRenderer) RenderTick(e ui.PlaybackEvent) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -36,13 +38,13 @@ func (f *fakeRenderer) tickCount() int {
 }
 
 func TestStartForwardsEventsAndStopStopsCleanly(t *testing.T) {
-	s := &model.Song{
+	s := parser.FromSong(&songfile.Song{
 		Title:  "Teste",
 		Artist: "Testador",
-		Timeline: []model.TimelineEvent{
+		Timeline: []songfile.TimelineEvent{
 			{TimeMS: 0, DurationMS: 50, Lyric: "la"},
 		},
-	}
+	})
 
 	renderer := &fakeRenderer{}
 	opts := Options{Timbre: synth.TimbreAdditive, SongFile: "songs/teste.yaml"}
@@ -64,7 +66,7 @@ func TestStartForwardsEventsAndStopStopsCleanly(t *testing.T) {
 }
 
 func TestStartWithoutRecordingDoesNotBlock(t *testing.T) {
-	s := &model.Song{Title: "Vazia"}
+	s := parser.FromSong(&songfile.Song{Title: "Vazia"})
 
 	renderer := &fakeRenderer{}
 	opts := Options{Timbre: synth.TimbreAdditive, SongFile: "songs/vazia.yaml"}
@@ -92,7 +94,7 @@ func fastCountdown(t *testing.T) {
 
 func TestResumeCountsDown(t *testing.T) {
 	fastCountdown(t)
-	s := &model.Song{Title: "Pausa", Timeline: []model.TimelineEvent{{DurationMS: 20000, Lyric: "la"}}}
+	s := parser.FromSong(&songfile.Song{Title: "Pausa", Timeline: []songfile.TimelineEvent{{DurationMS: 20000, Lyric: "la"}}})
 	renderer := &fakeRenderer{}
 	session := Start(s, renderer, nil, Options{})
 	defer session.Stop()
@@ -105,7 +107,7 @@ func TestResumeCountsDown(t *testing.T) {
 	for want := 3; want > 0; want-- {
 		time.Sleep(countdownStep / 2)
 		got := renderer.lastEvent()
-		if got.Countdown != want || !got.Paused || got.Position != paused.Position || got.Current == nil {
+		if got.Countdown != want || !got.Paused || got.Position != paused.Position || got.Song == nil {
 			t.Errorf("contagem %d: %+v", want, got)
 		}
 		time.Sleep(countdownStep / 2)
@@ -118,7 +120,7 @@ func TestResumeCountsDown(t *testing.T) {
 
 func TestToggleDuringCountdownKeepsPaused(t *testing.T) {
 	fastCountdown(t)
-	s := &model.Song{Title: "Pausa", Timeline: []model.TimelineEvent{{DurationMS: 20000}}}
+	s := parser.FromSong(&songfile.Song{Title: "Pausa", Timeline: []songfile.TimelineEvent{{DurationMS: 20000}}})
 	renderer := &fakeRenderer{}
 	session := Start(s, renderer, nil, Options{})
 	defer session.Stop()
@@ -135,7 +137,7 @@ func TestToggleDuringCountdownKeepsPaused(t *testing.T) {
 
 func TestStopDuringCountdown(t *testing.T) {
 	fastCountdown(t)
-	s := &model.Song{Title: "Pausa", Timeline: []model.TimelineEvent{{DurationMS: 20000}}}
+	s := parser.FromSong(&songfile.Song{Title: "Pausa", Timeline: []songfile.TimelineEvent{{DurationMS: 20000}}})
 	renderer := &fakeRenderer{}
 	session := Start(s, renderer, nil, Options{})
 	session.TogglePause()
@@ -150,7 +152,7 @@ func TestStopDuringCountdown(t *testing.T) {
 
 func TestTogglePauseFreezesAndResumes(t *testing.T) {
 	fastCountdown(t)
-	s := &model.Song{Title: "Pausa", Timeline: []model.TimelineEvent{{DurationMS: 20000, ChordStr: "C", Lyric: "la"}}}
+	s := parser.FromSong(&songfile.Song{Title: "Pausa", Timeline: []songfile.TimelineEvent{{DurationMS: 20000, ChordStr: "C", Lyric: "la"}}})
 	renderer := &fakeRenderer{}
 	opts := Options{Timbre: synth.TimbreAdditive}
 	session := Start(s, renderer, Render(s, opts), opts)
@@ -160,7 +162,7 @@ func TestTogglePauseFreezesAndResumes(t *testing.T) {
 	session.TogglePause()
 	time.Sleep(50 * time.Millisecond)
 	paused := renderer.lastEvent()
-	if !paused.Paused || paused.Current == nil {
+	if !paused.Paused || paused.Song == nil {
 		t.Fatalf("a tela não foi avisada da pausa com a letra atual: %+v", paused)
 	}
 	time.Sleep(200 * time.Millisecond)
@@ -176,7 +178,7 @@ func TestTogglePauseFreezesAndResumes(t *testing.T) {
 }
 
 func TestStopWhilePaused(t *testing.T) {
-	s := &model.Song{Title: "Pausa", Timeline: []model.TimelineEvent{{DurationMS: 20000}}}
+	s := parser.FromSong(&songfile.Song{Title: "Pausa", Timeline: []songfile.TimelineEvent{{DurationMS: 20000}}})
 	opts := Options{Timbre: synth.TimbreAdditive}
 	session := Start(s, &fakeRenderer{}, Render(s, opts), opts)
 	session.TogglePause()
@@ -191,9 +193,9 @@ func TestStopWhilePaused(t *testing.T) {
 }
 
 func TestRecordingOfInterruptedSong(t *testing.T) {
-	s := &model.Song{Title: "Curta", Timeline: []model.TimelineEvent{{DurationMS: 400, Syllables: []model.Syllable{
+	s := parser.FromSong(&songfile.Song{Title: "Curta", Timeline: []songfile.TimelineEvent{{DurationMS: 400, Syllables: []songfile.Syllable{
 		{Text: "a", OffsetMS: 100, DurationMS: 100, Pitch: "C4"}, {Text: "b", OffsetMS: 200, DurationMS: 200, Pitch: "D4"},
-	}}}}
+	}}}})
 	run := func(wait func(*Session)) *Session {
 		session := Start(s, &fakeRenderer{}, nil, Options{})
 		wait(session)

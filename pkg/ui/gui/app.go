@@ -63,7 +63,7 @@ type App struct {
 
 // loadedSong é o resultado de carregar e sintetizar uma música em segundo plano.
 type loadedSong struct {
-	song *model.Song
+	song *model.Karaoke
 	pcm  []byte
 	opts playback.Options
 	err  error
@@ -317,7 +317,7 @@ func (a *App) updateLoading() {
 		case playback.Scorable(loaded.song):
 			a.player.ShowNotes()
 		default:
-			a.player.ShowMessage("Música sem letra: grava sua voz, mas não vale nota")
+			a.player.ShowMessage("Música sem letra ou sem melodia conhecida: grava sua voz, mas não vale nota")
 		}
 		a.loadCh = nil
 		a.state = screenPlayback
@@ -419,7 +419,7 @@ func (a *App) finishSong() {
 	go func() { ch <- recording.Score(preset) }()
 	a.scoreCh = ch
 	a.result = NewResultScreen(a.sel.fonts, recording.Song.Title)
-	a.result.SetPartial(recording.StoppedAtMS, recording.Song.TotalDurationMS())
+	a.result.SetPartial(recording.StoppedAtMS, recording.Song.DurationMS)
 	a.state = screenScoring
 }
 

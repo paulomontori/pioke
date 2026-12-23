@@ -3,27 +3,10 @@ package engine
 import (
 	"testing"
 	"time"
-
-	"pioke/pkg/model"
 )
 
 func TestEnginePlayback(t *testing.T) {
-	song := &model.Song{
-		Title:  "Test Engine Song",
-		Artist: "Test Engine Artist",
-		Timeline: []model.TimelineEvent{
-			{
-				TimeMS: 20,
-				Lyric:  "First Event",
-			},
-			{
-				TimeMS: 50,
-				Lyric:  "Second Event",
-			},
-		},
-	}
-
-	eng := NewEngine(song)
+	eng := NewEngine(2050)
 
 	if eng.State() != STOPPED {
 		t.Errorf("Estado inicial esperado STOPPED, obtido %v", eng.State())
@@ -34,28 +17,17 @@ func TestEnginePlayback(t *testing.T) {
 		t.Errorf("Estado após Play esperado PLAYING, obtido %v", eng.State())
 	}
 
-	var eventsReceived int
-	var receivedFirst, receivedSecond bool
+	last := int64(-1)
 	timeout := time.After(300 * time.Millisecond)
-
-Loop:
-	for {
+	for last < 50 {
 		select {
 		case ev := <-eng.Events():
-			eventsReceived++
-			if ev.ActiveEvent != nil {
-				if ev.ActiveEvent.Lyric == "First Event" {
-					receivedFirst = true
-				}
-				if ev.ActiveEvent.Lyric == "Second Event" {
-					receivedSecond = true
-				}
+			if ev.CurrentTimeMS < last || ev.State != PLAYING {
+				t.Fatalf("evento inesperado depois de %d ms: %+v", last, ev)
 			}
-			if receivedFirst && receivedSecond {
-				break Loop
-			}
+			last = ev.CurrentTimeMS
 		case <-timeout:
-			t.Fatalf("Timeout aguardando eventos do engine. Recebidos: %d, First: %v, Second: %v", eventsReceived, receivedFirst, receivedSecond)
+			t.Fatalf("a posição parou em %d ms", last)
 		}
 	}
 
@@ -74,8 +46,7 @@ Loop:
 }
 
 func TestEngineSeek(t *testing.T) {
-	song := &model.Song{Title: "Seek Test"}
-	eng := NewEngine(song)
+	eng := NewEngine(0)
 
 	eng.SeekTo(1500)
 	if eng.Position() != 1500 {
@@ -83,12 +54,10 @@ func TestEngineSeek(t *testing.T) {
 	}
 }
 
-func longSong() *model.Song {
-	return &model.Song{Timeline: []model.TimelineEvent{{TimeMS: 0, DurationMS: 5000}}}
-}
+const longSong = 5000 // duração, em ms
 
 func TestEnginePauseAndResume(t *testing.T) {
-	eng := NewEngine(longSong())
+	eng := NewEngine(longSong)
 	events := eng.Events()
 	eng.Play()
 	time.Sleep(40 * time.Millisecond)
@@ -116,7 +85,7 @@ func TestEnginePauseAndResume(t *testing.T) {
 }
 
 func TestEngineStopWhilePausedClosesEvents(t *testing.T) {
-	eng := NewEngine(longSong())
+	eng := NewEngine(longSong)
 	eng.Play()
 	eng.Pause()
 	eng.Stop()
@@ -126,7 +95,7 @@ func TestEngineStopWhilePausedClosesEvents(t *testing.T) {
 }
 
 func TestEnginePlayAgainAfterStop(t *testing.T) {
-	eng := NewEngine(longSong())
+	eng := NewEngine(longSong)
 	eng.Play()
 	eng.Stop()
 	eng.Play()
@@ -138,7 +107,7 @@ func TestEnginePlayAgainAfterStop(t *testing.T) {
 
 // Stop não pode travar mesmo que ninguém esteja lendo os eventos.
 func TestEngineStopWithFullEventBuffer(t *testing.T) {
-	eng := NewEngine(longSong())
+	eng := NewEngine(longSong)
 	eng.Play()
 	time.Sleep(1200 * time.Millisecond)
 	done := make(chan struct{})
@@ -151,7 +120,7 @@ func TestEngineStopWithFullEventBuffer(t *testing.T) {
 }
 
 func TestEngineSeekWhilePlaying(t *testing.T) {
-	eng := NewEngine(longSong())
+	eng := NewEngine(longSong)
 	eng.Play()
 	eng.SeekTo(2000)
 	time.Sleep(40 * time.Millisecond)
@@ -165,7 +134,7 @@ func TestEngineFollowsClock(t *testing.T) {
 	// Áudio que começou 200ms atrasado e corre 10% mais devagar que o relógio do sistema.
 	start := time.Now()
 	audio := func() int64 { return max(0, (time.Since(start).Milliseconds()-200)*9/10) }
-	eng := NewEngine(longSong())
+	eng := NewEngine(longSong)
 	eng.SetClock(func() (int64, bool) { return audio(), true })
 	eng.Play()
 
@@ -186,7 +155,7 @@ func TestEngineFollowsClock(t *testing.T) {
 }
 
 func TestEngineKeepsGoingWithoutClockReference(t *testing.T) {
-	eng := NewEngine(longSong())
+	eng := NewEngine(longSong)
 	eng.SetClock(func() (int64, bool) { return 0, false })
 	eng.Play()
 	time.Sleep(100 * time.Millisecond)
@@ -198,7 +167,7 @@ func TestEngineKeepsGoingWithoutClockReference(t *testing.T) {
 
 // Um dispositivo de áudio que abre mas nunca toca não pode congelar a letra.
 func TestEngineIgnoresStalledClock(t *testing.T) {
-	eng := NewEngine(longSong())
+	eng := NewEngine(longSong)
 	eng.SetClock(func() (int64, bool) { return 0, true })
 	eng.Play()
 	defer eng.Stop()

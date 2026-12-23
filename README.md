@@ -8,7 +8,7 @@ PioKe é uma engine de karaokê e sintetizador de acordes em tempo real, leve e 
 
 ## 🚀 Funcionalidades Implementadas
 
-* **Parsing de Arquivos de Música:** Suporte a **JSON**, **YAML** e **MusicXML** (`.musicxml`, `.xml` e `.mxl`).
+* **Parsing de Arquivos de Música:** Suporte a **MusicXML** (`.musicxml`, `.xml` e `.mxl`), **karaokê MIDI** (`.kar` e `.mid`), **JSON** e **YAML**.
 * **Motor de Sincronização de Alta Precisão:** Loop de reprodução de 10 ms que acompanha a posição real do áudio, para a letra não se afastar do som.
 * **Sintetizador de Áudio Polifônico com Timbre Selecionável:** cálculo de frequências musicais baseado em afinação A4 (440Hz), com envelope de attack/release para evitar picotado entre notas adjacentes. Três timbres, escolhíveis em tempo de execução (flag `-timbre`): **real** (instrumentos gravados, cada parte com o que a partitura pede, inclusive bateria; padrão), **aditivo** (fundamental + harmônicos com peso decrescente) e **Karplus-Strong** (corda dedilhada).
 * **Interpretação da Partitura:** nos arquivos MusicXML, dinâmica (p, f, crescendo, acentos), apojaturas, trinados, mordentes, grupetos, trêmulos, arpejos e staccato.
@@ -24,7 +24,7 @@ PioKe é uma engine de karaokê e sintetizador de acordes em tempo real, leve e 
 ## 🛠️ Arquitetura do Sistema
 
 ```
-      Arquivo de música (.json / .yaml / .musicxml / .mxl)
+      Arquivo de música (.musicxml / .mxl / .kar / .mid / .json / .yaml)
                              │
                              ▼
                  pkg/song + pkg/parser
@@ -63,12 +63,15 @@ Os detalhes de cada pacote estão em [`doc.md`](doc.md).
 │   ├── cli/               # Linha de comando compartilhada pelos pontos de entrada
 │   ├── cliflags/          # Leitura de flags em qualquer posição
 │   ├── engine/            # Motor de reprodução e emissão de eventos
-│   ├── model/             # Estruturas de dados (Song, TimelineEvent, Metadata)
-│   ├── parser/            # Leitor e validador de arquivos JSON/YAML/MusicXML
+│   ├── golden/            # Retratos das músicas, usados pelos testes
+│   ├── model/             # Formato interno da música (Karaoke) e eventos de reprodução
+│   ├── parser/            # Traduz MusicXML, .kar/.mid e JSON/YAML para o formato interno
 │   ├── playback/          # Orquestra reprodução, tom, velocidade, gravação e exportação
 │   ├── profile/           # Preferências e recordes salvos em pioke.json
 │   ├── scoring/           # Avaliação de canto: detecção de pitch (YIN) e pontuação nota a nota
+│   ├── smf/               # Leitor de arquivos MIDI
 │   ├── song/              # Biblioteca: varre a pasta de músicas e carrega cada formato
+│   ├── songfile/          # Estrutura dos arquivos JSON/YAML
 │   ├── soundfont/         # Amostras dos instrumentos do timbre real
 │   ├── synth/             # Os três timbres, acordes, transposição e mixagem
 │   └── ui/                # Abstração da UI, com terminal (tui) e janela gráfica (gui)
@@ -84,7 +87,7 @@ Os detalhes de cada pacote estão em [`doc.md`](doc.md).
 
 ## 📄 Formato de Arquivo de Música
 
-O caminho mais simples é usar uma partitura MusicXML. Também dá para escrever a música em JSON ou YAML:
+O caminho mais simples é usar uma partitura MusicXML ou um arquivo `.kar`. Também dá para escrever a música em JSON ou YAML:
 
 ```json
 {
@@ -155,7 +158,7 @@ Sem `-ui`, quem roda a partir do código abre o terminal, e os pacotes prontos a
 
 ### Músicas
 
-A pasta `songs/` traz exemplos brasileiros e internacionais em domínio público, com letra, melodia e acompanhamento, duas delas com percussão (créditos em [`songs/CREDITOS.md`](songs/CREDITOS.md)). Para acrescentar outras, copie para lá arquivos `.mxl`, `.musicxml` ou `.xml`, ou escreva a música em JSON/YAML ([guia](docs/song_creation_guide.md)).
+A pasta `songs/` traz exemplos brasileiros e internacionais em domínio público, com letra, melodia e acompanhamento, duas delas com percussão (créditos em [`songs/CREDITOS.md`](songs/CREDITOS.md)). Para acrescentar outras, copie para lá arquivos `.mxl`, `.musicxml`, `.xml`, `.kar` ou `.mid`, ou escreva a música em JSON/YAML ([guia](docs/song_creation_guide.md)).
 
 Onde encontrar partituras em MusicXML:
 
@@ -164,6 +167,8 @@ Onde encontrar partituras em MusicXML:
 * [CPDL](https://www.cpdl.org): música vocal e coral.
 
 Partituras no formato `.mscz` podem ser exportadas para MusicXML pelo [MuseScore Studio](https://musescore.org), que é gratuito. Para funcionar bem no karaokê, prefira partituras com a letra escrita sob a melodia. Desconfie de coleções automáticas: algumas têm a melodia errada.
+
+Num `.kar` ou `.mid`, o arquivo não diz qual faixa é a cantada. O PioKe escolhe a que mais acompanha a letra e, se nenhuma convence, toca a música e mostra a letra, mas ela não vale nota. Os instrumentos embutidos são uma seleção: os que faltam tocam com o mais parecido, e `-soundfont` aceita um conjunto completo.
 
 ### Durante a música
 

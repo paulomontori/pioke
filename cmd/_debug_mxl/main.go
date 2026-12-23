@@ -18,7 +18,7 @@ func main() {
 		fmt.Printf("ERRO ao carregar: %v\n", err)
 		os.Exit(1)
 	}
-	fmt.Printf("Title=%q eventos=%d\n", s.Title, len(s.Timeline))
+	fmt.Printf("Title=%q melodia=%d faixas=%d\n", s.Title, len(s.Melody), len(s.Tracks))
 
 	segs := synth.BuildSegments(s)
 	voiced := 0

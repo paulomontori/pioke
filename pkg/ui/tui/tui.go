@@ -3,21 +3,29 @@ package tui
 import (
 	"context"
 	"fmt"
+	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/mattn/go-runewidth"
+
 	"pioke/pkg/model"
 	"pioke/pkg/song"
 	"pioke/pkg/ui"
+	"pioke/pkg/ui/lyrics"
 )
 
 // Model representa o estado do Bubble Tea para a interface do terminal
 type Model struct {
-	Song       *model.Song
+	Song       *model.Karaoke
 	Event      model.PlaybackEvent
-	LastLyric  string
-	LastChord  string
 	PositionMS int64
 	Countdown  int
+
+	width        int           // do terminal, em colunas; 0 = ainda não informada
+	spans        []lyrics.Span // de Song, ver layout
+	lines        [][]lyrics.Span
+	laidOut      *model.Karaoke // música e largura a que lines corresponde
+	laidOutWidth int
 
 	togglePause func()
 }
@@ -42,19 +50,11 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case EventMsg:
 		m.Event = msg.PlaybackEvent
 		m.Countdown = msg.Countdown
-		if m.Event.ActiveEvent != nil {
-			if m.Event.ActiveEvent.Lyric != "" {
-				m.LastLyric = m.Event.ActiveEvent.Lyric
-			}
-			if m.Event.ActiveEvent.ChordStr != "" {
-				m.LastChord = m.Event.ActiveEvent.ChordStr
-			} else if m.Event.ActiveEvent.Chord != nil {
-				m.LastChord = m.Event.ActiveEvent.Chord.Name
-			}
-		}
 		if m.Event.CurrentTimeMS > 0 {
 			m.PositionMS = m.Event.CurrentTimeMS
 		}
+	case tea.WindowSizeMsg:
+		m.width = msg.Width
 	case tea.KeyMsg:
 		switch msg.String() {
 		case "ctrl+c", "q":
@@ -66,7 +66,26 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			}
 		}
 	}
-	return m, nil
+	return m.layout(), nil
+}
+
+// lyricPrefix vem antes da letra, e ocupa parte da linha.
+const lyricPrefix = "Letra: "
+
+// layout quebra a letra em linhas quando a música ou a largura do terminal muda.
+func (m Model) layout() Model {
+	width := m.width
+	if width <= 0 {
+		width = 80
+	}
+	if m.Song != m.laidOut || width != m.laidOutWidth {
+		m.laidOut, m.laidOutWidth = m.Song, width
+		m.spans = lyrics.Spans(m.Song)
+		m.lines = lyrics.Wrap(m.spans, float64(width-len(lyricPrefix)), func(s string) float64 {
+			return float64(runewidth.StringWidth(strings.TrimRight(s, " ")))
+		})
+	}
+	return m
 }
 
 func (m Model) View() string {
@@ -78,16 +97,20 @@ func (m Model) View() string {
 	mins := seconds / 60
 	secs := seconds % 60
 
-	res := fmt.Sprintf("=== %s - %s [%02d:%02d] ===\n\n", m.Song.Title, m.Song.Artist, mins, secs)
-
-	if m.LastLyric != "" {
-		res += fmt.Sprintf("Letra: %s\n", m.LastLyric)
-	} else {
-		res += "Letra: ...\n"
+	title := m.Song.Title
+	if m.Song.Artist != "" {
+		title += " - " + m.Song.Artist
 	}
+	res := fmt.Sprintf("=== %s [%02d:%02d] ===\n\n", title, mins, secs)
 
-	if m.LastChord != "" {
-		res += fmt.Sprintf("Acorde: %s\n", m.LastChord)
+	line := "..."
+	if len(m.lines) > 0 {
+		line = strings.TrimSpace(lyrics.Text(m.lines[lyrics.LineOf(m.lines, lyrics.Active(m.spans, m.PositionMS))]))
+	}
+	res += lyricPrefix + line + "\n"
+
+	if chord := m.Song.ChordAt(m.PositionMS); chord != "" {
+		res += fmt.Sprintf("Acorde: %s\n", chord)
 	}
 
 	if m.Countdown > 0 {
@@ -139,16 +162,14 @@ func (t *TerminalUI) Init() error {
 		}
 	}
 
-	t.program = tea.NewProgram(t.model, tea.WithAltScreen())
+	t.program = tea.NewProgram(t.model.layout(), tea.WithAltScreen())
 	return nil
 }
 
-func (t *TerminalUI) DisplayHeader(s *model.Song) {
+func (t *TerminalUI) DisplayHeader(s *model.Karaoke) {
 	t.model.Song = s
 	if t.program != nil {
-		t.program.Send(EventMsg{PlaybackEvent: model.PlaybackEvent{
-			ActiveEvent: &model.TimelineEvent{},
-		}})
+		t.program.Send(EventMsg{})
 	}
 }
 
@@ -164,7 +185,6 @@ func (t *TerminalUI) RenderTick(event ui.PlaybackEvent) error {
 		PlaybackEvent: model.PlaybackEvent{
 			State:         state,
 			CurrentTimeMS: event.Position,
-			ActiveEvent:   event.Current,
 		},
 		Countdown: event.Countdown,
 	})
@@ -177,7 +197,7 @@ func (t *TerminalUI) OnTogglePause(toggle func()) {
 	t.model.togglePause = toggle
 }
 
-func (t *TerminalUI) SetSong(s *model.Song) {
+func (t *TerminalUI) SetSong(s *model.Karaoke) {
 	t.model.Song = s
 }
 

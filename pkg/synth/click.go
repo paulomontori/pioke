@@ -10,7 +10,7 @@ import (
 // de a banda entrar.
 var CountClick = sync.OnceValue(func() []byte {
 	const sideStick = 37
-	s := &model.Song{Timeline: []model.TimelineEvent{{DurationMS: 150, Accompaniment: []model.Syllable{{Drum: sideStick, DurationMS: 100, Velocity: 110}}}}}
+	s := &model.Karaoke{DurationMS: 150, Tracks: []model.Track{{Drums: true, Notes: []model.Note{{Key: sideStick, DurationMS: 100, Velocity: 110}}}}}
 	if pcm, err := renderReal(s, false); err == nil {
 		return pcm
 	}

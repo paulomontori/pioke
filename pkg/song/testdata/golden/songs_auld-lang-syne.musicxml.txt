@@ -1,0 +1,20 @@
+lista: "Auld Lang Syne", "Tradicional escocesa; letra de Robert Burns", 100 BPM, tom "F", com letra: true
+música: "Auld Lang Syne", "Tradicional escocesa; letra de Robert Burns", 100 BPM, tom "F", compasso "4/4"
+duração: 38400 ms
+letra: true, em 0 ms
+# cifras
+    600 F
+   3000 C7
+   5400 F
+   7800 Bb
+  10200 F
+  12600 C7
+  15000 Dm
+  17400 F
+  22200 C7
+  24600 F
+  27000 Bb
+  29400 F
+  31800 C7
+  34200 Dm
+  36600 F

@@ -1,0 +1,5 @@
+lista: "Ave Maria", "Franz Schubert", 44 BPM, tom "Bb", com letra: true
+música: "Ave Maria", "Franz Schubert", 44 BPM, tom "Bb", compasso "4/4"
+duração: 234545 ms
+letra: true, em 10909 ms
+# cifras

@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"pioke/pkg/model"
+	"pioke/pkg/songfile"
 )
 
 func TestParseTimestamp(t *testing.T) {
@@ -100,13 +100,13 @@ func TestValidateAndProcessSong_AutoCalculateTimes(t *testing.T) {
 	// BPM = 99, TimeSig = 4/4
 	// Duração de 1 batida = 60000 / 99 = 606.06 ms
 	// Duração de 1 compasso (4 batidas) = 2424 ms
-	song := &model.Song{
-		Metadata: model.Metadata{
+	song := &songfile.Song{
+		Metadata: songfile.Metadata{
 			Title:   "Evidências",
 			BPM:     99,
 			TimeSig: "4/4",
 		},
-		Timeline: []model.TimelineEvent{
+		Timeline: []songfile.TimelineEvent{
 			{ChordStr: "E"},
 			{ChordStr: "E5+"},
 			{ChordStr: "A"},
@@ -150,11 +150,11 @@ func TestValidateAndProcessSong_AutoCalculateTimes(t *testing.T) {
 
 func TestValidateAndProcessSong_ExplicitTimes(t *testing.T) {
 	// Cenário 2: Música com tempos explícitos (como parabens.yaml)
-	song := &model.Song{
-		Metadata: model.Metadata{
+	song := &songfile.Song{
+		Metadata: songfile.Metadata{
 			Title: "Parabéns",
 		},
-		Timeline: []model.TimelineEvent{
+		Timeline: []songfile.TimelineEvent{
 			{TimeMS: 0, DurationMS: 1636},
 			{TimeMS: 1636, DurationMS: 1636},
 			{TimeMS: 3272, DurationMS: 2500},
@@ -180,11 +180,11 @@ func TestValidateAndProcessSong_ExplicitTimes(t *testing.T) {
 
 func TestValidateAndProcessSong_InheritDuration(t *testing.T) {
 	// Cenário 3: Música com primeira duração explícita, e as seguintes vazias (como evidencias_2.json)
-	song := &model.Song{
-		Metadata: model.Metadata{
+	song := &songfile.Song{
+		Metadata: songfile.Metadata{
 			Title: "Teste Herança",
 		},
-		Timeline: []model.TimelineEvent{
+		Timeline: []songfile.TimelineEvent{
 			{TimeMS: 0, DurationMS: 297},
 			{ChordStr: "E5+"},
 			{ChordStr: "A"},
