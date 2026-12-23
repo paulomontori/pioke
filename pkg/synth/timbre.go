@@ -5,7 +5,7 @@ import (
 	"log"
 	"slices"
 
-	"pioke/pkg/songfile"
+	"pioke/pkg/model"
 )
 
 // Timbre seleciona qual motor de síntese RenderSongWithTimbre usa pra uma música.
@@ -40,10 +40,10 @@ func ParseTimbre(s string) (Timbre, error) {
 }
 
 // RenderSongWithTimbre sintetiza a música inteira (melodia + acompanhamento) com o timbre escolhido.
-func RenderSongWithTimbre(s *songfile.Song, timbre Timbre) []byte { return RenderSongMix(s, timbre, 1) }
+func RenderSongWithTimbre(s *model.Karaoke, timbre Timbre) []byte { return RenderSongMix(s, timbre, 1) }
 
 // RenderSongMix é RenderSongWithTimbre com o volume da melodia guia, de 0 a 1; o acompanhamento não muda.
-func RenderSongMix(s *songfile.Song, timbre Timbre, guideGain float64) []byte {
+func RenderSongMix(s *model.Karaoke, timbre Timbre, guideGain float64) []byte {
 	switch timbre {
 	case TimbreReal:
 		pcm, err := renderRealMix(s, guideGain)

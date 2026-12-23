@@ -114,12 +114,12 @@ func TestLoadSongFillsMissingTimesAndMetadata(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if s.Title != "Evidências" || s.BPM != 99 || s.Key != "E" || s.TimeSig != "4/4" {
-		t.Errorf("metadados não promovidos: %q bpm=%d tom=%q compasso=%q", s.Title, s.BPM, s.Key, s.TimeSig)
+	if s.Title != "Evidências" || s.BPM() != 99 || s.Key != "E" || s.TimeSig != "4/4" {
+		t.Errorf("metadados não promovidos: %q bpm=%d tom=%q compasso=%q", s.Title, s.BPM(), s.Key, s.TimeSig)
 	}
-	for i := 1; i < len(s.Timeline); i++ {
-		if s.Timeline[i].TimeMS <= s.Timeline[i-1].TimeMS {
-			t.Fatalf("evento %d em %dms não vem depois do anterior", i, s.Timeline[i].TimeMS)
+	for i := 1; i < len(s.Chords); i++ {
+		if s.Chords[i].StartMS <= s.Chords[i-1].StartMS {
+			t.Fatalf("cifra %d em %dms não vem depois da anterior", i, s.Chords[i].StartMS)
 		}
 	}
 }

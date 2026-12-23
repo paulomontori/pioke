@@ -3,14 +3,14 @@ package synth
 import (
 	"sync"
 
-	"pioke/pkg/songfile"
+	"pioke/pkg/model"
 )
 
 // CountClick é a batida que acompanha cada número das contagens: baquetas, como o baterista que conta antes
 // de a banda entrar.
 var CountClick = sync.OnceValue(func() []byte {
 	const sideStick = 37
-	s := &songfile.Song{Timeline: []songfile.TimelineEvent{{DurationMS: 150, Accompaniment: []songfile.Syllable{{Drum: sideStick, DurationMS: 100, Velocity: 110}}}}}
+	s := &model.Karaoke{DurationMS: 150, Tracks: []model.Track{{Drums: true, Notes: []model.Note{{Key: sideStick, DurationMS: 100, Velocity: 110}}}}}
 	if pcm, err := renderReal(s, false); err == nil {
 		return pcm
 	}

@@ -28,14 +28,12 @@ func TestExampleScoresAreSingable(t *testing.T) {
 			t.Errorf("%s: %v", item.FilePath, err)
 			continue
 		}
-		lyrics, accompaniment := 0, 0
-		for _, ev := range s.Timeline {
-			accompaniment += len(ev.Accompaniment)
-			for _, syl := range ev.Syllables {
-				if syl.Text != "" {
-					lyrics++
-				}
-			}
+		if err := s.Validate(); err != nil {
+			t.Errorf("%s: %v", item.FilePath, err)
+		}
+		lyrics, accompaniment := len(s.Lyrics), 0
+		for _, tr := range s.Tracks {
+			accompaniment += len(tr.Notes)
 		}
 		notes := len(scoring.ExtractReferenceNotes(s))
 		if s.Artist == "" || lyrics < 20 || notes < lyrics || accompaniment == 0 {
@@ -53,16 +51,21 @@ func TestExamplesWithPercussion(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		for i, ev := range s.Timeline {
-			hits := 0
-			for _, a := range ev.Accompaniment {
-				if a.Drum > 0 {
-					hits++
+		// Em nenhum trecho de 4 segundos a percussão para.
+		at := int64(0)
+		for _, tr := range s.Tracks {
+			if !tr.Drums {
+				continue
+			}
+			for _, n := range tr.Notes {
+				if n.StartMS-at > 4000 {
+					t.Errorf("%s: sem percussão entre %d e %d ms", file, at, n.StartMS)
 				}
+				at = n.StartMS
 			}
-			if hits == 0 {
-				t.Errorf("%s: compasso %d sem percussão", file, i)
-			}
+		}
+		if s.DurationMS-at > 4000 {
+			t.Errorf("%s: sem percussão de %d ms até o fim (%d ms)", file, at, s.DurationMS)
 		}
 	}
 }

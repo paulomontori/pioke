@@ -5,6 +5,8 @@ import (
 	"slices"
 	"testing"
 
+	"pioke/pkg/model"
+	"pioke/pkg/parser"
 	"pioke/pkg/songfile"
 	"pioke/pkg/synth"
 )
@@ -71,8 +73,8 @@ func TestAnalyzePCM_SilenceIsUnvoiced(t *testing.T) {
 
 // buildTestSong monta uma música de duas notas (A3=220Hz, D4=293.66Hz) de 400ms cada, começando
 // em t=0 e t=400ms — o suficiente pra exercitar a extração de referência e o scoring nota-a-nota.
-func buildTestSong() *songfile.Song {
-	return &songfile.Song{
+func buildTestSong() *model.Karaoke {
+	return parser.FromSong(&songfile.Song{
 		Title: "Teste",
 		Timeline: []songfile.TimelineEvent{
 			{
@@ -83,7 +85,7 @@ func buildTestSong() *songfile.Song {
 				},
 			},
 		},
-	}
+	})
 }
 
 func TestExtractReferenceNotes(t *testing.T) {

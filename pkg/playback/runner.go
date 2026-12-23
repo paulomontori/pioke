@@ -12,7 +12,6 @@ import (
 	"pioke/pkg/engine"
 	"pioke/pkg/model"
 	"pioke/pkg/scoring"
-	"pioke/pkg/songfile"
 	"pioke/pkg/synth"
 	"pioke/pkg/ui"
 	"pioke/pkg/ui/tui"
@@ -41,7 +40,7 @@ type Options struct {
 
 // Render sintetiza o áudio completo da música. Pode levar alguns segundos em aparelhos modestos
 // (ex: Raspberry Pi): não chame no loop de uma interface gráfica.
-func Render(s *songfile.Song, opts Options) []byte {
+func Render(s *model.Karaoke, opts Options) []byte {
 	synth.CountClick() // já deixa pronta a batida das contagens, para a primeira não atrasar
 	if opts.NoGuide {
 		return synth.RenderBackingWithTimbre(s, opts.Timbre)
@@ -55,7 +54,7 @@ func Render(s *songfile.Song, opts Options) []byte {
 
 // Session é uma música em reprodução, iniciada por Start.
 type Session struct {
-	song    *songfile.Song
+	song    *model.Karaoke
 	pcm     []byte
 	opts    Options
 	eng     *engine.Engine
@@ -92,7 +91,7 @@ const resumeCountdown = 3
 var countdownStep = time.Second // variável só para os testes não esperarem
 
 // Song retorna a música em reprodução.
-func (s *Session) Song() *songfile.Song { return s.song }
+func (s *Session) Song() *model.Karaoke { return s.song }
 
 // SetVolume muda o volume de tudo o que toca, de 0 a 100, inclusive no meio da música.
 func (s *Session) SetVolume(percent int) { s.synth.SetVolume(float64(percent) / 100) }
@@ -203,7 +202,6 @@ func (s *Session) forwardEvents(events <-chan model.PlaybackEvent, renderer ui.R
 			if !ok {
 				return
 			}
-			last.Current = ev.ActiveEvent
 			last.Position = ev.CurrentTimeMS
 			last.Paused = ev.State == model.PAUSED
 			if last.Paused {
@@ -263,10 +261,10 @@ func (s *Session) Recording() *Recording {
 	return s.recording
 }
 
-// Scorable informa se a música vale nota: só as que têm letra para cantar.
-func Scorable(s *songfile.Song) bool {
+// Scorable informa se a música vale nota: só as que têm letra para cantar e melodia para comparar.
+func Scorable(s *model.Karaoke) bool {
 	_, ok := s.FirstLyricMS()
-	return ok
+	return ok && len(s.Melody) > 0
 }
 
 // HasSinging informa se a música vale nota (ver Scorable) e chegou a passar por alguma nota da melodia antes de ser interrompida.
@@ -285,14 +283,14 @@ func (s *Session) HasSinging() bool {
 // sintetizar nota a nota em tempo real: assim ela soa exatamente igual ao arquivo exportado, sem
 // depender de um agendador em tempo real (sujeito a atraso de GC, troca de goroutine, jitter do SO)
 // para acertar cada troca de nota.
-func Start(s *songfile.Song, renderer ui.Renderer, pcm []byte, opts Options) *Session {
+func Start(s *model.Karaoke, renderer ui.Renderer, pcm []byte, opts Options) *Session {
 	// A captura do microfone começa antes da reprodução: o offset real entre os dois instantes
 	// (que pode variar por causa da inicialização do dispositivo de captura) é medido e salvo,
 	// em vez de assumir que os dois começam exatamente juntos.
 	micRecorder, recordStart := startRecording(opts.Record)
 
 	audioSynth := audio.NewSynth()
-	eng := engine.NewEngine(s)
+	eng := engine.NewEngine(s.DurationMS)
 	eng.SetClock(audioSynth.PositionMS) // a letra segue o áudio, não um relógio à parte
 
 	// Com a contagem inicial, a música nasce pausada: microfone, som e letra partem juntos no fim dela.
@@ -325,7 +323,7 @@ func Start(s *songfile.Song, renderer ui.Renderer, pcm []byte, opts Options) *Se
 
 // Run inicializa a TUI e a reprodução (ver Start) para a música informada. Bloqueia até o
 // encerramento da TUI. Retorna o canto gravado, se houver (ver Session.Recording).
-func Run(s *songfile.Song, termUI *tui.TerminalUI, opts Options) (*Recording, error) {
+func Run(s *model.Karaoke, termUI *tui.TerminalUI, opts Options) (*Recording, error) {
 	opts.LeadIn = true
 	var session *Session // definida antes de termUI.Run, que é quando teclas começam a chegar
 	termUI.OnTogglePause(func() { session.TogglePause() })

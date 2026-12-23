@@ -15,8 +15,8 @@ import (
 	"golang.org/x/text/unicode/norm"
 
 	"pioke/pkg/audio"
+	"pioke/pkg/model"
 	"pioke/pkg/scoring"
-	"pioke/pkg/songfile"
 	"pioke/pkg/synth"
 )
 
@@ -74,7 +74,7 @@ func startRecording(record bool) (*audio.MicRecorder, time.Time) {
 
 // Recording é o canto gravado durante uma música, pronto para ser avaliado.
 type Recording struct {
-	Song     *songfile.Song
+	Song     *model.Karaoke
 	PCM      []byte // mono, 16 bits, synth.SampleRate
 	OffsetMS int64  // ver RecordingMeta.PlaybackOffsetMS
 	Playback []byte // o áudio que tocou durante a gravação, PCM estéreo
@@ -90,7 +90,7 @@ func (r *Recording) Score(preset scoring.ScoringPreset) scoring.Result {
 
 // finishRecording para a captura, salva o WAV + metadados em recordings/ e retorna a gravação, ou
 // nil se nada foi gravado. Um erro ao salvar não impede a avaliação.
-func finishRecording(rec *audio.MicRecorder, recordStart time.Time, offsetMS, stoppedAtMS int64, s *songfile.Song, playback []byte, opts Options) *Recording {
+func finishRecording(rec *audio.MicRecorder, recordStart time.Time, offsetMS, stoppedAtMS int64, s *model.Karaoke, playback []byte, opts Options) *Recording {
 	if rec == nil {
 		return nil
 	}
@@ -105,7 +105,7 @@ func finishRecording(rec *audio.MicRecorder, recordStart time.Time, offsetMS, st
 
 // saveRecording salva o WAV + metadados. opts.SongFile vai nos metadados pra permitir recarregar a
 // timeline esperada depois.
-func saveRecording(pcm []byte, recordStart time.Time, offsetMS, stoppedAtMS int64, s *songfile.Song, opts Options) {
+func saveRecording(pcm []byte, recordStart time.Time, offsetMS, stoppedAtMS int64, s *model.Karaoke, opts Options) {
 	if err := os.MkdirAll("recordings", 0o755); err != nil {
 		fmt.Printf("\n[gravação] erro ao criar diretório recordings/: %v\n", err)
 		return

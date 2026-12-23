@@ -1,7 +1,5 @@
 package model
 
-import "pioke/pkg/songfile"
-
 // PlaybackState representa o estado atual da reprodução
 type PlaybackState int
 
@@ -11,9 +9,9 @@ const (
 	PAUSED
 )
 
-// PlaybackEvent representa o estado do evento de reprodução emitido pelo engine
+// PlaybackEvent é a posição e o estado da reprodução, emitidos pelo engine. O que toca ou se canta nesse
+// instante sai de Karaoke, pela posição.
 type PlaybackEvent struct {
-	CurrentTimeMS int64                   `json:"current_time_ms"`
-	ActiveEvent   *songfile.TimelineEvent `json:"active_event,omitempty"`
-	State         PlaybackState           `json:"state"`
+	CurrentTimeMS int64
+	State         PlaybackState
 }

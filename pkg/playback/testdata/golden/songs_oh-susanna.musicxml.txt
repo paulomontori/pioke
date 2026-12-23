@@ -110,4 +110,4 @@
   23290   23684 392.00 "on "
   23684   24079 392.00 "my "
   24079   25264 349.23 "knee"
-# até a metade: 30 notas
+# até a metade: 29 notas

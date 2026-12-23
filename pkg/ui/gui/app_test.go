@@ -3,12 +3,13 @@ package gui
 import (
 	"testing"
 
+	"pioke/pkg/parser"
 	"pioke/pkg/playback"
 	"pioke/pkg/songfile"
 )
 
 func TestBackToSelectStopsPlayback(t *testing.T) {
-	s := &songfile.Song{Title: "T", Timeline: []songfile.TimelineEvent{{DurationMS: 20000}}}
+	s := parser.FromSong(&songfile.Song{Title: "T", Timeline: []songfile.TimelineEvent{{DurationMS: 20000}}})
 	session := playback.Start(s, NewGUIRenderer(), nil, playback.Options{})
 	a := &App{state: screenPlayback, session: session}
 

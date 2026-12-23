@@ -1,12 +1,10 @@
 package engine
 
 import (
-	"sort"
 	"sync"
 	"time"
 
 	"pioke/pkg/model"
-	"pioke/pkg/songfile"
 )
 
 // Re-exporta ou mapeia os estados definidos em model para conveniência
@@ -24,7 +22,7 @@ const tickInterval = 10 * time.Millisecond
 // O canal de Events permanece aberto durante uma pausa e só é fechado quando a reprodução termina
 // (Stop ou fim da música). Tocar de novo depois disso abre um canal novo: chame Events outra vez.
 type Engine struct {
-	song *songfile.Song
+	durationMS int64 // 0 = desconhecida: não para sozinho
 
 	mu         sync.Mutex
 	state      model.PlaybackState
@@ -92,10 +90,10 @@ func (e *Engine) syncToClockLocked() {
 	}
 }
 
-// NewEngine cria uma nova instância de Engine para a música informada
-func NewEngine(s *songfile.Song) *Engine {
+// NewEngine cria uma nova instância de Engine para uma música com a duração informada
+func NewEngine(durationMS int64) *Engine {
 	return &Engine{
-		song:       s,
+		durationMS: durationMS,
 		state:      model.STOPPED,
 		eventsChan: make(chan model.PlaybackEvent, 100),
 	}
@@ -155,7 +153,7 @@ func (e *Engine) Prepare() {
 	e.state = model.PAUSED
 	e.runDone = make(chan struct{})
 	close(e.runDone) // não há goroutine rodando para Stop esperar
-	e.eventsChan <- model.PlaybackEvent{CurrentTimeMS: e.positionMS, ActiveEvent: e.activeEventAt(e.positionMS), State: model.PAUSED}
+	e.eventsChan <- model.PlaybackEvent{CurrentTimeMS: e.positionMS, State: model.PAUSED}
 }
 
 // Pause pausa a reprodução mantendo a posição atual, e emite um último evento com State PAUSED
@@ -178,7 +176,7 @@ func (e *Engine) Pause() {
 		return
 	}
 	select {
-	case e.eventsChan <- model.PlaybackEvent{CurrentTimeMS: e.positionMS, ActiveEvent: e.activeEventAt(e.positionMS), State: model.PAUSED}:
+	case e.eventsChan <- model.PlaybackEvent{CurrentTimeMS: e.positionMS, State: model.PAUSED}:
 	default: // ninguém está lendo os eventos: não trava quem pediu a pausa
 	}
 }
@@ -227,7 +225,7 @@ func (e *Engine) run(events chan<- model.PlaybackEvent, stop <-chan struct{}, do
 	ticker := time.NewTicker(tickInterval)
 	defer ticker.Stop()
 
-	totalMS := e.song.TotalDurationMS()
+	totalMS := e.durationMS
 
 	for {
 		select {
@@ -247,7 +245,7 @@ func (e *Engine) run(events chan<- model.PlaybackEvent, stop <-chan struct{}, do
 		e.mu.Unlock()
 
 		select {
-		case events <- model.PlaybackEvent{CurrentTimeMS: pos, ActiveEvent: e.activeEventAt(pos), State: model.PLAYING}:
+		case events <- model.PlaybackEvent{CurrentTimeMS: pos, State: model.PLAYING}:
 		case <-stop:
 			return
 		}
@@ -264,29 +262,4 @@ func (e *Engine) run(events chan<- model.PlaybackEvent, stop <-chan struct{}, do
 			return
 		}
 	}
-}
-
-// activeEventAt retorna o evento que está soando em pos, ou nil. Um evento permanece ativo durante
-// toda a sua duração, e não só no tick em que começou, para que consumidores não confundam "nenhum
-// evento novo" com "nada tocando".
-func (e *Engine) activeEventAt(pos int64) *songfile.TimelineEvent {
-	if e.song == nil {
-		return nil
-	}
-	tl := e.song.Timeline
-	i := sort.Search(len(tl), func(i int) bool { return tl[i].TimeMS > pos }) - 1
-	if i < 0 {
-		return nil
-	}
-	end := e.song.TotalDurationMS()
-	switch {
-	case tl[i].DurationMS > 0:
-		end = tl[i].TimeMS + tl[i].DurationMS
-	case i+1 < len(tl):
-		end = tl[i+1].TimeMS
-	}
-	if pos >= end {
-		return nil
-	}
-	return &tl[i]
 }

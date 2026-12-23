@@ -8,7 +8,7 @@ import (
 
 	"github.com/sinshu/go-meltysynth/meltysynth"
 
-	"pioke/pkg/songfile"
+	"pioke/pkg/model"
 	"pioke/pkg/soundfont"
 )
 
@@ -45,7 +45,7 @@ type realNote struct {
 
 // renderReal sintetiza a música com amostras de instrumentos gravados, cada parte com o instrumento
 // que a partitura pede. Sem guide, a melodia não toca.
-func renderReal(s *songfile.Song, guide bool) ([]byte, error) {
+func renderReal(s *model.Karaoke, guide bool) ([]byte, error) {
 	if guide {
 		return renderRealMix(s, 1)
 	}
@@ -53,7 +53,7 @@ func renderReal(s *songfile.Song, guide bool) ([]byte, error) {
 }
 
 // renderRealMix é renderReal com o volume da melodia guia, de 0 (sem guia) a 1.
-func renderRealMix(s *songfile.Song, guideGain float64) ([]byte, error) {
+func renderRealMix(s *model.Karaoke, guideGain float64) ([]byte, error) {
 	guide := guideGain > 0
 	font, complete, err := soundfont.Font()
 	if err != nil {
@@ -69,7 +69,7 @@ func renderRealMix(s *songfile.Song, guideGain float64) ([]byte, error) {
 	if !guide {
 		volume = backingVolume
 		if len(notes) == 0 {
-			notes = segmentNotes(buildChordSegments(s), chordProgram)
+			notes = segmentNotes(chordSegments(s.Chords), chordProgram)
 		}
 	}
 
@@ -80,7 +80,7 @@ func renderRealMix(s *songfile.Song, guideGain float64) ([]byte, error) {
 		return nil, fmt.Errorf("erro ao preparar o sintetizador: %w", err)
 	}
 
-	end := s.TotalDurationMS()
+	end := s.DurationMS
 	for _, n := range notes {
 		end = max(end, n.endMS)
 	}
@@ -187,23 +187,11 @@ func scheduleEvents(syn *meltysynth.Synthesizer, notes []realNote, guideGain flo
 
 // melodyNotes converte a melodia, com os mesmos tempos usados pelos outros timbres. Numa música sem
 // letra ela toca com o instrumento da partitura.
-func melodyNotes(s *songfile.Song) []realNote {
+func melodyNotes(s *model.Karaoke) []realNote {
 	program := guideProgram
-	hasLyrics := false
-	written := 0
-	for _, ev := range s.Timeline {
-		hasLyrics = hasLyrics || ev.Lyric != ""
-		for _, syl := range ev.Syllables {
-			hasLyrics = hasLyrics || syl.Text != ""
-			if written == 0 {
-				written = syl.Program
-			}
-		}
+	if len(s.Lyrics) == 0 && s.MelodyProgram > 0 {
+		program = s.MelodyProgram
 	}
-	if !hasLyrics && written > 0 {
-		program = written
-	}
-
 	notes := segmentNotes(BuildSegments(s), program)
 	for i := range notes {
 		notes[i].melody = true
@@ -230,33 +218,11 @@ func segmentNotes(segments []Segment, program int) []realNote {
 	return notes
 }
 
-func accompanimentNotes(s *songfile.Song) []realNote {
+func accompanimentNotes(s *model.Karaoke) []realNote {
 	var notes []realNote
-	for i := range s.Timeline {
-		ev := &s.Timeline[i]
-		for _, a := range ev.Accompaniment {
-			if a.DurationMS <= 0 {
-				continue
-			}
-			start := ev.TimeMS + a.OffsetMS
-			n := realNote{startMS: start, endMS: start + a.DurationMS, key: a.Drum, drum: a.Drum > 0, velocity: a.Velocity, program: a.Program}
-			if !n.drum {
-				freq, ok := NoteNameToFrequency(a.Pitch)
-				if !ok {
-					continue
-				}
-				n.key = FrequencyToNote(freq)
-			}
-			if n.velocity <= 0 {
-				n.velocity = 80
-			}
-			if n.program <= 0 {
-				n.program = 1
-			}
-			if n.key < 0 || n.key > 127 {
-				continue
-			}
-			notes = append(notes, n)
+	for _, t := range s.Tracks {
+		for _, n := range t.Notes {
+			notes = append(notes, realNote{startMS: n.StartMS, endMS: n.EndMS(), key: n.Key, velocity: n.Velocity, program: t.Program, drum: t.Drums})
 		}
 	}
 	return notes

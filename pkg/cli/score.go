@@ -12,10 +12,10 @@ import (
 
 	"pioke/pkg/audio"
 	"pioke/pkg/cliflags"
+	"pioke/pkg/model"
 	"pioke/pkg/playback"
 	"pioke/pkg/scoring"
 	"pioke/pkg/song"
-	"pioke/pkg/songfile"
 	"pioke/pkg/synth"
 )
 
@@ -81,7 +81,7 @@ func runScore(args []string) {
 
 // playedAudio refaz o áudio que tocou durante a gravação, ou retorna nil se os metadados não dizem com
 // que timbre foi.
-func playedAudio(s *songfile.Song, meta playback.RecordingMeta) []byte {
+func playedAudio(s *model.Karaoke, meta playback.RecordingMeta) []byte {
 	if meta.Timbre == "" {
 		return nil
 	}
@@ -109,12 +109,12 @@ func loadRecordingMeta(wavPath string) (playback.RecordingMeta, error) {
 
 // partialLabel avisa até onde vale a nota de uma música interrompida em stoppedAtMS; é vazio se ela tocou
 // até o fim.
-func partialLabel(s *songfile.Song, stoppedAtMS int64) string {
+func partialLabel(s *model.Karaoke, stoppedAtMS int64) string {
 	if stoppedAtMS <= 0 {
 		return ""
 	}
 	clock := func(ms int64) string { return fmt.Sprintf("%02d:%02d", ms/60000, ms/1000%60) }
-	return fmt.Sprintf("Nota parcial: a música foi parada em %s de %s.", clock(stoppedAtMS), clock(s.TotalDurationMS()))
+	return fmt.Sprintf("Nota parcial: a música foi parada em %s de %s.", clock(stoppedAtMS), clock(s.DurationMS))
 }
 
 // printScoreReport imprime o resultado da avaliação no terminal: pontuação final, os três

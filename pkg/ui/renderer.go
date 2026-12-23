@@ -1,13 +1,12 @@
 package ui
 
 import (
-	"pioke/pkg/songfile"
+	"pioke/pkg/model"
 )
 
 // PlaybackEvent representa o estado transmitido para a UI a cada tique ou evento
 type PlaybackEvent struct {
-	Song     *songfile.Song
-	Current  *songfile.TimelineEvent
+	Song     *model.Karaoke
 	Position int64 // Tempo decorrido em milissegundos
 	Paused   bool
 	// Countdown é quantos segundos faltam para a música voltar da pausa (3, 2, 1), ou 0 fora da
@@ -18,7 +17,7 @@ type PlaybackEvent struct {
 // Renderer define a interface genérica para exibições de UI (TUI, GUI, Web)
 type Renderer interface {
 	Init() error
-	DisplayHeader(s *songfile.Song)
+	DisplayHeader(s *model.Karaoke)
 	RenderTick(event PlaybackEvent) error
 	Close() error
 }

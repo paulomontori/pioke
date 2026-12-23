@@ -140,4 +140,4 @@
   78571   80358 587.33 "first "
   80358   81250 523.25 "be"
   81250   85714 466.16 "lieved"
-# até a metade: 35 notas
+# até a metade: 34 notas

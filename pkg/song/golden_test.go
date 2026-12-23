@@ -25,13 +25,13 @@ func TestGoldenHeader(t *testing.T) {
 
 			var b strings.Builder
 			fmt.Fprintf(&b, "lista: %q, %q, %d BPM, tom %q, com letra: %t\n", meta.Title, meta.Artist, meta.BPM, meta.Key, meta.HasLyrics)
-			fmt.Fprintf(&b, "música: %q, %q, %d BPM, tom %q, compasso %q\n", s.Title, s.Artist, s.BPM, s.Key, s.TimeSig)
-			fmt.Fprintf(&b, "duração: %d ms\nletra: %t, em %d ms\n# cifras\n", s.TotalDurationMS(), hasLyrics, first)
+			fmt.Fprintf(&b, "música: %q, %q, %d BPM, tom %q, compasso %q\n", s.Title, s.Artist, s.BPM(), s.Key, s.TimeSig)
+			fmt.Fprintf(&b, "duração: %d ms\nletra: %t, em %d ms\n# cifras\n", s.DurationMS, hasLyrics, first)
 			last := ""
-			for _, ev := range s.Timeline {
-				if ev.ChordStr != "" && ev.ChordStr != last { // a tela mantém a última cifra
-					last = ev.ChordStr
-					fmt.Fprintf(&b, "%7d %s\n", ev.TimeMS, last)
+			for _, c := range s.Chords {
+				if c.Name != last { // a tela mantém a última cifra
+					last = c.Name
+					fmt.Fprintf(&b, "%7d %s\n", c.StartMS, last)
 				}
 			}
 			golden.Check(t, path, b.String())

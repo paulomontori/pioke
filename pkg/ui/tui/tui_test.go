@@ -7,13 +7,14 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 
 	"pioke/pkg/model"
+	"pioke/pkg/parser"
 	"pioke/pkg/songfile"
 )
 
 func TestSpaceTogglesPause(t *testing.T) {
 	calls := 0
 	m := NewModel()
-	m.Song = &songfile.Song{Title: "T"}
+	m.Song = parser.FromSong(&songfile.Song{Title: "T"})
 	m.togglePause = func() { calls++ }
 
 	_, cmd := m.Update(tea.KeyMsg{Type: tea.KeySpace, Runes: []rune{' '}})
@@ -41,5 +42,29 @@ func TestSpaceTogglesPause(t *testing.T) {
 	playing, _ := counting.Update(EventMsg{PlaybackEvent: model.PlaybackEvent{State: model.PLAYING}})
 	if strings.Contains(playing.View(), "PAUSADO") || strings.Contains(playing.View(), "Voltando") {
 		t.Error("a tela não deveria mostrar a pausa depois de retomar")
+	}
+}
+
+func TestShowsOneLineAtATime(t *testing.T) {
+	m := NewModel()
+	m.Song = &model.Karaoke{Title: "T", DurationMS: 4000,
+		Chords: []model.Chord{{DurationMS: 1000, Name: "C"}, {StartMS: 1000, DurationMS: 3000, Name: "G7"}},
+		Lyrics: []model.Syllable{
+			{DurationMS: 1000, Text: "um "}, {StartMS: 1000, DurationMS: 1000, Text: "dois "},
+			{StartMS: 2000, DurationMS: 1000, Text: "três ", Break: model.LineBreak}, {StartMS: 3000, DurationMS: 1000, Text: "quatro"},
+		}}
+	at := func(m tea.Model, ms int64) string {
+		m, _ = m.Update(EventMsg{PlaybackEvent: model.PlaybackEvent{State: model.PLAYING, CurrentTimeMS: ms}})
+		return m.View()
+	}
+	if v := at(m, 1500); !strings.Contains(v, "Letra: um dois\n") || !strings.Contains(v, "Acorde: G7\n") {
+		t.Errorf("primeira linha:\n%s", v)
+	}
+	if v := at(m, 2500); !strings.Contains(v, "Letra: três quatro\n") {
+		t.Errorf("segunda linha:\n%s", v)
+	}
+	narrow, _ := m.Update(tea.WindowSizeMsg{Width: 13, Height: 20})
+	if v := at(narrow, 2500); !strings.Contains(v, "Letra: três\n") {
+		t.Errorf("terminal estreito:\n%s", v)
 	}
 }
