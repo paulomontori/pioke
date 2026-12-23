@@ -1,0 +1,233 @@
+// Package smf lê arquivos MIDI padrão (Standard MIDI File), o formato de .mid e .kar. Só entende o que
+// está escrito no arquivo; o que é melodia, letra ou acompanhamento fica com quem traduz (ver
+// parser.ParseKar).
+package smf
+
+import (
+	"bytes"
+	"encoding/binary"
+	"errors"
+	"fmt"
+)
+
+// File é o arquivo como está escrito: tempos em ticks, sem nenhuma interpretação musical.
+type File struct {
+	Format   int // 0 ou 1
+	Division Division
+	Tracks   []Track
+}
+
+// Division diz quanto vale um tick: por semínima ou, se FramesPerSecond > 0, por quadro SMPTE.
+type Division struct {
+	TicksPerQuarter int
+	FramesPerSecond float64
+	TicksPerFrame   int
+}
+
+type Track struct{ Events []Event }
+
+// Event é uma mensagem de canal ou um meta-evento, nunca os dois.
+type Event struct {
+	Tick    int64 // absoluto
+	Status  byte  // 0x80, 0x90... 0xE0, sem o canal; 0xFF = meta-evento
+	Channel int   // 0 a 15
+	Data    [2]byte
+	Meta    byte   // tipo do meta-evento
+	Payload []byte // bytes crus: a codificação do texto é decidida na tradução
+}
+
+// Mensagens de canal e meta-eventos usados pelo PioKe.
+const (
+	NoteOff       = 0x80
+	NoteOn        = 0x90
+	Controller    = 0xB0
+	ProgramChange = 0xC0
+	PitchBend     = 0xE0
+	MetaEvent     = 0xFF
+
+	MetaText      = 0x01
+	MetaTrackName = 0x03
+	MetaLyric     = 0x05
+	MetaEnd       = 0x2F
+	MetaTempo     = 0x51
+	MetaTimeSig   = 0x58
+	MetaKeySig    = 0x59
+)
+
+var errTruncated = errors.New("arquivo MIDI incompleto")
+
+// Parse lê um arquivo MIDI. Aceita o que é comum em arquivos antigos e não atrapalha a leitura (tamanho
+// da última faixa errado, falta do fim de faixa, blocos desconhecidos, invólucro RIFF), e recusa o resto.
+func Parse(data []byte) (*File, error) {
+	data = unwrapRIFF(data)
+	if len(data) < 14 || string(data[:4]) != "MThd" {
+		return nil, errors.New("não é um arquivo MIDI")
+	}
+	size := int64(binary.BigEndian.Uint32(data[4:]))
+	if size < 6 || size > int64(len(data)-8) {
+		return nil, errors.New("cabeçalho MIDI inválido")
+	}
+	f := &File{Format: int(binary.BigEndian.Uint16(data[8:]))}
+	switch f.Format {
+	case 0, 1:
+	case 2:
+		return nil, errors.New("arquivo MIDI de formato 2 (sequências independentes) não é suportado")
+	default:
+		return nil, fmt.Errorf("formato MIDI desconhecido: %d", f.Format)
+	}
+	var err error
+	if f.Division, err = parseDivision(binary.BigEndian.Uint16(data[12:])); err != nil {
+		return nil, err
+	}
+
+	rest := data[8+size:]
+	for len(rest) >= 8 {
+		id := string(rest[:4])
+		size := min(int64(binary.BigEndian.Uint32(rest[4:])), int64(len(rest)-8))
+		chunk := rest[8 : 8+size]
+		rest = rest[8+size:]
+		if id != "MTrk" {
+			continue
+		}
+		events, err := parseTrack(chunk)
+		if err != nil {
+			return nil, fmt.Errorf("faixa %d: %w", len(f.Tracks)+1, err)
+		}
+		f.Tracks = append(f.Tracks, Track{Events: events})
+	}
+	if len(f.Tracks) == 0 {
+		return nil, errors.New("arquivo MIDI sem nenhuma faixa")
+	}
+	return f, nil
+}
+
+// unwrapRIFF tira o invólucro de arquivos .rmi, às vezes renomeados para .mid.
+func unwrapRIFF(data []byte) []byte {
+	if len(data) >= 20 && string(data[:4]) == "RIFF" && string(data[8:12]) == "RMID" {
+		if i := bytes.Index(data, []byte("MThd")); i >= 0 {
+			return data[i:]
+		}
+	}
+	return data
+}
+
+func parseDivision(v uint16) (Division, error) {
+	if v&0x8000 == 0 {
+		if v == 0 {
+			return Division{}, errors.New("divisão de tempo MIDI inválida")
+		}
+		return Division{TicksPerQuarter: int(v)}, nil
+	}
+	frames, ticks := -int(int8(v>>8)), int(v&0xFF)
+	if ticks == 0 || frames != 24 && frames != 25 && frames != 29 && frames != 30 {
+		return Division{}, errors.New("divisão de tempo SMPTE inválida")
+	}
+	fps := float64(frames)
+	if frames == 29 {
+		fps = 30000.0 / 1001
+	}
+	return Division{FramesPerSecond: fps, TicksPerFrame: ticks}, nil
+}
+
+func parseTrack(data []byte) ([]Event, error) {
+	var events []Event
+	r := reader{data: data}
+	tick := int64(0)
+	running := byte(0) // último status de canal, que as mensagens seguintes podem omitir
+	for len(r.data) > 0 {
+		delta, err := r.varLen()
+		if err != nil {
+			return nil, err
+		}
+		tick += delta
+		if len(r.data) == 0 {
+			return nil, errTruncated
+		}
+		status := r.data[0]
+		if status < 0x80 {
+			if running == 0 {
+				return nil, fmt.Errorf("byte 0x%02X fora de lugar", status)
+			}
+			status = running
+		} else {
+			r.data = r.data[1:]
+		}
+
+		switch {
+		case status == 0xFF:
+			kind, err := r.take(1)
+			if err != nil {
+				return nil, err
+			}
+			payload, err := r.block()
+			if err != nil {
+				return nil, err
+			}
+			events = append(events, Event{Tick: tick, Status: MetaEvent, Meta: kind[0], Payload: payload})
+			if kind[0] == MetaEnd {
+				return events, nil
+			}
+		case status == 0xF0 || status == 0xF7: // SysEx: instruções para um aparelho específico
+			if _, err := r.block(); err != nil {
+				return nil, err
+			}
+		case status > 0xF0:
+			return nil, fmt.Errorf("mensagem 0x%02X não existe em arquivo", status)
+		default:
+			running = status
+			ev := Event{Tick: tick, Status: status & 0xF0, Channel: int(status & 0x0F)}
+			n := 2
+			if ev.Status == ProgramChange || ev.Status == 0xD0 {
+				n = 1
+			}
+			b, err := r.take(n)
+			if err != nil {
+				return nil, err
+			}
+			for i, v := range b {
+				if v > 0x7F {
+					return nil, fmt.Errorf("byte de dados inválido: 0x%02X", v)
+				}
+				ev.Data[i] = v
+			}
+			events = append(events, ev)
+		}
+	}
+	return events, nil
+}
+
+type reader struct{ data []byte }
+
+func (r *reader) take(n int) ([]byte, error) {
+	if n > len(r.data) {
+		return nil, errTruncated
+	}
+	b := r.data[:n]
+	r.data = r.data[n:]
+	return b, nil
+}
+
+// varLen lê um número de tamanho variável: 7 bits por byte, até 4 bytes.
+func (r *reader) varLen() (int64, error) {
+	var v int64
+	for range 4 {
+		b, err := r.take(1)
+		if err != nil {
+			return 0, err
+		}
+		v = v<<7 | int64(b[0]&0x7F)
+		if b[0] < 0x80 {
+			return v, nil
+		}
+	}
+	return 0, errors.New("número de tamanho variável inválido")
+}
+
+// block lê um bloco precedido do próprio tamanho.
+func (r *reader) block() ([]byte, error) {
+	n, err := r.varLen()
+	if err != nil {
+		return nil, err
+	}
+	return r.take(int(n))
+}
