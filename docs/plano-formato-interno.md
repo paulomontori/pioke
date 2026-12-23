@@ -1,6 +1,6 @@
 # Plano: formato interno do PioKe e leitura de .kar
 
-> **Status: implementado.** Falta calibrar a escolha da melodia com arquivos `.kar` reais. As decisões tomadas estão no fim.
+> **Status: implementado.** A escolha da melodia foi conferida com três arquivos reais; falta um com a letra fora do tempo. As decisões tomadas estão no fim.
 
 ## Objetivo
 
@@ -210,7 +210,7 @@ Proposta: escrever o leitor, sem dependência nova. O formato é pequeno e está
 | *Program Change*, CC 7, 10, 11 e 64, *Pitch Bend* | `Controls` |
 | Nota escolhida como melodia | `Melody`, fora de `Tracks` para não soar dobrada |
 
-`@T` é convenção, não norma, e alguns arquivos trocam título e artista. O nome do arquivo não ajuda a decidir, então a primeira versão segue a ordem.
+`@T` é convenção, não norma, e alguns arquivos trocam título e artista. O PioKe segue a ordem, tira enfeites como `>>> <<<` e ignora créditos de autoria. Sem artista, um título `A - B` é lido como artista e título.
 
 **Letra.** Se houver letra em `FF 01` e `FF 05`, ou em várias faixas, vale a sequência com mais sílabas, para nada aparecer duplicado. Num `.mid` sem as marcas `@`, poucos textos `FF 01` são créditos, e não letra. Arquivos sem espaços usam o hífen no fim da sílaba para dizer que a palavra continua.
 
@@ -232,7 +232,7 @@ Proposta: escrever o leitor, sem dependência nova. O formato é pequeno e está
 
 Os dois primeiros se completam: um chimbal ou arpejo acompanha todas as sílabas, mas tem notas demais; um baixo tem poucas notas, mas não acompanha a letra.
 
-Se nenhuma faixa passar do mínimo, a música toca e mostra a letra, mas **não vale nota**. Avaliar o canto contra a faixa errada seria pior. Os valores estão em `pkg/parser/kar_melody.go`. Nas partituras do repositório escritas em `.kar`, sem nome nas faixas e com a letra até 60 ms fora do tempo, a escolha acerta todas; falta calibrar com arquivos reais.
+Se nenhuma faixa passar do mínimo, a música toca e mostra a letra, mas **não vale nota**. Avaliar o canto contra a faixa errada seria pior. As frases que a faixa escolhida toca longe da letra, como introduções, também ficam fora da nota e voltam para o acompanhamento. Os valores estão em `pkg/parser/kar_melody.go`. Nas partituras do repositório escritas em `.kar`, sem nome nas faixas e com a letra até 60 ms fora do tempo, a escolha acerta todas; em três arquivos reais também acertou: dois com melodia e um sem.
 
 ## JSON/YAML
 

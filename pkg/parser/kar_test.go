@@ -197,6 +197,37 @@ func TestKarLateInstrument(t *testing.T) {
 	}
 }
 
+func TestKarTitles(t *testing.T) {
+	for name, tc := range map[string]struct {
+		tags          []string
+		title, artist string
+	}{
+		"título e artista":    {[]string{"Canção", "Cantora"}, "Canção", "Cantora"},
+		"enfeites e créditos": {[]string{">>> CANTORA - CANÇÃO (1977) <<<", ">>> (Lyrics & music: Fulano) <<<", "*** Estúdio Productions ***"}, "CANÇÃO (1977)", "CANTORA"},
+		"artista por último":  {[]string{"Canção", "Words by Fulano", "Cantora"}, "Canção", "Cantora"},
+		"hífen no título":     {[]string{"Bem-te-vi - Ao vivo", "Cantora"}, "Bem-te-vi - Ao vivo", "Cantora"},
+		"só enfeites":         {[]string{"*****", "Canção"}, "Canção", ""},
+	} {
+		var tags []smf.Event
+		for _, tag := range tc.tags {
+			tags = append(tags, smftest.Meta(0, smf.MetaText, "@T"+tag))
+		}
+		if k := parseMidi(t, tags, line("Piano", 0, 60)); k.Title != tc.title || k.Artist != tc.artist {
+			t.Errorf("%s: %q de %q", name, k.Title, k.Artist)
+		}
+	}
+}
+
+// A faixa da melodia também faz a introdução e uma resposta entre os versos.
+func TestKarInstrumentalPhrasesAreNotSung(t *testing.T) {
+	voice := line("Voz", 0, 72, 74, 0, 0, 60, 62, 64, 0, 0, 76, 77, 0, 65, 67)
+	k := parseMidi(t, words(smf.MetaText, "", "", "", "", "um ", "dois", "", "", "", "", "", "", " três ", "fim"), voice)
+	if m, a := melodyLine(k), describeNotes(accompaniment(k)); m != "C4 2000-2500, D4 2500-3000, E4 3000-3500, F4 6000-6500, G4 6500-7000" ||
+		a != "C5 0-500, D5 500-1000, E5 4500-5000, F5 5000-5500" {
+		t.Errorf("cantado: %s\ntocado: %s", m, a)
+	}
+}
+
 func TestFindMelody(t *testing.T) {
 	texts := strings.Fields("\\um dois três qua tro cin co seis se te oi to")
 	for i := range texts {

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"math"
 	"os"
+	"regexp"
 	"slices"
 	"strings"
 	"unicode"
@@ -191,10 +192,10 @@ func readKarTexts(f *smf.File, clock midiClock) karTexts {
 				if strings.HasPrefix(text, "@") {
 					isKar = true
 					if value, ok := strings.CutPrefix(text, "@T"); ok {
-						value = collapseWhitespace(value)
+						value = cleanTitle(value)
 						if out.title == "" {
 							out.title = value
-						} else if out.artist == "" {
+						} else if out.artist == "" && !creditRe.MatchString(value) {
 							out.artist = value
 						}
 					}
@@ -213,8 +214,19 @@ func readKarTexts(f *smf.File, clock midiClock) karTexts {
 			}
 		}
 	}
+	if artist, title, ok := strings.Cut(out.title, " - "); ok && out.artist == "" {
+		out.artist, out.title = cleanTitle(artist), cleanTitle(title)
+	}
 	out.lyrics = joinSyllables(best, clock)
 	return out
+}
+
+// creditRe reconhece textos @T que não são o artista: autoria e quem fez o arquivo.
+var creditRe = regexp.MustCompile(`(?i)\b(lyrics?|music|words|written|composed|composer|productions?|sequenced|copyright|midi)\b|\b(letra|música|autor(es)?)\s*:|\(c\)|©|@|www\.`)
+
+// cleanTitle tira os enfeites em volta de um texto, como em ">>> TÍTULO <<<".
+func cleanTitle(s string) string {
+	return collapseWhitespace(strings.Trim(s, " \t\r\n<>*=~_-|#\"+"))
 }
 
 // textDecoder escolhe a codificação dos textos, que o arquivo não informa: UTF-8 se todos forem válidos,

@@ -155,7 +155,7 @@ func pairStarts(a, b []int64) [][2]int {
 }
 
 // extractMelody passa para k.Melody uma nota por vez da faixa, a mais aguda, com suas sílabas. As outras
-// notas de cada acorde voltam como acompanhamento.
+// notas de cada acorde e as frases sem letra voltam como acompanhamento.
 func extractMelody(k *model.Karaoke, t midiTrack) midiTrack {
 	notes := slices.Clone(t.Notes)
 	slices.SortStableFunc(notes, func(a, b model.Note) int { return cmp.Compare(a.StartMS, b.StartMS) })
@@ -191,9 +191,29 @@ func extractMelody(k *model.Karaoke, t midiTrack) midiTrack {
 	for _, p := range pairStarts(lyricStarts, noteStarts) {
 		melody[p[1]].Syllable = p[0]
 	}
-	k.Melody, k.MelodyProgram = melody, t.Program
-	t.Notes = rest
+	sung, instrumental := splitInstrumental(melody, k.Lyrics)
+	k.Melody, k.MelodyProgram = sung, t.Program
+	t.Notes = append(rest, instrumental...)
+	slices.SortStableFunc(t.Notes, func(a, b model.Note) int { return cmp.Compare(a.StartMS, b.StartMS) })
 	return t
+}
+
+// splitInstrumental separa da melodia as frases que a mesma faixa toca sem letra, como introduções e
+// respostas entre os versos: ninguém as canta, então não valem nota. Uma nota sem sílaba própria continua
+// sendo canto se emenda na anterior e a sílaba ainda pode estar soando.
+func splitInstrumental(melody []model.Note, lyrics []model.Syllable) (sung, instrumental []model.Note) {
+	syllableMS, endMS := int64(math.MinInt64/2), int64(math.MinInt64/2)
+	for _, n := range melody {
+		if n.Syllable >= 0 {
+			syllableMS = lyrics[n.Syllable].StartMS
+		} else if n.StartMS > endMS+extendNoteMS || n.StartMS > syllableMS+maxLoneSyllableMS {
+			instrumental = append(instrumental, n)
+			continue
+		}
+		endMS = n.EndMS()
+		sung = append(sung, n)
+	}
+	return sung, instrumental
 }
 
 // setLyricDurations faz cada sílaba durar até o fim das notas em que é cantada ou, sem melodia, até a
