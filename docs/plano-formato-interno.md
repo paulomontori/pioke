@@ -1,6 +1,6 @@
 # Plano: formato interno do PioKe e leitura de .kar
 
-> **Status: planejamento.** Nada daqui foi implementado. As decisões em aberto estão no fim.
+> **Status: planejamento.** Nada daqui foi implementado. As decisões tomadas estão no fim.
 
 ## Objetivo
 
@@ -286,15 +286,17 @@ Os arquivos de teste serão gerados por código a partir de músicas em domínio
 
 | Risco | Resposta |
 | :--- | :--- |
-| Melodia errada | Mínimo de confiança e, se preciso, escolha manual (decisão 2) |
+| Melodia errada | Mínimo de confiança e, se preciso, escolha manual (ver decisão 2) |
 | Regressão no que já funciona | Retratos da etapa 1 |
 | O SoundFont embutido é reduzido e troca instrumentos por parecidos | Já ocorre no MusicXML, e `-soundfont` resolve. Pode ser mais perceptível no `.kar`, que usa mais instrumentos |
 | Arquivos com muitas notas passarem do limite de 160 vozes | Medir com arquivos reais, inclusive no Raspberry Pi |
 | Notas da melodia adiantadas ou atrasadas em relação à letra | Tolerância na associação; o tempo da nota manda |
 
-## Decisões em aberto
+## Decisões
 
-1. **O formato interno também vira arquivo?** Proposta: não, só em memória. O JSON/YAML já cumpre esse papel, e um arquivo novo criaria um formato para manter compatível.
-2. **Escolha manual da melodia?** Proposta: começar só com a automática, medir os erros e então decidir por uma opção como `-melody-track`.
-3. **Aceitar `.mid` também?** Proposta: sim. O leitor é o mesmo, e sem letra o arquivo toca como instrumental.
-4. **O conversor de `.kar` para MusicXML** fica fora do PioKe, como ferramenta para quem quer editar a partitura. Se ele já escolhe bem a melodia, vale aproveitar essa lógica na etapa 6.
+Tomadas em 23/12/2026:
+
+1. **O formato interno fica só em memória.** O JSON/YAML já cumpre o papel de arquivo, e um formato novo teria que ser mantido compatível.
+2. **A escolha da melodia começa só automática.** Depois de medir os erros com arquivos reais, decidimos se vale uma opção como `-melody-track`.
+3. **`.mid` também é aceito.** O leitor é o mesmo, e sem letra o arquivo toca como instrumental.
+4. **O conversor de `.kar` para MusicXML fica fora do PioKe**, como ferramenta para quem quer editar a partitura. Se ele já escolhe bem a melodia, vale aproveitar essa lógica na etapa 6.
