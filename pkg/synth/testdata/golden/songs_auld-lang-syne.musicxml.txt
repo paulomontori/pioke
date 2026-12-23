@@ -211,12 +211,9 @@
   15000   17400 tecla 62 vel 80 programa 25
   15000   17400 tecla 65 vel 80 programa 25
   15000   17400 tecla 69 vel 80 programa 25
-  17400   19800 tecla 53 vel 80 programa 25
-  17400   19800 tecla 57 vel 80 programa 25
-  17400   19800 tecla 60 vel 80 programa 25
-  19800   22200 tecla 53 vel 80 programa 25
-  19800   22200 tecla 57 vel 80 programa 25
-  19800   22200 tecla 60 vel 80 programa 25
+  17400   22200 tecla 53 vel 80 programa 25
+  17400   22200 tecla 57 vel 80 programa 25
+  17400   22200 tecla 60 vel 80 programa 25
   22200   24600 tecla 60 vel 80 programa 25
   22200   24600 tecla 64 vel 80 programa 25
   22200   24600 tecla 67 vel 80 programa 25

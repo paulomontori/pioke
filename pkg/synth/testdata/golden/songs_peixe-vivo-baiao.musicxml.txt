@@ -523,12 +523,9 @@
     652    1957 tecla 53 vel 80 programa 25
     652    1957 tecla 57 vel 80 programa 25
     652    1957 tecla 60 vel 80 programa 25
-   1957    3261 tecla 60 vel 80 programa 25
-   1957    3261 tecla 64 vel 80 programa 25
-   1957    3261 tecla 67 vel 80 programa 25
-   3261    4565 tecla 60 vel 80 programa 25
-   3261    4565 tecla 64 vel 80 programa 25
-   3261    4565 tecla 67 vel 80 programa 25
+   1957    4565 tecla 60 vel 80 programa 25
+   1957    4565 tecla 64 vel 80 programa 25
+   1957    4565 tecla 67 vel 80 programa 25
    4565    5870 tecla 55 vel 80 programa 25
    4565    5870 tecla 59 vel 80 programa 25
    4565    5870 tecla 62 vel 80 programa 25
@@ -539,12 +536,9 @@
    7174    8478 tecla 53 vel 80 programa 25
    7174    8478 tecla 57 vel 80 programa 25
    7174    8478 tecla 60 vel 80 programa 25
-   8478    9783 tecla 60 vel 80 programa 25
-   8478    9783 tecla 64 vel 80 programa 25
-   8478    9783 tecla 67 vel 80 programa 25
-   9783   11087 tecla 60 vel 80 programa 25
-   9783   11087 tecla 64 vel 80 programa 25
-   9783   11087 tecla 67 vel 80 programa 25
+   8478   11087 tecla 60 vel 80 programa 25
+   8478   11087 tecla 64 vel 80 programa 25
+   8478   11087 tecla 67 vel 80 programa 25
   11087   12391 tecla 55 vel 80 programa 25
   11087   12391 tecla 59 vel 80 programa 25
   11087   12391 tecla 62 vel 80 programa 25
@@ -555,32 +549,29 @@
   13696   15000 tecla 53 vel 80 programa 25
   13696   15000 tecla 57 vel 80 programa 25
   13696   15000 tecla 60 vel 80 programa 25
-  15000   16304 tecla 55 vel 80 programa 25
-  15000   16304 tecla 59 vel 80 programa 25
-  15000   16304 tecla 62 vel 80 programa 25
-  15000   16304 tecla 65 vel 80 programa 25
-  16304   17609 tecla 60 vel 80 programa 25
-  16304   17609 tecla 64 vel 80 programa 25
-  16304   17609 tecla 67 vel 80 programa 25
+  15000   15652 tecla 55 vel 80 programa 25
+  15000   15652 tecla 59 vel 80 programa 25
+  15000   15652 tecla 62 vel 80 programa 25
+  15000   15652 tecla 65 vel 80 programa 25
+  15652   17609 tecla 60 vel 80 programa 25
+  15652   17609 tecla 64 vel 80 programa 25
+  15652   17609 tecla 67 vel 80 programa 25
   17609   18913 tecla 53 vel 80 programa 25
   17609   18913 tecla 57 vel 80 programa 25
   17609   18913 tecla 60 vel 80 programa 25
-  18913   20217 tecla 55 vel 80 programa 25
-  18913   20217 tecla 59 vel 80 programa 25
-  18913   20217 tecla 62 vel 80 programa 25
-  18913   20217 tecla 65 vel 80 programa 25
-  20217   21522 tecla 60 vel 80 programa 25
-  20217   21522 tecla 64 vel 80 programa 25
-  20217   21522 tecla 67 vel 80 programa 25
+  18913   19565 tecla 55 vel 80 programa 25
+  18913   19565 tecla 59 vel 80 programa 25
+  18913   19565 tecla 62 vel 80 programa 25
+  18913   19565 tecla 65 vel 80 programa 25
+  19565   21522 tecla 60 vel 80 programa 25
+  19565   21522 tecla 64 vel 80 programa 25
+  19565   21522 tecla 67 vel 80 programa 25
   21522   22826 tecla 53 vel 80 programa 25
   21522   22826 tecla 57 vel 80 programa 25
   21522   22826 tecla 60 vel 80 programa 25
-  22826   24130 tecla 60 vel 80 programa 25
-  22826   24130 tecla 64 vel 80 programa 25
-  22826   24130 tecla 67 vel 80 programa 25
-  24130   25435 tecla 60 vel 80 programa 25
-  24130   25435 tecla 64 vel 80 programa 25
-  24130   25435 tecla 67 vel 80 programa 25
+  22826   25435 tecla 60 vel 80 programa 25
+  22826   25435 tecla 64 vel 80 programa 25
+  22826   25435 tecla 67 vel 80 programa 25
   25435   26739 tecla 55 vel 80 programa 25
   25435   26739 tecla 59 vel 80 programa 25
   25435   26739 tecla 62 vel 80 programa 25
@@ -591,12 +582,9 @@
   28043   29348 tecla 53 vel 80 programa 25
   28043   29348 tecla 57 vel 80 programa 25
   28043   29348 tecla 60 vel 80 programa 25
-  29348   30652 tecla 60 vel 80 programa 25
-  29348   30652 tecla 64 vel 80 programa 25
-  29348   30652 tecla 67 vel 80 programa 25
-  30652   31957 tecla 60 vel 80 programa 25
-  30652   31957 tecla 64 vel 80 programa 25
-  30652   31957 tecla 67 vel 80 programa 25
+  29348   31957 tecla 60 vel 80 programa 25
+  29348   31957 tecla 64 vel 80 programa 25
+  29348   31957 tecla 67 vel 80 programa 25
   31957   33261 tecla 55 vel 80 programa 25
   31957   33261 tecla 59 vel 80 programa 25
   31957   33261 tecla 62 vel 80 programa 25

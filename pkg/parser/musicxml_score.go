@@ -8,7 +8,7 @@ import (
 	"strconv"
 	"strings"
 
-	"pioke/pkg/songfile"
+	"pioke/pkg/model"
 	"pioke/pkg/synth"
 )
 
@@ -25,7 +25,7 @@ type scoreNote struct {
 	lyrics     []mxLyric
 	tieStop    bool
 
-	program, velocity, drum int // ver songfile.Syllable
+	program, velocity, drum int // ver model.Note e model.Track
 	ornaments               ornaments
 }
 
@@ -76,9 +76,9 @@ func (m *scoreMeasure) chordAt(at float64) string {
 	return chord
 }
 
-// buildTimeline preenche os metadados musicais e a timeline de s a partir da partitura.
-func buildTimeline(s *songfile.Song, doc mxScorePartwise) {
-	measures := readMeasures(s, doc)
+// translateScore preenche k a partir da partitura.
+func translateScore(k *model.Karaoke, doc mxScorePartwise) {
+	measures := readMeasures(k, doc)
 
 	marks := make([]jumpMarks, len(measures))
 	hasAccompaniment := false
@@ -94,16 +94,20 @@ func buildTimeline(s *songfile.Song, doc mxScorePartwise) {
 		addChordAccompaniment(measures)
 	}
 
-	b := timelineBuilder{song: s, melody: melody, tied: map[tieKey]*accompanimentRef{}}
+	b := karaokeBuilder{k: k, melody: melody, lastNote: -1, lastText: -1, tied: map[tieKey]noteRef{}, tracks: map[partTrack]int{}, partNames: map[string]string{"cifras": "Cifras"}}
+	for _, p := range doc.PartList.ScoreParts {
+		b.partNames[p.ID] = collapseWhitespace(p.PartName)
+	}
 	visits := make([]int, len(measures))
 	for _, i := range playOrder(marks) {
 		visits[i]++
 		b.add(measures[i], visits[i])
 	}
+	b.finish()
 }
 
 // readMeasures lê todas as partes, na ordem do documento.
-func readMeasures(s *songfile.Song, doc mxScorePartwise) []*scoreMeasure {
+func readMeasures(k *model.Karaoke, doc mxScorePartwise) []*scoreMeasure {
 	var measures []*scoreMeasure
 	dynamics := map[string]*partDynamics{}
 	fifths := map[int]int{} // mudanças de armadura, por compasso
@@ -133,14 +137,14 @@ func readMeasures(s *songfile.Song, doc mxScorePartwise) []*scoreMeasure {
 						transpose = a.Transpose.semitones()
 					}
 					if a.Key != nil && transpose == 0 {
-						if s.Key == "" {
-							s.Key = fifthsToKeyName(a.Key.Fifths, a.Key.Mode)
+						if k.Key == "" {
+							k.Key = fifthsToKeyName(a.Key.Fifths, a.Key.Mode)
 						}
 						fifths[mi] = a.Key.Fifths
 					}
 					if a.Time != nil && a.Time.Beats != "" {
-						if s.TimeSig == "" {
-							s.TimeSig = fmt.Sprintf("%s/%s", a.Time.Beats, a.Time.BeatType)
+						if k.TimeSig == "" {
+							k.TimeSig = fmt.Sprintf("%s/%s", a.Time.Beats, a.Time.BeatType)
 						}
 						m.beat, m.fullLength = beatOf(a.Time)
 					}
@@ -240,9 +244,6 @@ func readMeasures(s *songfile.Song, doc mxScorePartwise) []*scoreMeasure {
 		slices.SortStableFunc(m.harmonies, func(a, b harmonyMark) int { return cmp.Compare(a.at, b.at) })
 		m.startTempo, m.startChord = tempo, chord
 		if len(m.tempos) > 0 {
-			if s.BPM == 0 {
-				s.BPM = int(math.Round(m.tempos[0].bpm))
-			}
 			tempo = m.tempos[len(m.tempos)-1].bpm
 		}
 		if len(m.harmonies) > 0 {
@@ -252,9 +253,6 @@ func readMeasures(s *songfile.Song, doc mxScorePartwise) []*scoreMeasure {
 			beat, full = m.beat, m.fullLength
 		}
 		m.beat, m.fullLength = beat, full
-	}
-	if s.BPM == 0 {
-		s.BPM = int(defaultTempo)
 	}
 	return measures
 }
@@ -415,29 +413,31 @@ func addChordAccompaniment(measures []*scoreMeasure) {
 				if midi == bass && i == 0 && notes[0] == bass {
 					program = programBass
 				}
-				m.notes = append(m.notes, scoreNote{start: at, dur: min(m.beat, m.length-at), midi: midi, name: synth.NoteName(midi), voice: "cifras", program: program, velocity: defaultVelocity})
+				m.notes = append(m.notes, scoreNote{start: at, dur: min(m.beat, m.length-at), midi: midi, name: synth.NoteName(midi), voice: "cifras", part: "cifras", program: program, velocity: defaultVelocity})
 			}
 		}
 	}
 }
 
-// timelineBuilder monta a timeline compasso a compasso, na ordem de execução.
-type timelineBuilder struct {
-	song   *songfile.Song
-	melody string
-	nowMS  float64
+// karaokeBuilder monta a música compasso a compasso, na ordem de execução.
+type karaokeBuilder struct {
+	k         *model.Karaoke
+	melody    string // a voz cantada
+	partNames map[string]string
+	nowMS     float64
 
-	lastNote *melodyRef
-	lastText *melodyRef
-	tied     map[tieKey]*accompanimentRef
+	lastNote int // índice em k.Melody, ou -1
+	lastText int // índice em k.Lyrics, ou -1
+	chord    model.Chord
+	tracks   map[partTrack]int // índice em k.Tracks
+	tied     map[tieKey]noteRef
 }
 
-// melodyRef aponta para uma sílaba da timeline por índices, que continuam válidos quando os slices
-// crescem.
-type melodyRef struct {
-	event, syllable int
-	endMS           int64
-	midi            int
+// partTrack identifica uma faixa: cada parte vira uma por instrumento.
+type partTrack struct {
+	part    string
+	program int
+	drums   bool
 }
 
 type tieKey struct {
@@ -445,34 +445,29 @@ type tieKey struct {
 	midi  int
 }
 
-type accompanimentRef struct {
-	event, index int
-	endMS        int64
-}
+// noteRef aponta para uma nota do acompanhamento por índices, que continuam válidos quando os slices
+// crescem.
+type noteRef struct{ track, note int }
 
 // add acrescenta um compasso; visit é quantas vezes ele já tocou, contando esta.
-func (b *timelineBuilder) add(m *scoreMeasure, visit int) {
+func (b *karaokeBuilder) add(m *scoreMeasure, visit int) {
 	startMS := b.nowMS
 	b.nowMS += m.offsetMS(m.length)
-	if len(m.notes) == 0 {
-		return // compasso sem nenhuma nota não gera evento
-	}
-
 	// Os tempos são arredondados sempre a partir da posição absoluta, para o erro não acumular.
-	eventStart := int64(math.Round(startMS))
 	abs := func(at float64) int64 { return int64(math.Round(startMS + m.offsetMS(at))) }
 
-	chord := m.startChord
-	if len(m.harmonies) > 0 && (chord == "" || m.harmonies[0].at < 1e-6) {
-		chord = m.harmonies[0].chord
+	b.setTempo(abs(0), m.startTempo)
+	for _, t := range m.tempos {
+		b.setTempo(abs(t.at), t.bpm)
 	}
-	b.song.Timeline = append(b.song.Timeline, songfile.TimelineEvent{
-		TimeMS:     eventStart,
-		DurationMS: int64(math.Round(b.nowMS)) - eventStart,
-		ChordStr:   chord,
-	})
-	ei := len(b.song.Timeline) - 1
-	event := &b.song.Timeline[ei]
+	b.setChord(abs(0), m.startChord)
+	for _, h := range m.harmonies {
+		b.setChord(abs(h.at), h.chord)
+	}
+	if len(m.notes) == 0 {
+		return
+	}
+	b.k.DurationMS = int64(math.Round(b.nowMS)) // compassos vazios no fim não contam
 
 	notes := slices.Clone(m.notes)
 	slices.SortStableFunc(notes, func(x, y scoreNote) int {
@@ -481,68 +476,123 @@ func (b *timelineBuilder) add(m *scoreMeasure, visit int) {
 	melodyStart := math.Inf(-1)
 	for _, n := range notes {
 		start, end := abs(n.start), abs(n.start+n.dur)
-		if n.drum > 0 {
-			event.Accompaniment = append(event.Accompaniment, songfile.Syllable{OffsetMS: start - eventStart, DurationMS: max(end-start, 1), Drum: n.drum, Velocity: n.velocity})
-			continue
-		}
-		if n.voice == b.melody && n.start > melodyStart+1e-6 {
+		if n.drum == 0 && n.voice == b.melody && n.start > melodyStart+1e-6 {
 			// Se a melodia traz um acorde, a nota mais aguda é a cantada (a ordenação a põe antes);
 			// as outras acompanham.
 			melodyStart = n.start
-			b.addMelody(ei, n, start, end, visit)
+			b.addMelody(n, start, end, visit)
 			continue
 		}
-
-		key := tieKey{n.voice, n.midi}
-		if ref := b.tied[key]; n.tieStop && ref != nil && abs64(ref.endMS-start) <= 2 {
-			b.song.Timeline[ref.event].Accompaniment[ref.index].DurationMS += end - ref.endMS
-			ref.endMS = end
-			continue
-		}
-		event.Accompaniment = append(event.Accompaniment, songfile.Syllable{OffsetMS: start - eventStart, DurationMS: end - start, Pitch: n.name, Program: n.program, Velocity: n.velocity})
-		b.tied[key] = &accompanimentRef{ei, len(event.Accompaniment) - 1, end}
+		b.addAccompaniment(n, start, end)
 	}
-
-	var line strings.Builder
-	for _, syl := range event.Syllables {
-		line.WriteString(syl.Text)
-	}
-	event.Lyric = strings.TrimSpace(line.String())
 }
 
-func (b *timelineBuilder) addMelody(ei int, n scoreNote, start, end int64, visit int) {
-	event := &b.song.Timeline[ei]
-	continues := n.tieStop && b.lastNote != nil && b.lastNote.midi == n.midi && abs64(b.lastNote.endMS-start) <= 2
-	if continues && b.lastNote.event == ei {
-		// Nota ligada à anterior: estende a sílaba, sem novo ataque.
-		event.Syllables[b.lastNote.syllable].DurationMS += end - b.lastNote.endMS
-		b.lastNote.endMS = end
+func (b *karaokeBuilder) setTempo(ms int64, bpm float64) {
+	tempos := b.k.Tempos
+	n := len(tempos)
+	switch {
+	case n > 0 && tempos[n-1].BPM == bpm:
+	case n > 0 && tempos[n-1].StartMS == ms:
+		tempos[n-1].BPM = bpm
+	default:
+		b.k.Tempos = append(tempos, model.Tempo{StartMS: ms, BPM: bpm})
+	}
+}
+
+// setChord troca a cifra em vigor; vazia, encerra a anterior.
+func (b *karaokeBuilder) setChord(ms int64, name string) {
+	if name == b.chord.Name {
+		return
+	}
+	if b.chord.DurationMS = ms - b.chord.StartMS; b.chord.Name != "" && b.chord.DurationMS > 0 {
+		b.k.Chords = append(b.k.Chords, b.chord)
+	}
+	b.chord = model.Chord{StartMS: ms, Name: name}
+}
+
+func (b *karaokeBuilder) finish() {
+	b.setChord(int64(math.Round(b.nowMS)), "")
+	tidy(b.k)
+	// As cifras de compassos vazios no fim não contam.
+	b.k.Chords = slices.DeleteFunc(b.k.Chords, func(c model.Chord) bool { return c.StartMS >= b.k.DurationMS })
+	if n := len(b.k.Chords); n > 0 {
+		last := &b.k.Chords[n-1]
+		last.DurationMS = min(last.DurationMS, b.k.DurationMS-last.StartMS)
+	}
+	for len(b.k.Tempos) > 1 && b.k.Tempos[len(b.k.Tempos)-1].StartMS >= b.k.DurationMS {
+		b.k.Tempos = b.k.Tempos[:len(b.k.Tempos)-1]
+	}
+}
+
+func (b *karaokeBuilder) addAccompaniment(n scoreNote, start, end int64) {
+	id := partTrack{n.part, n.program, false}
+	key := n.midi
+	if n.drum > 0 {
+		id = partTrack{n.part, 0, true}
+		key = n.drum
+		end = max(end, start+1)
+	}
+	tie := tieKey{n.voice, n.midi}
+	if ref, ok := b.tied[tie]; ok && n.tieStop && n.drum == 0 {
+		if previous := &b.k.Tracks[ref.track].Notes[ref.note]; abs64(previous.EndMS()-start) <= 2 {
+			previous.DurationMS = end - previous.StartMS
+			return
+		}
+	}
+	if end <= start || key < 0 || key > 127 {
+		return
+	}
+	i, ok := b.tracks[id]
+	if !ok {
+		i = len(b.k.Tracks)
+		b.tracks[id] = i
+		track := model.Track{Name: b.partNames[n.part], Drums: id.drums}
+		if !id.drums {
+			track.Program = min(max(n.program, 1), 128)
+		}
+		b.k.Tracks = append(b.k.Tracks, track)
+	}
+	t := &b.k.Tracks[i]
+	t.Notes = append(t.Notes, model.Note{StartMS: start, DurationMS: end - start, Key: key, Velocity: velocityOr(n.velocity, defaultAccompanimentVelocity), Syllable: -1})
+	if n.drum == 0 {
+		b.tied[tie] = noteRef{i, len(t.Notes) - 1}
+	}
+}
+
+func (b *karaokeBuilder) addMelody(n scoreNote, start, end int64, visit int) {
+	k := b.k
+	if k.MelodyProgram == 0 {
+		k.MelodyProgram = n.program
+	}
+	if n.tieStop && b.lastNote >= 0 {
+		// Nota ligada à anterior: prolonga a nota e a sílaba dela, sem novo ataque.
+		if previous := &k.Melody[b.lastNote]; previous.Key == n.midi && abs64(previous.EndMS()-start) <= 2 {
+			previous.DurationMS = end - previous.StartMS
+			if i := previous.Syllable; i >= 0 {
+				k.Lyrics[i].DurationMS = end - k.Lyrics[i].StartMS
+			}
+			return
+		}
+	}
+	if end <= start || n.midi < 0 || n.midi > 127 {
 		return
 	}
 
-	text, startsWord := verseText(n.lyrics, visit)
-	if text != "" && startsWord && b.lastText != nil {
-		// O espaço entre palavras fica embutido no fim da sílaba anterior, que pode estar num evento já
-		// fechado: as telas leem as sílabas uma a uma e não têm como saber onde uma palavra acaba.
-		prev := &b.song.Timeline[b.lastText.event].Syllables[b.lastText.syllable]
-		if !strings.HasSuffix(prev.Text, " ") {
-			prev.Text += " "
+	syllable := -1
+	if text, startsWord := verseText(n.lyrics, visit); text != "" {
+		if startsWord && b.lastText >= 0 {
+			// O espaço entre palavras fica embutido no fim da sílaba anterior: só aqui se sabe onde uma
+			// palavra acaba.
+			if previous := &k.Lyrics[b.lastText]; !strings.HasSuffix(previous.Text, " ") {
+				previous.Text += " "
+			}
 		}
+		syllable = len(k.Lyrics)
+		k.Lyrics = append(k.Lyrics, model.Syllable{StartMS: start, DurationMS: end - start, Text: text})
+		b.lastText = syllable
 	}
-	event.Syllables = append(event.Syllables, songfile.Syllable{
-		Text:       text,
-		OffsetMS:   start - event.TimeMS,
-		DurationMS: end - start,
-		Pitch:      n.name,
-		Tied:       continues,
-		Program:    n.program,
-		Velocity:   n.velocity,
-	})
-	ref := &melodyRef{ei, len(event.Syllables) - 1, end, n.midi}
-	b.lastNote = ref
-	if text != "" {
-		b.lastText = ref
-	}
+	b.lastNote = len(k.Melody)
+	k.Melody = append(k.Melody, model.Note{StartMS: start, DurationMS: end - start, Key: n.midi, Velocity: velocityOr(n.velocity, defaultMelodyVelocity), Syllable: syllable})
 }
 
 // verseText escolhe a sílaba da estrofe certa: na segunda passagem pelo compasso, a segunda estrofe,

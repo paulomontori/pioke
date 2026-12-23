@@ -319,42 +319,30 @@
   53500   54000 tecla 57 vel 80 programa 25
   53500   54000 tecla 62 vel 80 programa 25
 # real: acordes
-      0    1500 tecla 62 vel 80 programa 25
-      0    1500 tecla 65 vel 80 programa 25
-      0    1500 tecla 69 vel 80 programa 25
-   1500    3000 tecla 62 vel 80 programa 25
-   1500    3000 tecla 65 vel 80 programa 25
-   1500    3000 tecla 69 vel 80 programa 25
+      0    3000 tecla 62 vel 80 programa 25
+      0    3000 tecla 65 vel 80 programa 25
+      0    3000 tecla 69 vel 80 programa 25
    3000    4500 tecla 60 vel 80 programa 25
    3000    4500 tecla 64 vel 80 programa 25
    3000    4500 tecla 67 vel 80 programa 25
-   4500    6000 tecla 62 vel 80 programa 25
-   4500    6000 tecla 65 vel 80 programa 25
-   4500    6000 tecla 69 vel 80 programa 25
-   6000    7500 tecla 62 vel 80 programa 25
-   6000    7500 tecla 65 vel 80 programa 25
-   6000    7500 tecla 69 vel 80 programa 25
+   4500    7500 tecla 62 vel 80 programa 25
+   4500    7500 tecla 65 vel 80 programa 25
+   4500    7500 tecla 69 vel 80 programa 25
    7500    9000 tecla 53 vel 80 programa 25
    7500    9000 tecla 57 vel 80 programa 25
    7500    9000 tecla 60 vel 80 programa 25
    9000   10500 tecla 67 vel 80 programa 25
    9000   10500 tecla 71 vel 80 programa 25
    9000   10500 tecla 74 vel 80 programa 25
-  10500   12000 tecla 69 vel 80 programa 25
-  10500   12000 tecla 72 vel 80 programa 25
-  10500   12000 tecla 76 vel 80 programa 25
-  12000   13500 tecla 69 vel 80 programa 25
-  12000   13500 tecla 72 vel 80 programa 25
-  12000   13500 tecla 76 vel 80 programa 25
+  10500   13500 tecla 69 vel 80 programa 25
+  10500   13500 tecla 72 vel 80 programa 25
+  10500   13500 tecla 76 vel 80 programa 25
   13500   15000 tecla 62 vel 80 programa 25
   13500   15000 tecla 65 vel 80 programa 25
   13500   15000 tecla 69 vel 80 programa 25
-  15000   16500 tecla 53 vel 80 programa 25
-  15000   16500 tecla 57 vel 80 programa 25
-  15000   16500 tecla 60 vel 80 programa 25
-  16500   18000 tecla 53 vel 80 programa 25
-  16500   18000 tecla 57 vel 80 programa 25
-  16500   18000 tecla 60 vel 80 programa 25
+  15000   18000 tecla 53 vel 80 programa 25
+  15000   18000 tecla 57 vel 80 programa 25
+  15000   18000 tecla 60 vel 80 programa 25
   18000   19500 tecla 60 vel 80 programa 25
   18000   19500 tecla 64 vel 80 programa 25
   18000   19500 tecla 67 vel 80 programa 25
@@ -367,48 +355,33 @@
   22500   24000 tecla 69 vel 80 programa 25
   22500   24000 tecla 72 vel 80 programa 25
   22500   24000 tecla 76 vel 80 programa 25
-  24000   25500 tecla 62 vel 80 programa 25
-  24000   25500 tecla 65 vel 80 programa 25
-  24000   25500 tecla 69 vel 80 programa 25
-  25500   27000 tecla 62 vel 80 programa 25
-  25500   27000 tecla 65 vel 80 programa 25
-  25500   27000 tecla 69 vel 80 programa 25
-  27000   28500 tecla 62 vel 80 programa 25
-  27000   28500 tecla 65 vel 80 programa 25
-  27000   28500 tecla 69 vel 80 programa 25
-  28500   30000 tecla 62 vel 80 programa 25
-  28500   30000 tecla 65 vel 80 programa 25
-  28500   30000 tecla 69 vel 80 programa 25
+  24000   27000 tecla 62 vel 80 programa 25
+  24000   27000 tecla 65 vel 80 programa 25
+  24000   27000 tecla 69 vel 80 programa 25
+  27000   30000 tecla 62 vel 80 programa 25
+  27000   30000 tecla 65 vel 80 programa 25
+  27000   30000 tecla 69 vel 80 programa 25
   30000   31500 tecla 60 vel 80 programa 25
   30000   31500 tecla 64 vel 80 programa 25
   30000   31500 tecla 67 vel 80 programa 25
-  31500   33000 tecla 62 vel 80 programa 25
-  31500   33000 tecla 65 vel 80 programa 25
-  31500   33000 tecla 69 vel 80 programa 25
-  33000   34500 tecla 62 vel 80 programa 25
-  33000   34500 tecla 65 vel 80 programa 25
-  33000   34500 tecla 69 vel 80 programa 25
+  31500   34500 tecla 62 vel 80 programa 25
+  31500   34500 tecla 65 vel 80 programa 25
+  31500   34500 tecla 69 vel 80 programa 25
   34500   36000 tecla 53 vel 80 programa 25
   34500   36000 tecla 57 vel 80 programa 25
   34500   36000 tecla 60 vel 80 programa 25
   36000   37500 tecla 67 vel 80 programa 25
   36000   37500 tecla 71 vel 80 programa 25
   36000   37500 tecla 74 vel 80 programa 25
-  37500   39000 tecla 69 vel 80 programa 25
-  37500   39000 tecla 72 vel 80 programa 25
-  37500   39000 tecla 76 vel 80 programa 25
-  39000   40500 tecla 69 vel 80 programa 25
-  39000   40500 tecla 72 vel 80 programa 25
-  39000   40500 tecla 76 vel 80 programa 25
+  37500   40500 tecla 69 vel 80 programa 25
+  37500   40500 tecla 72 vel 80 programa 25
+  37500   40500 tecla 76 vel 80 programa 25
   40500   42000 tecla 62 vel 80 programa 25
   40500   42000 tecla 65 vel 80 programa 25
   40500   42000 tecla 69 vel 80 programa 25
-  42000   43500 tecla 53 vel 80 programa 25
-  42000   43500 tecla 57 vel 80 programa 25
-  42000   43500 tecla 60 vel 80 programa 25
-  43500   45000 tecla 53 vel 80 programa 25
-  43500   45000 tecla 57 vel 80 programa 25
-  43500   45000 tecla 60 vel 80 programa 25
+  42000   45000 tecla 53 vel 80 programa 25
+  42000   45000 tecla 57 vel 80 programa 25
+  42000   45000 tecla 60 vel 80 programa 25
   45000   46500 tecla 60 vel 80 programa 25
   45000   46500 tecla 64 vel 80 programa 25
   45000   46500 tecla 67 vel 80 programa 25
@@ -421,12 +394,9 @@
   49500   51000 tecla 69 vel 80 programa 25
   49500   51000 tecla 72 vel 80 programa 25
   49500   51000 tecla 76 vel 80 programa 25
-  51000   52500 tecla 62 vel 80 programa 25
-  51000   52500 tecla 65 vel 80 programa 25
-  51000   52500 tecla 69 vel 80 programa 25
-  52500   54000 tecla 62 vel 80 programa 25
-  52500   54000 tecla 65 vel 80 programa 25
-  52500   54000 tecla 69 vel 80 programa 25
+  51000   54000 tecla 62 vel 80 programa 25
+  51000   54000 tecla 65 vel 80 programa 25
+  51000   54000 tecla 69 vel 80 programa 25
 # leves: melodia
       0    1000 [293.66]
    1000    1500 [293.66]

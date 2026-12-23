@@ -169,12 +169,9 @@
   25000   25556 tecla 43 vel 80 programa 33
   25556   26111 tecla 48 vel 80 programa 33
 # real: acordes
-    556    1667 tecla 60 vel 80 programa 25
-    556    1667 tecla 64 vel 80 programa 25
-    556    1667 tecla 67 vel 80 programa 25
-   1667    2778 tecla 60 vel 80 programa 25
-   1667    2778 tecla 64 vel 80 programa 25
-   1667    2778 tecla 67 vel 80 programa 25
+    556    2778 tecla 60 vel 80 programa 25
+    556    2778 tecla 64 vel 80 programa 25
+    556    2778 tecla 67 vel 80 programa 25
    2778    3889 tecla 53 vel 80 programa 25
    2778    3889 tecla 57 vel 80 programa 25
    2778    3889 tecla 60 vel 80 programa 25
@@ -185,35 +182,22 @@
    5000    6111 tecla 60 vel 80 programa 25
    5000    6111 tecla 64 vel 80 programa 25
    5000    6111 tecla 67 vel 80 programa 25
-   6111    7222 tecla 53 vel 80 programa 25
-   6111    7222 tecla 57 vel 80 programa 25
-   6111    7222 tecla 60 vel 80 programa 25
-   7222    8333 tecla 53 vel 80 programa 25
-   7222    8333 tecla 57 vel 80 programa 25
-   7222    8333 tecla 60 vel 80 programa 25
-   8333    9444 tecla 60 vel 80 programa 25
-   8333    9444 tecla 64 vel 80 programa 25
-   8333    9444 tecla 67 vel 80 programa 25
-   9444   10556 tecla 60 vel 80 programa 25
-   9444   10556 tecla 64 vel 80 programa 25
-   9444   10556 tecla 67 vel 80 programa 25
-  10556   11667 tecla 55 vel 80 programa 25
-  10556   11667 tecla 59 vel 80 programa 25
-  10556   11667 tecla 62 vel 80 programa 25
-  10556   11667 tecla 65 vel 80 programa 25
-  11667   12778 tecla 55 vel 80 programa 25
-  11667   12778 tecla 59 vel 80 programa 25
-  11667   12778 tecla 62 vel 80 programa 25
-  11667   12778 tecla 65 vel 80 programa 25
-  12778   13333 tecla 60 vel 80 programa 25
-  12778   13333 tecla 64 vel 80 programa 25
-  12778   13333 tecla 67 vel 80 programa 25
-  13889   15000 tecla 60 vel 80 programa 25
-  13889   15000 tecla 64 vel 80 programa 25
-  13889   15000 tecla 67 vel 80 programa 25
-  15000   16111 tecla 60 vel 80 programa 25
-  15000   16111 tecla 64 vel 80 programa 25
-  15000   16111 tecla 67 vel 80 programa 25
+   6111    8333 tecla 53 vel 80 programa 25
+   6111    8333 tecla 57 vel 80 programa 25
+   6111    8333 tecla 60 vel 80 programa 25
+   8333   10556 tecla 60 vel 80 programa 25
+   8333   10556 tecla 64 vel 80 programa 25
+   8333   10556 tecla 67 vel 80 programa 25
+  10556   12222 tecla 55 vel 80 programa 25
+  10556   12222 tecla 59 vel 80 programa 25
+  10556   12222 tecla 62 vel 80 programa 25
+  10556   12222 tecla 65 vel 80 programa 25
+  12222   13333 tecla 60 vel 80 programa 25
+  12222   13333 tecla 64 vel 80 programa 25
+  12222   13333 tecla 67 vel 80 programa 25
+  13889   16111 tecla 60 vel 80 programa 25
+  13889   16111 tecla 64 vel 80 programa 25
+  13889   16111 tecla 67 vel 80 programa 25
   16111   17222 tecla 53 vel 80 programa 25
   16111   17222 tecla 57 vel 80 programa 25
   16111   17222 tecla 60 vel 80 programa 25
@@ -224,29 +208,19 @@
   18333   19444 tecla 60 vel 80 programa 25
   18333   19444 tecla 64 vel 80 programa 25
   18333   19444 tecla 67 vel 80 programa 25
-  19444   20556 tecla 53 vel 80 programa 25
-  19444   20556 tecla 57 vel 80 programa 25
-  19444   20556 tecla 60 vel 80 programa 25
-  20556   21667 tecla 53 vel 80 programa 25
-  20556   21667 tecla 57 vel 80 programa 25
-  20556   21667 tecla 60 vel 80 programa 25
-  21667   22778 tecla 60 vel 80 programa 25
-  21667   22778 tecla 64 vel 80 programa 25
-  21667   22778 tecla 67 vel 80 programa 25
-  22778   23889 tecla 60 vel 80 programa 25
-  22778   23889 tecla 64 vel 80 programa 25
-  22778   23889 tecla 67 vel 80 programa 25
-  23889   25000 tecla 55 vel 80 programa 25
-  23889   25000 tecla 59 vel 80 programa 25
-  23889   25000 tecla 62 vel 80 programa 25
-  23889   25000 tecla 65 vel 80 programa 25
-  25000   26111 tecla 55 vel 80 programa 25
-  25000   26111 tecla 59 vel 80 programa 25
-  25000   26111 tecla 62 vel 80 programa 25
-  25000   26111 tecla 65 vel 80 programa 25
-  26111   26667 tecla 60 vel 80 programa 25
-  26111   26667 tecla 64 vel 80 programa 25
-  26111   26667 tecla 67 vel 80 programa 25
+  19444   21667 tecla 53 vel 80 programa 25
+  19444   21667 tecla 57 vel 80 programa 25
+  19444   21667 tecla 60 vel 80 programa 25
+  21667   23889 tecla 60 vel 80 programa 25
+  21667   23889 tecla 64 vel 80 programa 25
+  21667   23889 tecla 67 vel 80 programa 25
+  23889   25556 tecla 55 vel 80 programa 25
+  23889   25556 tecla 59 vel 80 programa 25
+  23889   25556 tecla 62 vel 80 programa 25
+  23889   25556 tecla 65 vel 80 programa 25
+  25556   26667 tecla 60 vel 80 programa 25
+  25556   26667 tecla 64 vel 80 programa 25
+  25556   26667 tecla 67 vel 80 programa 25
 # leves: melodia
       0     278 [392.00]
     278     556 [349.23]

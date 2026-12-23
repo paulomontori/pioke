@@ -7,27 +7,24 @@ import (
 
 	"pioke/pkg/model"
 	"pioke/pkg/parser"
-	"pioke/pkg/songfile"
 )
 
 // readers associa cada extensão reconhecida ao leitor que a traduz para o formato interno.
 var readers = map[string]func(path string) (*model.Karaoke, error){
-	".json":     fromSong(parser.ParseSong),
-	".yaml":     fromSong(parser.ParseSong),
-	".yml":      fromSong(parser.ParseSong),
-	".musicxml": fromSong(parser.ParseMusicXML),
-	".xml":      fromSong(parser.ParseMusicXML),
-	".mxl":      fromSong(parser.ParseMXL),
+	".json":     parseSongFile,
+	".yaml":     parseSongFile,
+	".yml":      parseSongFile,
+	".musicxml": parser.ParseMusicXML,
+	".xml":      parser.ParseMusicXML,
+	".mxl":      parser.ParseMXL,
 }
 
-func fromSong(parse func(string) (*songfile.Song, error)) func(string) (*model.Karaoke, error) {
-	return func(path string) (*model.Karaoke, error) {
-		s, err := parse(path)
-		if err != nil {
-			return nil, err
-		}
-		return parser.FromSong(s), nil
+func parseSongFile(path string) (*model.Karaoke, error) {
+	s, err := parser.ParseSong(path)
+	if err != nil {
+		return nil, err
 	}
+	return parser.FromSong(s), nil
 }
 
 func readerFor(path string) (read func(string) (*model.Karaoke, error), ok bool) {
