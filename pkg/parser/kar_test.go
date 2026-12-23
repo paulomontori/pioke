@@ -180,6 +180,23 @@ func TestKarInstrumentsAndControls(t *testing.T) {
 	})
 }
 
+func TestKarLateInstrument(t *testing.T) {
+	for name, tc := range map[string]struct {
+		events []smf.Event
+		want   int
+		later  int // trocas de instrumento que sobram durante a música
+	}{
+		"logo depois da primeira nota": {[]smf.Event{smftest.Channel(quarter/4, smf.ProgramChange, 2, 29)}, 30, 0},
+		"no meio da música":            {[]smf.Event{smftest.Channel(3*quarter, smf.ProgramChange, 2, 29)}, 1, 1},
+		"já configurado antes":         {[]smf.Event{smftest.Channel(0, smf.ProgramChange, 2, 24), smftest.Channel(quarter/4, smf.ProgramChange, 2, 29)}, 25, 1},
+	} {
+		tr := parseMidi(t, tc.events, line("Guitarra", 2, 60, 62, 64, 65, 67)).Tracks[0]
+		if tr.Program != tc.want || len(tr.Controls) != tc.later {
+			t.Errorf("%s: instrumento %d com %d trocas, esperado %d com %d", name, tr.Program, len(tr.Controls), tc.want, tc.later)
+		}
+	}
+}
+
 func TestFindMelody(t *testing.T) {
 	texts := strings.Fields("\\um dois três qua tro cin co seis se te oi to")
 	for i := range texts {

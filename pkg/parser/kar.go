@@ -27,6 +27,9 @@ const (
 	// minTextEvents é quantos instantes com texto um arquivo sem marcas de karaokê precisa ter para os
 	// textos contarem como letra: poucos são só créditos e comentários.
 	minTextEvents = 10
+	// lateSetupMS é até quando, depois da primeira nota, a escolha do instrumento ainda conta como
+	// configuração inicial.
+	lateSetupMS = 1000
 )
 
 // ParseKar lê um arquivo .kar ou .mid: um arquivo MIDI, com a letra em eventos de texto, e o traduz para
@@ -385,11 +388,10 @@ func readMidiTracks(f *smf.File, clock midiClock, decode func([]byte) string) []
 		index    = map[source]int{}
 		sounding = map[voice]int{} // índice da nota em tracks[...].Notes
 		controls [16][]model.Control
-		programs = [16]int{}
 		rpn      = [16][2]byte{}
 	)
-	for i := range programs {
-		programs[i], rpn[i] = 1, [2]byte{0x7F, 0x7F}
+	for i := range rpn {
+		rpn[i] = [2]byte{0x7F, 0x7F}
 	}
 	release := func(v voice, ms int64) {
 		if n, ok := sounding[v]; ok {
@@ -440,9 +442,7 @@ func readMidiTracks(f *smf.File, clock midiClock, decode func([]byte) string) []
 				index[src] = i
 				t := midiTrack{channel: ch}
 				t.Name = names[e.track]
-				if t.Drums = ch == midiDrumChannel; !t.Drums {
-					t.Program = programs[ch]
-				}
+				t.Drums = ch == midiDrumChannel
 				tracks = append(tracks, t)
 			}
 			sounding[v] = len(tracks[i].Notes)
@@ -451,8 +451,7 @@ func readMidiTracks(f *smf.File, clock midiClock, decode func([]byte) string) []
 				release(v, ms)
 			}
 		case smf.ProgramChange:
-			programs[ch] = int(e.Data[0]) + 1
-			control(model.ProgramChange, programs[ch])
+			control(model.ProgramChange, int(e.Data[0])+1)
 		case smf.PitchBend:
 			control(model.PitchBend, int(e.Data[0])|int(e.Data[1])<<7-8192)
 		case smf.Controller:
@@ -482,9 +481,29 @@ func readMidiTracks(f *smf.File, clock midiClock, decode func([]byte) string) []
 		release(v, end)
 	}
 	for i := range tracks {
-		tracks[i].Controls = trackControls(controls[tracks[i].channel], tracks[i])
+		t := &tracks[i]
+		if !t.Drums {
+			t.Program = startProgram(controls[t.channel], t.Notes[0].StartMS)
+		}
+		t.Controls = trackControls(controls[t.channel], *t)
 	}
 	return tracks
+}
+
+// startProgram retorna o instrumento de uma faixa que começa em firstMS: o que o canal já tinha ou, sem
+// nenhum, o primeiro que vier logo depois. Alguns arquivos só configuram o canal com o primeiro acorde já
+// soando, e ele sairia em piano.
+func startProgram(controls []model.Control, firstMS int64) int {
+	program := 0
+	for _, c := range controls {
+		if c.Kind != model.ProgramChange {
+			continue
+		}
+		if c.StartMS <= firstMS || program == 0 && c.StartMS <= firstMS+lateSetupMS {
+			program = c.Value
+		}
+	}
+	return max(program, 1)
 }
 
 // trackControls escolhe, dos controles do canal, os que afetam a faixa: as trocas de instrumento anteriores
