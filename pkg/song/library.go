@@ -7,7 +7,7 @@ import (
 	"sort"
 	"strings"
 
-	"pioke/pkg/model"
+	"pioke/pkg/songfile"
 )
 
 // SongMetadata armazena os cabeçalhos e informações principais de uma música
@@ -73,7 +73,7 @@ func (l *Library) Scan() ([]SongMetadata, error) {
 }
 
 // GetSong carrega o objeto Song completo para reprodução no engine
-func (l *Library) GetSong(filePath string) (*model.Song, error) {
+func (l *Library) GetSong(filePath string) (*songfile.Song, error) {
 	return LoadSong(filePath)
 }
 

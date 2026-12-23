@@ -4,16 +4,16 @@ import (
 	"math"
 	"testing"
 
-	"pioke/pkg/model"
+	"pioke/pkg/songfile"
 )
 
 // warmupSong tem 5s de introdução e depois 12 notas de 500ms.
-func warmupSong() *model.Song {
-	var syl []model.Syllable
+func warmupSong() *songfile.Song {
+	var syl []songfile.Syllable
 	for i := range 12 {
-		syl = append(syl, model.Syllable{OffsetMS: int64(i) * 500, DurationMS: 500, Pitch: []string{"A3", "D4"}[i%2]})
+		syl = append(syl, songfile.Syllable{OffsetMS: int64(i) * 500, DurationMS: 500, Pitch: []string{"A3", "D4"}[i%2]})
 	}
-	return &model.Song{Timeline: []model.TimelineEvent{{DurationMS: 5000, ChordStr: "C"}, {TimeMS: 5000, DurationMS: 6000, Syllables: syl}}}
+	return &songfile.Song{Timeline: []songfile.TimelineEvent{{DurationMS: 5000, ChordStr: "C"}, {TimeMS: 5000, DurationMS: 6000, Syllables: syl}}}
 }
 
 func TestWarmupReducesPenaltyBy20Percent(t *testing.T) {

@@ -12,6 +12,7 @@ import (
 	"pioke/pkg/engine"
 	"pioke/pkg/model"
 	"pioke/pkg/scoring"
+	"pioke/pkg/songfile"
 	"pioke/pkg/synth"
 	"pioke/pkg/ui"
 	"pioke/pkg/ui/tui"
@@ -40,7 +41,7 @@ type Options struct {
 
 // Render sintetiza o áudio completo da música. Pode levar alguns segundos em aparelhos modestos
 // (ex: Raspberry Pi): não chame no loop de uma interface gráfica.
-func Render(s *model.Song, opts Options) []byte {
+func Render(s *songfile.Song, opts Options) []byte {
 	synth.CountClick() // já deixa pronta a batida das contagens, para a primeira não atrasar
 	if opts.NoGuide {
 		return synth.RenderBackingWithTimbre(s, opts.Timbre)
@@ -54,7 +55,7 @@ func Render(s *model.Song, opts Options) []byte {
 
 // Session é uma música em reprodução, iniciada por Start.
 type Session struct {
-	song    *model.Song
+	song    *songfile.Song
 	pcm     []byte
 	opts    Options
 	eng     *engine.Engine
@@ -91,7 +92,7 @@ const resumeCountdown = 3
 var countdownStep = time.Second // variável só para os testes não esperarem
 
 // Song retorna a música em reprodução.
-func (s *Session) Song() *model.Song { return s.song }
+func (s *Session) Song() *songfile.Song { return s.song }
 
 // SetVolume muda o volume de tudo o que toca, de 0 a 100, inclusive no meio da música.
 func (s *Session) SetVolume(percent int) { s.synth.SetVolume(float64(percent) / 100) }
@@ -263,7 +264,7 @@ func (s *Session) Recording() *Recording {
 }
 
 // Scorable informa se a música vale nota: só as que têm letra para cantar.
-func Scorable(s *model.Song) bool {
+func Scorable(s *songfile.Song) bool {
 	_, ok := s.FirstLyricMS()
 	return ok
 }
@@ -284,7 +285,7 @@ func (s *Session) HasSinging() bool {
 // sintetizar nota a nota em tempo real: assim ela soa exatamente igual ao arquivo exportado, sem
 // depender de um agendador em tempo real (sujeito a atraso de GC, troca de goroutine, jitter do SO)
 // para acertar cada troca de nota.
-func Start(s *model.Song, renderer ui.Renderer, pcm []byte, opts Options) *Session {
+func Start(s *songfile.Song, renderer ui.Renderer, pcm []byte, opts Options) *Session {
 	// A captura do microfone começa antes da reprodução: o offset real entre os dois instantes
 	// (que pode variar por causa da inicialização do dispositivo de captura) é medido e salvo,
 	// em vez de assumir que os dois começam exatamente juntos.
@@ -324,7 +325,7 @@ func Start(s *model.Song, renderer ui.Renderer, pcm []byte, opts Options) *Sessi
 
 // Run inicializa a TUI e a reprodução (ver Start) para a música informada. Bloqueia até o
 // encerramento da TUI. Retorna o canto gravado, se houver (ver Session.Recording).
-func Run(s *model.Song, termUI *tui.TerminalUI, opts Options) (*Recording, error) {
+func Run(s *songfile.Song, termUI *tui.TerminalUI, opts Options) (*Recording, error) {
 	opts.LeadIn = true
 	var session *Session // definida antes de termUI.Run, que é quando teclas começam a chegar
 	termUI.OnTogglePause(func() { session.TogglePause() })

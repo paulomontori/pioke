@@ -1,11 +1,15 @@
-package model
+// Package songfile descreve os arquivos de música em JSON e YAML do PioKe.
+//
+// Por enquanto Song também é o modelo que som, tela e nota usam; eles estão migrando para
+// model.Karaoke (ver docs/plano-formato-interno.md).
+package songfile
 
 import (
 	"strings"
 	"time"
 )
 
-// Song representa a estrutura completa de uma música no PioKe
+// Song é o conteúdo de um arquivo de música em JSON ou YAML
 type Song struct {
 	Metadata Metadata        `json:"metadata" yaml:"metadata"`
 	Title    string          `json:"title,omitempty" yaml:"title,omitempty"`

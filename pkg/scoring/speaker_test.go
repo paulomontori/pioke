@@ -6,17 +6,17 @@ import (
 	"slices"
 	"testing"
 
-	"pioke/pkg/model"
 	"pioke/pkg/song"
+	"pioke/pkg/songfile"
 	"pioke/pkg/synth"
 )
 
-func guideSong() *model.Song {
-	var syl []model.Syllable
+func guideSong() *songfile.Song {
+	var syl []songfile.Syllable
 	for i, p := range []string{"G4", "G4", "A4", "G4", "C5", "B4", "E4", "A3"} {
-		syl = append(syl, model.Syllable{Text: "la", OffsetMS: int64(i) * 400, DurationMS: 400, Pitch: p})
+		syl = append(syl, songfile.Syllable{Text: "la", OffsetMS: int64(i) * 400, DurationMS: 400, Pitch: p})
 	}
-	return &model.Song{Timeline: []model.TimelineEvent{{DurationMS: 3200, ChordStr: "C", Syllables: syl}}}
+	return &songfile.Song{Timeline: []songfile.TimelineEvent{{DurationMS: 3200, ChordStr: "C", Syllables: syl}}}
 }
 
 // micCapture simula o microfone captando o áudio estéreo da caixa: volume menor, ruído e um eco.
@@ -35,7 +35,7 @@ func micCapture(stereo []byte) []float64 {
 }
 
 // sing simula uma voz afinada: vibrato de 40 cents e um pequeno desvio próprio de cada nota.
-func sing(s *model.Song) []float64 {
+func sing(s *songfile.Song) []float64 {
 	rng := rand.New(rand.NewSource(2))
 	var out []float64
 	phase := 0.0

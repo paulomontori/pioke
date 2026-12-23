@@ -30,7 +30,7 @@ PioKe reads a song file, either a MusicXML score (`.musicxml`, `.xml`, `.mxl`) o
                              │
                              ▼
                  pkg/song + pkg/parser
-                             │ model.Song
+                             │ songfile.Song
                              ▼
     pkg/playback (key, speed, pause, recording, scoring)
           │                  │                    │
@@ -52,7 +52,8 @@ PioKe reads a song file, either a MusicXML score (`.musicxml`, `.xml`, `.mxl`) o
 | `pkg/cliflags` | Accepts flags before or after positional arguments. |
 | `pkg/song` | Scans the songs folder and loads any supported format. |
 | `pkg/parser` | Reads and validates JSON/YAML and converts MusicXML scores. |
-| `pkg/model` | Shared data types: `Song`, `TimelineEvent`, `Syllable`, `PlaybackEvent`. |
+| `pkg/model` | Shared data types: `PlaybackEvent` and `Karaoke`, the internal format the other packages are [migrating to](docs/plano-formato-interno.md). |
+| `pkg/songfile` | The JSON/YAML file schema: `Song`, `TimelineEvent`, `Syllable`. Still what playback, UI and scoring read. |
 | `pkg/playback` | Runs a session: key and speed changes, countdowns, pause, recording and export. |
 | `pkg/engine` | Tracks the position and emits the active timeline event. |
 | `pkg/synth` | Renders the song to PCM with one of three timbres. |

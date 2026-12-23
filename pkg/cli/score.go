@@ -12,10 +12,10 @@ import (
 
 	"pioke/pkg/audio"
 	"pioke/pkg/cliflags"
-	"pioke/pkg/model"
 	"pioke/pkg/playback"
 	"pioke/pkg/scoring"
 	"pioke/pkg/song"
+	"pioke/pkg/songfile"
 	"pioke/pkg/synth"
 )
 
@@ -81,7 +81,7 @@ func runScore(args []string) {
 
 // playedAudio refaz o áudio que tocou durante a gravação, ou retorna nil se os metadados não dizem com
 // que timbre foi.
-func playedAudio(s *model.Song, meta playback.RecordingMeta) []byte {
+func playedAudio(s *songfile.Song, meta playback.RecordingMeta) []byte {
 	if meta.Timbre == "" {
 		return nil
 	}
@@ -109,7 +109,7 @@ func loadRecordingMeta(wavPath string) (playback.RecordingMeta, error) {
 
 // partialLabel avisa até onde vale a nota de uma música interrompida em stoppedAtMS; é vazio se ela tocou
 // até o fim.
-func partialLabel(s *model.Song, stoppedAtMS int64) string {
+func partialLabel(s *songfile.Song, stoppedAtMS int64) string {
 	if stoppedAtMS <= 0 {
 		return ""
 	}

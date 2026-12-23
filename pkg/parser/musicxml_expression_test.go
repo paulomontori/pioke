@@ -6,7 +6,7 @@ import (
 	"slices"
 	"testing"
 
-	"pioke/pkg/model"
+	"pioke/pkg/songfile"
 )
 
 // melody é uma parte cantada parada em C4, para que a outra parte seja o acompanhamento.
@@ -28,7 +28,7 @@ func mark(content string) string {
 
 func dynamics(name string) string { return mark(`<dynamics><` + name + `/></dynamics>`) }
 
-func velocities(events ...model.TimelineEvent) []int {
+func velocities(events ...songfile.TimelineEvent) []int {
 	var out []int
 	for _, ev := range events {
 		for _, a := range ev.Accompaniment {
@@ -89,7 +89,7 @@ func TestOrnaments(t *testing.T) {
 	} {
 		s := parseScore(t, melodyPart(1), []string{"Piano", fourFour + tc.notes})
 		acc := s.Timeline[0].Accompaniment
-		slices.SortStableFunc(acc, func(a, b model.Syllable) int { return int(a.OffsetMS - b.OffsetMS) })
+		slices.SortStableFunc(acc, func(a, b songfile.Syllable) int { return int(a.OffsetMS - b.OffsetMS) })
 		got := ""
 		for i, a := range acc {
 			if i > 0 {

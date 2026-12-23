@@ -9,13 +9,13 @@ import (
 	"unicode"
 
 	"pioke/pkg/audio"
-	"pioke/pkg/model"
+	"pioke/pkg/songfile"
 	"pioke/pkg/synth"
 )
 
 // Export sintetiza a música e a salva em path, sem tocar (ver audio.Export). Como Render, pode levar
 // alguns segundos.
-func Export(s *model.Song, path string, opts Options) error {
+func Export(s *songfile.Song, path string, opts Options) error {
 	pcm := Render(s, opts)
 	if len(pcm) == 0 {
 		return errors.New("a música não tem nenhuma nota para exportar")

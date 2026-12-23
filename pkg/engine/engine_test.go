@@ -4,14 +4,14 @@ import (
 	"testing"
 	"time"
 
-	"pioke/pkg/model"
+	"pioke/pkg/songfile"
 )
 
 func TestEnginePlayback(t *testing.T) {
-	song := &model.Song{
+	song := &songfile.Song{
 		Title:  "Test Engine Song",
 		Artist: "Test Engine Artist",
-		Timeline: []model.TimelineEvent{
+		Timeline: []songfile.TimelineEvent{
 			{
 				TimeMS: 20,
 				Lyric:  "First Event",
@@ -74,7 +74,7 @@ Loop:
 }
 
 func TestEngineSeek(t *testing.T) {
-	song := &model.Song{Title: "Seek Test"}
+	song := &songfile.Song{Title: "Seek Test"}
 	eng := NewEngine(song)
 
 	eng.SeekTo(1500)
@@ -83,8 +83,8 @@ func TestEngineSeek(t *testing.T) {
 	}
 }
 
-func longSong() *model.Song {
-	return &model.Song{Timeline: []model.TimelineEvent{{TimeMS: 0, DurationMS: 5000}}}
+func longSong() *songfile.Song {
+	return &songfile.Song{Timeline: []songfile.TimelineEvent{{TimeMS: 0, DurationMS: 5000}}}
 }
 
 func TestEnginePauseAndResume(t *testing.T) {

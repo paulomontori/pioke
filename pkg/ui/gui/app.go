@@ -12,11 +12,11 @@ import (
 	"github.com/hajimehoshi/ebiten/v2/inpututil"
 	"github.com/hajimehoshi/ebiten/v2/text/v2"
 
-	"pioke/pkg/model"
 	"pioke/pkg/playback"
 	"pioke/pkg/profile"
 	"pioke/pkg/scoring"
 	"pioke/pkg/song"
+	"pioke/pkg/songfile"
 	"pioke/pkg/synth"
 )
 
@@ -63,7 +63,7 @@ type App struct {
 
 // loadedSong é o resultado de carregar e sintetizar uma música em segundo plano.
 type loadedSong struct {
-	song *model.Song
+	song *songfile.Song
 	pcm  []byte
 	opts playback.Options
 	err  error

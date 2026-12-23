@@ -7,7 +7,7 @@ import (
 	"testing"
 	"unicode/utf16"
 
-	"pioke/pkg/model"
+	"pioke/pkg/songfile"
 )
 
 func TestPlayOrder(t *testing.T) {
@@ -82,7 +82,7 @@ func TestParseEndingNumbers(t *testing.T) {
 }
 
 // parseScore monta uma partitura com as partes informadas (nome -> compassos) e a carrega.
-func parseScore(t *testing.T, parts ...[]string) *model.Song {
+func parseScore(t *testing.T, parts ...[]string) *songfile.Song {
 	t.Helper()
 	var list, body strings.Builder
 	for i, p := range parts {
@@ -110,7 +110,7 @@ func lyric(number, syllabic, text string) string {
 	return `<lyric number="` + number + `"><syllabic>` + syllabic + `</syllabic><text>` + text + `</text></lyric>`
 }
 
-func pitches(syllables []model.Syllable) []string {
+func pitches(syllables []songfile.Syllable) []string {
 	var out []string
 	for _, s := range syllables {
 		out = append(out, s.Pitch)

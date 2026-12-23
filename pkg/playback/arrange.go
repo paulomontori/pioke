@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"pioke/pkg/model"
+	"pioke/pkg/songfile"
 	"pioke/pkg/synth"
 )
 
@@ -28,7 +28,7 @@ func (o Options) speed() int {
 
 // Arrange retorna a música no tom e na velocidade escolhidos, sem alterar s. Som, letra, cifras e nota
 // saem todos dela, então quem carrega uma música deve chamar Arrange uma vez e usar só o resultado.
-func (o Options) Arrange(s *model.Song) *model.Song {
+func (o Options) Arrange(s *songfile.Song) *songfile.Song {
 	if o.Transpose == 0 && o.speed() == 100 {
 		return s
 	}
@@ -54,7 +54,7 @@ func (o Options) Arrange(s *model.Song) *model.Song {
 			chord.Name = synth.TransposeChord(chord.Name, o.Transpose, out.Key)
 			ev.Chord = &chord
 		}
-		notes := func(list []model.Syllable) []model.Syllable {
+		notes := func(list []songfile.Syllable) []songfile.Syllable {
 			list = slices.Clone(list)
 			for j := range list {
 				n := &list[j]

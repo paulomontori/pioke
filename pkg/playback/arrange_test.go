@@ -4,17 +4,17 @@ import (
 	"reflect"
 	"testing"
 
-	"pioke/pkg/model"
+	"pioke/pkg/songfile"
 )
 
-func arrangeSong() *model.Song {
-	return &model.Song{
+func arrangeSong() *songfile.Song {
+	return &songfile.Song{
 		Key: "C", BPM: 90,
-		Timeline: []model.TimelineEvent{
-			{DurationMS: 1001, ChordStr: "C", Syllables: []model.Syllable{
+		Timeline: []songfile.TimelineEvent{
+			{DurationMS: 1001, ChordStr: "C", Syllables: []songfile.Syllable{
 				{Text: "a", DurationMS: 333, Pitch: "C4"}, {Text: "b", OffsetMS: 333, DurationMS: 668, Pitch: "E4"},
 			}},
-			{TimeMS: 1001, DurationMS: 777, Chord: &model.ChordEvent{Name: "G7/B"}, Accompaniment: []model.Syllable{
+			{TimeMS: 1001, DurationMS: 777, Chord: &songfile.ChordEvent{Name: "G7/B"}, Accompaniment: []songfile.Syllable{
 				{DurationMS: 100, Drum: 38, Velocity: 90}, {OffsetMS: 100, DurationMS: 677, Pitch: "G2", Program: 33},
 			}},
 		},

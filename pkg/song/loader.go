@@ -9,8 +9,8 @@ import (
 
 	"gopkg.in/yaml.v3"
 
-	"pioke/pkg/model"
 	"pioke/pkg/parser"
+	"pioke/pkg/songfile"
 )
 
 // LoadMetadata lê apenas os metadados/cabeçalho de um arquivo .json, .yaml/.yml,
@@ -81,7 +81,7 @@ func loadMetadata(filePath string) (*SongMetadata, error) {
 // loadScoreFile despacha para o parser de partitura (MusicXML texto ou .mxl comprimido)
 // quando a extensão corresponde. O segundo valor de retorno indica se a extensão foi
 // reconhecida — quando falso, o chamador deve seguir para a lógica de JSON/YAML.
-func loadScoreFile(filePath, ext string) (*model.Song, bool, error) {
+func loadScoreFile(filePath, ext string) (*songfile.Song, bool, error) {
 	switch ext {
 	case ".musicxml", ".xml":
 		s, err := parser.ParseMusicXML(filePath)
@@ -94,11 +94,11 @@ func loadScoreFile(filePath, ext string) (*model.Song, bool, error) {
 	}
 }
 
-// LoadSong realiza a leitura e conversão do arquivo completo para model.Song
+// LoadSong realiza a leitura e conversão do arquivo completo para songfile.Song
 // (.json, .yaml/.yml, .musicxml/.xml ou .mxl). Arquivos JSON/YAML passam sempre pela validação do
 // pacote parser, que exige título, promove os metadados aninhados e calcula tempos e durações
 // ausentes.
-func LoadSong(filePath string) (*model.Song, error) {
+func LoadSong(filePath string) (*songfile.Song, error) {
 	ext := strings.ToLower(filepath.Ext(filePath))
 
 	if s, ok, err := loadScoreFile(filePath, ext); ok {

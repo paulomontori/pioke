@@ -14,18 +14,18 @@ import (
 	"strings"
 	"unicode/utf16"
 
-	"pioke/pkg/model"
+	"pioke/pkg/songfile"
 )
 
 // ParseMusicXML lê um arquivo MusicXML em texto puro (.musicxml/.xml partwise) e o converte
-// para model.Song. Para o formato comprimido (.mxl), use ParseMXL.
+// para songfile.Song. Para o formato comprimido (.mxl), use ParseMXL.
 //
 // O que é tocado:
 //   - Todas as partes, pautas, vozes e notas de acorde de um <score-partwise>, já na altura em que
 //     soam (<transpose>). A melodia cantada vira Syllables; todo o resto vira Accompaniment. Ver
 //     melodyVoice para como a melodia é escolhida.
 //   - Os compassos na ordem de execução: repetições, casas de 1ª e 2ª vez, D.C., D.S., Coda e Fine
-//     (ver playOrder). Cada <measure> tocado vira um model.TimelineEvent, e a cada passagem a
+//     (ver playOrder). Cada <measure> tocado vira um songfile.TimelineEvent, e a cada passagem a
 //     letra usa a estrofe correspondente.
 //   - O andamento (<sound tempo="…"> ou marca de metrônomo) vigente em cada ponto. Sem nenhum, vale
 //     120, como nos programas de partitura.
@@ -33,7 +33,7 @@ import (
 //     das cifras (ver addChordAccompaniment).
 //
 // Notas de percussão sem altura definida, apojaturas, dinâmica e articulação são ignoradas.
-func ParseMusicXML(filePath string) (*model.Song, error) {
+func ParseMusicXML(filePath string) (*songfile.Song, error) {
 	data, err := os.ReadFile(filePath)
 	if err != nil {
 		return nil, fmt.Errorf("erro ao ler arquivo MusicXML: %w", err)
@@ -48,9 +48,9 @@ func titleFromPath(path string) string {
 }
 
 // ParseMXL lê um arquivo MusicXML comprimido (.mxl — um ZIP contendo META-INF/container.xml
-// e o documento score-partwise) e o converte para model.Song, reaproveitando a mesma lógica
+// e o documento score-partwise) e o converte para songfile.Song, reaproveitando a mesma lógica
 // de ParseMusicXML sobre o XML descompactado.
-func ParseMXL(filePath string) (*model.Song, error) {
+func ParseMXL(filePath string) (*songfile.Song, error) {
 	zr, err := zip.OpenReader(filePath)
 	if err != nil {
 		return nil, fmt.Errorf("erro ao abrir arquivo .mxl (zip): %w", err)
@@ -127,7 +127,7 @@ func mxlRootFile(files []*zip.File) string {
 	return ""
 }
 
-func parseMusicXMLBytes(data []byte, fallbackTitle string) (*model.Song, error) {
+func parseMusicXMLBytes(data []byte, fallbackTitle string) (*songfile.Song, error) {
 	dec, err := newXMLDecoder(data)
 	if err != nil {
 		return nil, fmt.Errorf("erro ao decodificar MusicXML: %w", err)
@@ -140,7 +140,7 @@ func parseMusicXMLBytes(data []byte, fallbackTitle string) (*model.Song, error) 
 		return nil, fmt.Errorf("MusicXML sem nenhuma <part>")
 	}
 
-	s := &model.Song{
+	s := &songfile.Song{
 		// Quando há os dois, <movement-title> é a música e <work-title> a coleção (ex: "Op.52").
 		Title:  collapseWhitespace(firstNonEmpty(doc.MovementTitle, doc.Work.WorkTitle, fallbackTitle)),
 		Artist: collapseWhitespace(doc.Identification.creatorName()),

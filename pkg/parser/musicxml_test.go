@@ -5,7 +5,7 @@ import (
 	"os"
 	"testing"
 
-	"pioke/pkg/model"
+	"pioke/pkg/songfile"
 )
 
 const testParabensMusicXML = `<?xml version="1.0" encoding="UTF-8"?>
@@ -135,7 +135,7 @@ func TestParseMusicXML(t *testing.T) {
 		t.Errorf("Evento 0: Lyric esperado 'Parabéns pra vo', obtido %q", ev0.Lyric)
 	}
 
-	wantSyllables := []model.Syllable{
+	wantSyllables := []songfile.Syllable{
 		{Text: "Pa", OffsetMS: 0, DurationMS: 300, Pitch: "G4"},
 		{Text: "ra", OffsetMS: 300, DurationMS: 300, Pitch: "G4"},
 		// "béns" e "pra" trazem o espaço de separação embutido no texto porque a sílaba seguinte
@@ -156,12 +156,12 @@ func TestParseMusicXML(t *testing.T) {
 		t.Errorf("Evento 1: ChordStr esperado 'G7' (dominant -> 7), obtido %q", ev1.ChordStr)
 	}
 	// A nota ligada (tie stop) deve estender a sílaba "cê" em vez de criar uma segunda sílaba.
-	assertSyllables(t, "Evento 1", ev1.Syllables, []model.Syllable{
+	assertSyllables(t, "Evento 1", ev1.Syllables, []songfile.Syllable{
 		{Text: "cê", OffsetMS: 0, DurationMS: 2400, Pitch: "B4"},
 	})
 }
 
-func assertSyllables(t *testing.T, label string, got, want []model.Syllable) {
+func assertSyllables(t *testing.T, label string, got, want []songfile.Syllable) {
 	t.Helper()
 	if len(got) != len(want) {
 		t.Fatalf("%s: esperado %d sílabas, obtido %d (%+v)", label, len(want), len(got), got)
@@ -274,7 +274,7 @@ func TestParseMusicXML_SecondVoiceAccompanies(t *testing.T) {
 	}
 	// A melodia tem só as 2 notas da voice 1 (mão direita); a nota da voice 2 (mão
 	// esquerda, depois do <backup>) soa junto, como acompanhamento.
-	assertSyllables(t, "Evento", ev.Syllables, []model.Syllable{
+	assertSyllables(t, "Evento", ev.Syllables, []songfile.Syllable{
 		{Text: "", OffsetMS: 0, DurationMS: 2000, Pitch: "C5"},
 		{Text: "", OffsetMS: 2000, DurationMS: 2000, Pitch: "D5"},
 	})

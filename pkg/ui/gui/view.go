@@ -10,8 +10,8 @@ import (
 	"github.com/hajimehoshi/ebiten/v2/text/v2"
 	"github.com/hajimehoshi/ebiten/v2/vector"
 
-	"pioke/pkg/model"
 	"pioke/pkg/scoring"
+	"pioke/pkg/songfile"
 )
 
 const (
@@ -55,7 +55,7 @@ var (
 type View struct {
 	fonts *Fonts
 
-	cachedSong *model.Song
+	cachedSong *songfile.Song
 	spans      []lyricSpan
 	lines      [][]lyricSpan
 	lastChord  string
@@ -66,7 +66,7 @@ func NewView() *View {
 	return &View{fonts: NewFonts()}
 }
 
-func (v *View) Render(screen *ebiten.Image, song *model.Song, activeEvent *model.TimelineEvent, posMS int64, paused bool, countdown int) {
+func (v *View) Render(screen *ebiten.Image, song *songfile.Song, activeEvent *songfile.TimelineEvent, posMS int64, paused bool, countdown int) {
 	screen.Fill(ColorBackground)
 
 	if song == nil {
@@ -99,7 +99,7 @@ func (v *View) drawControls(screen *ebiten.Image, paused bool, countdown int) {
 
 // ensureCache recalcula spans/lines quando a música mudou desde o último Render — elas não
 // dependem de posMS, só do conteúdo da música e da largura disponível na tela (fixa aqui).
-func (v *View) ensureCache(song *model.Song) {
+func (v *View) ensureCache(song *songfile.Song) {
 	if song == v.cachedSong {
 		return
 	}
@@ -112,7 +112,7 @@ func (v *View) ensureCache(song *model.Song) {
 	v.lane = newNoteLane(scoring.ExtractReferenceNotes(song))
 }
 
-func (v *View) drawHeader(screen *ebiten.Image, song *model.Song) {
+func (v *View) drawHeader(screen *ebiten.Image, song *songfile.Song) {
 	header := fmt.Sprintf("%s - %s", song.Title, song.Artist)
 	if song.BPM > 0 || song.Key != "" {
 		header += fmt.Sprintf("  |  BPM: %d  |  Tom: %s", song.BPM, song.Key)
@@ -120,7 +120,7 @@ func (v *View) drawHeader(screen *ebiten.Image, song *model.Song) {
 	v.drawText(screen, header, v.fonts.Header, ColorHeader, sidePadding, 20, text.AlignStart)
 }
 
-func (v *View) drawChordBadge(screen *ebiten.Image, activeEvent *model.TimelineEvent) {
+func (v *View) drawChordBadge(screen *ebiten.Image, activeEvent *songfile.TimelineEvent) {
 	if activeEvent != nil && activeEvent.ChordStr != "" {
 		v.lastChord = activeEvent.ChordStr
 	}
@@ -183,7 +183,7 @@ func (v *View) lineStartSpanIndex(lineIdx int) int {
 	return start
 }
 
-func (v *View) drawProgressBar(screen *ebiten.Image, song *model.Song, posMS int64) {
+func (v *View) drawProgressBar(screen *ebiten.Image, song *songfile.Song, posMS int64) {
 	totalMS := song.TotalDurationMS()
 
 	vector.FillRect(screen, progressBarX, progressBarY, progressBarW, progressBarH, ColorProgressTrack, false)

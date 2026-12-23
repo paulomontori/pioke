@@ -8,7 +8,7 @@ import (
 	"strconv"
 	"strings"
 
-	"pioke/pkg/model"
+	"pioke/pkg/songfile"
 	"pioke/pkg/synth"
 )
 
@@ -25,7 +25,7 @@ type scoreNote struct {
 	lyrics     []mxLyric
 	tieStop    bool
 
-	program, velocity, drum int // ver model.Syllable
+	program, velocity, drum int // ver songfile.Syllable
 	ornaments               ornaments
 }
 
@@ -77,7 +77,7 @@ func (m *scoreMeasure) chordAt(at float64) string {
 }
 
 // buildTimeline preenche os metadados musicais e a timeline de s a partir da partitura.
-func buildTimeline(s *model.Song, doc mxScorePartwise) {
+func buildTimeline(s *songfile.Song, doc mxScorePartwise) {
 	measures := readMeasures(s, doc)
 
 	marks := make([]jumpMarks, len(measures))
@@ -103,7 +103,7 @@ func buildTimeline(s *model.Song, doc mxScorePartwise) {
 }
 
 // readMeasures lê todas as partes, na ordem do documento.
-func readMeasures(s *model.Song, doc mxScorePartwise) []*scoreMeasure {
+func readMeasures(s *songfile.Song, doc mxScorePartwise) []*scoreMeasure {
 	var measures []*scoreMeasure
 	dynamics := map[string]*partDynamics{}
 	fifths := map[int]int{} // mudanças de armadura, por compasso
@@ -423,7 +423,7 @@ func addChordAccompaniment(measures []*scoreMeasure) {
 
 // timelineBuilder monta a timeline compasso a compasso, na ordem de execução.
 type timelineBuilder struct {
-	song   *model.Song
+	song   *songfile.Song
 	melody string
 	nowMS  float64
 
@@ -466,7 +466,7 @@ func (b *timelineBuilder) add(m *scoreMeasure, visit int) {
 	if len(m.harmonies) > 0 && (chord == "" || m.harmonies[0].at < 1e-6) {
 		chord = m.harmonies[0].chord
 	}
-	b.song.Timeline = append(b.song.Timeline, model.TimelineEvent{
+	b.song.Timeline = append(b.song.Timeline, songfile.TimelineEvent{
 		TimeMS:     eventStart,
 		DurationMS: int64(math.Round(b.nowMS)) - eventStart,
 		ChordStr:   chord,
@@ -482,7 +482,7 @@ func (b *timelineBuilder) add(m *scoreMeasure, visit int) {
 	for _, n := range notes {
 		start, end := abs(n.start), abs(n.start+n.dur)
 		if n.drum > 0 {
-			event.Accompaniment = append(event.Accompaniment, model.Syllable{OffsetMS: start - eventStart, DurationMS: max(end-start, 1), Drum: n.drum, Velocity: n.velocity})
+			event.Accompaniment = append(event.Accompaniment, songfile.Syllable{OffsetMS: start - eventStart, DurationMS: max(end-start, 1), Drum: n.drum, Velocity: n.velocity})
 			continue
 		}
 		if n.voice == b.melody && n.start > melodyStart+1e-6 {
@@ -499,7 +499,7 @@ func (b *timelineBuilder) add(m *scoreMeasure, visit int) {
 			ref.endMS = end
 			continue
 		}
-		event.Accompaniment = append(event.Accompaniment, model.Syllable{OffsetMS: start - eventStart, DurationMS: end - start, Pitch: n.name, Program: n.program, Velocity: n.velocity})
+		event.Accompaniment = append(event.Accompaniment, songfile.Syllable{OffsetMS: start - eventStart, DurationMS: end - start, Pitch: n.name, Program: n.program, Velocity: n.velocity})
 		b.tied[key] = &accompanimentRef{ei, len(event.Accompaniment) - 1, end}
 	}
 
@@ -529,7 +529,7 @@ func (b *timelineBuilder) addMelody(ei int, n scoreNote, start, end int64, visit
 			prev.Text += " "
 		}
 	}
-	event.Syllables = append(event.Syllables, model.Syllable{
+	event.Syllables = append(event.Syllables, songfile.Syllable{
 		Text:       text,
 		OffsetMS:   start - event.TimeMS,
 		DurationMS: end - start,

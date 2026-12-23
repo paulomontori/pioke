@@ -3,7 +3,7 @@ package gui
 import (
 	"strings"
 
-	"pioke/pkg/model"
+	"pioke/pkg/songfile"
 )
 
 // lyricSpan é um trecho de letra (uma sílaba, ou uma palavra/evento inteiro quando a música não
@@ -21,7 +21,7 @@ type lyricSpan struct {
 // (songs/evidencias.json) — por isso a tela de karaokê não confia nas fronteiras de TimelineEvent
 // como fronteiras de linha visual: aqui só produzimos o fluxo de spans; a quebra em linhas de tela
 // é feita depois, por largura de texto (ver wrapSpansIntoLines).
-func buildLyricSpans(s *model.Song) []lyricSpan {
+func buildLyricSpans(s *songfile.Song) []lyricSpan {
 	if s == nil {
 		return nil
 	}
@@ -42,7 +42,7 @@ func buildLyricSpans(s *model.Song) []lyricSpan {
 				start := ev.TimeMS + syl.OffsetMS
 				dur := syl.DurationMS
 				if dur <= 0 {
-					dur = model.DefaultEventDurationMS
+					dur = songfile.DefaultEventDurationMS
 				}
 				spans = append(spans, lyricSpan{Text: syl.Text, StartMS: start, EndMS: start + dur})
 			}
@@ -54,7 +54,7 @@ func buildLyricSpans(s *model.Song) []lyricSpan {
 		}
 		dur := ev.DurationMS
 		if dur <= 0 {
-			dur = model.DefaultEventDurationMS
+			dur = songfile.DefaultEventDurationMS
 		}
 		start, end := ev.TimeMS, ev.TimeMS+dur
 

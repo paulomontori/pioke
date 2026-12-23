@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"pioke/pkg/model"
+	"pioke/pkg/songfile"
 )
 
 // Re-exporta ou mapeia os estados definidos em model para conveniência
@@ -23,7 +24,7 @@ const tickInterval = 10 * time.Millisecond
 // O canal de Events permanece aberto durante uma pausa e só é fechado quando a reprodução termina
 // (Stop ou fim da música). Tocar de novo depois disso abre um canal novo: chame Events outra vez.
 type Engine struct {
-	song *model.Song
+	song *songfile.Song
 
 	mu         sync.Mutex
 	state      model.PlaybackState
@@ -92,7 +93,7 @@ func (e *Engine) syncToClockLocked() {
 }
 
 // NewEngine cria uma nova instância de Engine para a música informada
-func NewEngine(s *model.Song) *Engine {
+func NewEngine(s *songfile.Song) *Engine {
 	return &Engine{
 		song:       s,
 		state:      model.STOPPED,
@@ -268,7 +269,7 @@ func (e *Engine) run(events chan<- model.PlaybackEvent, stop <-chan struct{}, do
 // activeEventAt retorna o evento que está soando em pos, ou nil. Um evento permanece ativo durante
 // toda a sua duração, e não só no tick em que começou, para que consumidores não confundam "nenhum
 // evento novo" com "nada tocando".
-func (e *Engine) activeEventAt(pos int64) *model.TimelineEvent {
+func (e *Engine) activeEventAt(pos int64) *songfile.TimelineEvent {
 	if e.song == nil {
 		return nil
 	}

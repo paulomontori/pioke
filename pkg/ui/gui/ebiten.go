@@ -6,14 +6,14 @@ import (
 	"time"
 
 	"github.com/hajimehoshi/ebiten/v2"
-	"pioke/pkg/model"
+	"pioke/pkg/songfile"
 	"pioke/pkg/ui"
 )
 
 type GUIRenderer struct {
 	mu          sync.Mutex
-	song        *model.Song
-	activeEvent *model.TimelineEvent
+	song        *songfile.Song
+	activeEvent *songfile.TimelineEvent
 	positionMS  int64
 	paused      bool
 	countdown   int
@@ -41,7 +41,7 @@ func (g *GUIRenderer) Init() error {
 	return nil
 }
 
-func (g *GUIRenderer) DisplayHeader(s *model.Song) {
+func (g *GUIRenderer) DisplayHeader(s *songfile.Song) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	g.song = s

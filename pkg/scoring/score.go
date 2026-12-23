@@ -4,7 +4,7 @@ import (
 	"math"
 	"sort"
 
-	"pioke/pkg/model"
+	"pioke/pkg/songfile"
 )
 
 const (
@@ -62,7 +62,7 @@ type Result struct {
 //
 // playbackPCM é o áudio que tocou durante a gravação (PCM estéreo 16-bit), usado para perceber quando
 // o microfone captou só a caixa de som. Pode ser nil, se não for conhecido.
-func Score(song *model.Song, recordingPCM []byte, sampleRate int, playbackOffsetMS int64, preset ScoringPreset, playbackPCM []byte) Result {
+func Score(song *songfile.Song, recordingPCM []byte, sampleRate int, playbackOffsetMS int64, preset ScoringPreset, playbackPCM []byte) Result {
 	notes := ExtractReferenceNotes(song)
 	cfg := DefaultAnalysisConfig(sampleRate)
 	recording := DecodePCM16Mono(recordingPCM)

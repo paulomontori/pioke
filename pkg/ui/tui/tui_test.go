@@ -7,12 +7,13 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 
 	"pioke/pkg/model"
+	"pioke/pkg/songfile"
 )
 
 func TestSpaceTogglesPause(t *testing.T) {
 	calls := 0
 	m := NewModel()
-	m.Song = &model.Song{Title: "T"}
+	m.Song = &songfile.Song{Title: "T"}
 	m.togglePause = func() { calls++ }
 
 	_, cmd := m.Update(tea.KeyMsg{Type: tea.KeySpace, Runes: []rune{' '}})

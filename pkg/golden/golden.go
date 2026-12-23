@@ -51,8 +51,7 @@ func Lyric(songPath, text string) string {
 // Check compara got com o retrato de songPath no pacote em teste.
 func Check(t testing.TB, songPath, got string) {
 	t.Helper()
-	name := filepath.Base(filepath.Dir(songPath)) + "_" + filepath.Base(songPath) + ".txt"
-	path := filepath.Join("testdata", "golden", name)
+	path := snapshotPath(songPath)
 	if os.Getenv(updateEnv) != "" {
 		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 			t.Fatal(err)
@@ -60,8 +59,19 @@ func Check(t testing.TB, songPath, got string) {
 		if err := os.WriteFile(path, []byte(got), 0o644); err != nil {
 			t.Fatal(err)
 		}
-		return
 	}
+	Compare(t, songPath, got)
+}
+
+func snapshotPath(songPath string) string {
+	name := filepath.Base(filepath.Dir(songPath)) + "_" + filepath.Base(songPath) + ".txt"
+	return filepath.Join("testdata", "golden", name)
+}
+
+// Compare é Check sem a opção de atualizar o retrato: para conferir um segundo caminho contra ele.
+func Compare(t testing.TB, songPath, got string) {
+	t.Helper()
+	path := snapshotPath(songPath)
 	data, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatalf("retrato ausente (rode com %s=1 para criar): %v", updateEnv, err)

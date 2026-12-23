@@ -6,13 +6,13 @@ import (
 	"strings"
 	"testing"
 
-	"pioke/pkg/model"
 	"pioke/pkg/scoring"
+	"pioke/pkg/songfile"
 	"pioke/pkg/synth"
 )
 
 // loadScore monta uma partitura com os compassos informados (1 tempo = 1 segundo) e a carrega.
-func loadScore(t *testing.T, measures ...string) *model.Song {
+func loadScore(t *testing.T, measures ...string) *songfile.Song {
 	t.Helper()
 	xml := `<score-partwise><work><work-title>T</work-title></work>
 <part-list><score-part id="P1"><part-name>Voice</part-name></score-part></part-list><part id="P1">

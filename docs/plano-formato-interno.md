@@ -1,6 +1,6 @@
 # Plano: formato interno do PioKe e leitura de .kar
 
-> **Status: em desenvolvimento.** Etapa 1 pronta. As decisões tomadas estão no fim.
+> **Status: em desenvolvimento.** Etapas 1 e 2 prontas. As decisões tomadas estão no fim.
 
 ## Objetivo
 
@@ -34,7 +34,7 @@ Já existe um tipo comum, `model.Song`: o parser de MusicXML o preenche, e som, 
 
 ## Tipo 1: `model.Karaoke` (novo)
 
-Fica em `pkg/model/karaoke.go`.
+Fica em `pkg/model/karaoke.go`, que é a referência se este documento divergir.
 
 ```go
 // Karaoke é a música pronta para tocar, cantar e avaliar, igual para qualquer formato de origem.
@@ -43,14 +43,17 @@ type Karaoke struct {
 	Title, Artist string
 	Key           string // ex: "Am"; vazio se desconhecido
 	TimeSig       string // ex: "3/4"; vazio se desconhecido
-	DurationMS    int64  // fim do último som, letra ou cifra
+	DurationMS    int64  // onde a música acaba; cobre todo o resto
 
-	Tempos   []Tempo    // em ordem; o primeiro vale desde 0
-	Melody   []Note     // o que se canta; vazia = a música não vale nota
-	Lyrics   []Syllable // a letra, com ou sem melodia
-	Chords   []Chord
-	Sections []Section // marcadores como "[INTRO]"
-	Tracks   []Track   // o acompanhamento
+	Tempos []Tempo // em ordem; o primeiro vale desde 0. Vazio se desconhecido
+	Melody []Note  // o que se canta; vazia = a música não vale nota
+	// MelodyProgram é o instrumento General MIDI (1 a 128) que toca a melodia numa música sem letra;
+	// 0 = não informado.
+	MelodyProgram int
+	Lyrics        []Syllable // a letra, com ou sem melodia
+	Chords        []Chord
+	Sections      []Section // trechos marcados, como a introdução
+	Tracks        []Track   // o acompanhamento
 }
 
 type Tempo struct {
@@ -84,18 +87,18 @@ const (
 type Chord struct {
 	StartMS, DurationMS int64
 	Name                string // ex: "D7/F#"
-	Sounds              bool   // toca mesmo com a melodia guia ligada (ver "Regras")
+	Sounds              bool   // toca mesmo com a melodia guia ligada: não há outro som no trecho
 }
 
 type Section struct {
 	StartMS, DurationMS int64
-	Name                string // sem os colchetes
+	Name                string // como aparece na tela, ex: "[INTRO]"
 }
 
 // Track é uma linha do acompanhamento, com um só instrumento por vez.
 type Track struct {
 	Name     string
-	Program  int // General MIDI, 1 a 128, no início da faixa
+	Program  int // General MIDI, 1 a 128, no início da faixa; 0 em Drums
 	Drums    bool
 	Notes    []Note    // em ordem de início
 	Controls []Control // em ordem; só o timbre "real" usa
@@ -121,7 +124,7 @@ const (
 )
 ```
 
-`model.Syllable` já existe com outro formato. Para os dois conviverem durante a migração, os tipos de arquivo atuais (`Syllable`, `ChordEvent` etc.) vão antes para `pkg/songfile`, junto de `Song`.
+Os tipos dos arquivos JSON/YAML (`Song`, `Syllable`, `ChordEvent` etc.) ficam em `pkg/songfile`.
 
 ### Regras
 
@@ -241,6 +244,7 @@ Se nenhuma faixa passar do mínimo, a música toca e mostra a letra, mas **não 
 * `"[INTRO]"` vira `Section`, e repetições seguidas viram uma só.
 * `accompaniment` vira `Tracks`, uma por instrumento.
 * `tied` une as notas.
+* O que está fora das regras é acertado: itens fora de ordem são ordenados, notas sem duração ou sem altura conhecida saem, e uma nota da melodia acaba onde a seguinte começa.
 
 ## O que muda em cada pacote
 
@@ -264,7 +268,7 @@ Se nenhuma faixa passar do mínimo, a música toca e mostra a letra, mas **não 
 Cada etapa é um PR com os testes passando. As etapas 1 a 4 não mudam o que a pessoa ouve, fora o que está indicado.
 
 1. **Rede de segurança.** Para cada música de `songs/` e `examples/`, guardar um retrato das notas que vão ao sintetizador, das notas de referência e da letra com seus tempos. As etapas seguintes comparam com ele. **Pronta:** `pkg/golden` e os testes `TestGolden*`; `PIOKE_UPDATE_GOLDEN=1` aceita uma mudança intencional.
-2. **Tipo novo.** Mover `Song` para `pkg/songfile`, criar `Karaoke`, `Validate` e `fromSong`. O MusicXML passa por `fromSong` provisoriamente.
+2. **Tipo novo.** Mover `Song` para `pkg/songfile`, criar `Karaoke`, `Validate` e `fromSong`. O MusicXML passa por `fromSong` provisoriamente. **Pronta:** `parser.FromSong`; os testes `*Karaoke*` conferem que melodia, letra, cifras e acompanhamento das músicas do repositório saem iguais pelos dois tipos.
 3. **Consumidores.** Migrar `scoring`, `synth`, `playback`, `engine` e `ui` para `Karaoke`.
 4. **MusicXML direto.** `timelineBuilder` monta `Karaoke`. Diferença esperada: todos os acordes do compasso aparecem na tela.
 5. **Leitor de MIDI.** `pkg/smf`, com testes de arquivo corrompido e *fuzzing*.

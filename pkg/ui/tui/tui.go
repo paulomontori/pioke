@@ -7,12 +7,13 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"pioke/pkg/model"
 	"pioke/pkg/song"
+	"pioke/pkg/songfile"
 	"pioke/pkg/ui"
 )
 
 // Model representa o estado do Bubble Tea para a interface do terminal
 type Model struct {
-	Song       *model.Song
+	Song       *songfile.Song
 	Event      model.PlaybackEvent
 	LastLyric  string
 	LastChord  string
@@ -143,11 +144,11 @@ func (t *TerminalUI) Init() error {
 	return nil
 }
 
-func (t *TerminalUI) DisplayHeader(s *model.Song) {
+func (t *TerminalUI) DisplayHeader(s *songfile.Song) {
 	t.model.Song = s
 	if t.program != nil {
 		t.program.Send(EventMsg{PlaybackEvent: model.PlaybackEvent{
-			ActiveEvent: &model.TimelineEvent{},
+			ActiveEvent: &songfile.TimelineEvent{},
 		}})
 	}
 }
@@ -177,7 +178,7 @@ func (t *TerminalUI) OnTogglePause(toggle func()) {
 	t.model.togglePause = toggle
 }
 
-func (t *TerminalUI) SetSong(s *model.Song) {
+func (t *TerminalUI) SetSong(s *songfile.Song) {
 	t.model.Song = s
 }
 

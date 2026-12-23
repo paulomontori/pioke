@@ -3,7 +3,7 @@ package synth
 import (
 	"math/rand"
 
-	"pioke/pkg/model"
+	"pioke/pkg/songfile"
 )
 
 // KarplusStrongDecay controla o quão rápido a corda "morre" depois de dedilhada: mais perto de
@@ -94,6 +94,6 @@ func addSequenceKS(out []float32, segments []Segment, gain float64) {
 
 // RenderSongKS espelha RenderSong, mas usando RenderSequenceKS (Karplus-Strong) para sintetizar
 // tanto a melodia quanto o acompanhamento.
-func RenderSongKS(s *model.Song) []byte {
+func RenderSongKS(s *songfile.Song) []byte {
 	return renderSong(s, addSequenceKS, 1)
 }

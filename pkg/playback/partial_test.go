@@ -5,16 +5,16 @@ import (
 	"math"
 	"testing"
 
-	"pioke/pkg/model"
 	"pioke/pkg/scoring"
+	"pioke/pkg/songfile"
 	"pioke/pkg/synth"
 )
 
 // Quem canta bem e para no meio não pode perder pontos pelo que não chegou a tocar.
 func TestPartialScoreIgnoresTheRest(t *testing.T) {
-	s := &model.Song{}
+	s := &songfile.Song{}
 	for i := range 8 {
-		s.Timeline = append(s.Timeline, model.TimelineEvent{TimeMS: int64(i) * 1000, DurationMS: 1000, Syllables: []model.Syllable{
+		s.Timeline = append(s.Timeline, songfile.TimelineEvent{TimeMS: int64(i) * 1000, DurationMS: 1000, Syllables: []songfile.Syllable{
 			{Text: "la ", DurationMS: 900, Pitch: []string{"A4", "C5"}[i%2]},
 		}})
 	}
@@ -44,7 +44,7 @@ func TestPartialScoreIgnoresTheRest(t *testing.T) {
 }
 
 func TestSongsWithoutLyricsAreNotScored(t *testing.T) {
-	s := &model.Song{Title: "Instrumental", Timeline: []model.TimelineEvent{{DurationMS: 200, Lyric: "[SOLO]", Syllables: []model.Syllable{{DurationMS: 200, Pitch: "C4"}}}}}
+	s := &songfile.Song{Title: "Instrumental", Timeline: []songfile.TimelineEvent{{DurationMS: 200, Lyric: "[SOLO]", Syllables: []songfile.Syllable{{DurationMS: 200, Pitch: "C4"}}}}}
 	session := Start(s, &fakeRenderer{}, nil, Options{})
 	<-session.Done()
 	session.Stop()

@@ -8,7 +8,7 @@ import (
 
 	"github.com/sinshu/go-meltysynth/meltysynth"
 
-	"pioke/pkg/model"
+	"pioke/pkg/songfile"
 	"pioke/pkg/soundfont"
 )
 
@@ -45,7 +45,7 @@ type realNote struct {
 
 // renderReal sintetiza a música com amostras de instrumentos gravados, cada parte com o instrumento
 // que a partitura pede. Sem guide, a melodia não toca.
-func renderReal(s *model.Song, guide bool) ([]byte, error) {
+func renderReal(s *songfile.Song, guide bool) ([]byte, error) {
 	if guide {
 		return renderRealMix(s, 1)
 	}
@@ -53,7 +53,7 @@ func renderReal(s *model.Song, guide bool) ([]byte, error) {
 }
 
 // renderRealMix é renderReal com o volume da melodia guia, de 0 (sem guia) a 1.
-func renderRealMix(s *model.Song, guideGain float64) ([]byte, error) {
+func renderRealMix(s *songfile.Song, guideGain float64) ([]byte, error) {
 	guide := guideGain > 0
 	font, complete, err := soundfont.Font()
 	if err != nil {
@@ -187,7 +187,7 @@ func scheduleEvents(syn *meltysynth.Synthesizer, notes []realNote, guideGain flo
 
 // melodyNotes converte a melodia, com os mesmos tempos usados pelos outros timbres. Numa música sem
 // letra ela toca com o instrumento da partitura.
-func melodyNotes(s *model.Song) []realNote {
+func melodyNotes(s *songfile.Song) []realNote {
 	program := guideProgram
 	hasLyrics := false
 	written := 0
@@ -230,7 +230,7 @@ func segmentNotes(segments []Segment, program int) []realNote {
 	return notes
 }
 
-func accompanimentNotes(s *model.Song) []realNote {
+func accompanimentNotes(s *songfile.Song) []realNote {
 	var notes []realNote
 	for i := range s.Timeline {
 		ev := &s.Timeline[i]

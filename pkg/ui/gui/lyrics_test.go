@@ -4,16 +4,16 @@ import (
 	"reflect"
 	"testing"
 
-	"pioke/pkg/model"
+	"pioke/pkg/songfile"
 )
 
 func TestBuildLyricSpansExpandsSyllables(t *testing.T) {
-	s := &model.Song{
-		Timeline: []model.TimelineEvent{
+	s := &songfile.Song{
+		Timeline: []songfile.TimelineEvent{
 			{
 				TimeMS: 1000,
 				Lyric:  "Parabéns pra você",
-				Syllables: []model.Syllable{
+				Syllables: []songfile.Syllable{
 					{Text: "Pa", OffsetMS: 0, DurationMS: 300},
 					{Text: "ra", OffsetMS: 300, DurationMS: 300},
 					{Text: "béns ", OffsetMS: 600, DurationMS: 600},
@@ -39,18 +39,18 @@ func TestBuildLyricSpansExpandsSyllables(t *testing.T) {
 // vezes no fim de uma frase (aí o próprio parser, pkg/parser/musicxml.go, já embute o espaço no
 // texto da sílaba) — só ele tem a informação (<syllabic>) pra saber qual dos dois é o caso.
 func TestBuildLyricSpansNeverInsertsSpaceAtEventBoundary(t *testing.T) {
-	s := &model.Song{
-		Timeline: []model.TimelineEvent{
+	s := &songfile.Song{
+		Timeline: []songfile.TimelineEvent{
 			{
 				TimeMS: 0,
-				Syllables: []model.Syllable{
+				Syllables: []songfile.Syllable{
 					{Text: "vo", OffsetMS: 0, DurationMS: 600},
 					{Text: "cê", OffsetMS: 600, DurationMS: 1200}, // sem espaço: continua no próximo evento
 				},
 			},
 			{
 				TimeMS: 3600,
-				Syllables: []model.Syllable{
+				Syllables: []songfile.Syllable{
 					{Text: "nes", OffsetMS: 0, DurationMS: 300}, // meio de palavra: "vocênes", sem espaço
 				},
 			},
@@ -67,18 +67,18 @@ func TestBuildLyricSpansNeverInsertsSpaceAtEventBoundary(t *testing.T) {
 // início de frase, e como os arquivos YAML/JSON hand-authored já faziam), esse espaço deve
 // aparecer normalmente na concatenação.
 func TestBuildLyricSpansRespectsEmbeddedSpace(t *testing.T) {
-	s := &model.Song{
-		Timeline: []model.TimelineEvent{
+	s := &songfile.Song{
+		Timeline: []songfile.TimelineEvent{
 			{
 				TimeMS: 0,
-				Syllables: []model.Syllable{
+				Syllables: []songfile.Syllable{
 					{Text: "vo", OffsetMS: 0, DurationMS: 600},
 					{Text: "cê ", OffsetMS: 600, DurationMS: 1200}, // espaço já embutido: fim de frase
 				},
 			},
 			{
 				TimeMS: 3600,
-				Syllables: []model.Syllable{
+				Syllables: []songfile.Syllable{
 					{Text: "Nes", OffsetMS: 0, DurationMS: 300},
 				},
 			},
@@ -92,8 +92,8 @@ func TestBuildLyricSpansRespectsEmbeddedSpace(t *testing.T) {
 }
 
 func TestBuildLyricSpansMergesRepeatedSectionMarkers(t *testing.T) {
-	s := &model.Song{
-		Timeline: []model.TimelineEvent{
+	s := &songfile.Song{
+		Timeline: []songfile.TimelineEvent{
 			{TimeMS: 0, DurationMS: 297, Lyric: "[INTRO]"},
 			{TimeMS: 297, DurationMS: 297, Lyric: "[INTRO]"},
 			{TimeMS: 594, DurationMS: 297, Lyric: "[INTRO]"},
@@ -117,8 +117,8 @@ func TestBuildLyricSpansMergesRepeatedSectionMarkers(t *testing.T) {
 }
 
 func TestBuildLyricSpansFallsBackToWholeEvent(t *testing.T) {
-	s := &model.Song{
-		Timeline: []model.TimelineEvent{
+	s := &songfile.Song{
+		Timeline: []songfile.TimelineEvent{
 			{TimeMS: 297, DurationMS: 297, Lyric: "Quan"},
 			{TimeMS: 594, Lyric: "sem duracao"}, // DurationMS <= 0 -> fallback
 			{TimeMS: 900, Lyric: ""},            // sem letra -> ignorado
@@ -128,7 +128,7 @@ func TestBuildLyricSpansFallsBackToWholeEvent(t *testing.T) {
 	got := buildLyricSpans(s)
 	want := []lyricSpan{
 		{Text: "Quan", StartMS: 297, EndMS: 594},
-		{Text: "sem duracao", StartMS: 594, EndMS: 594 + model.DefaultEventDurationMS},
+		{Text: "sem duracao", StartMS: 594, EndMS: 594 + songfile.DefaultEventDurationMS},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("got %+v, want %+v", got, want)

@@ -4,22 +4,22 @@ import (
 	"cmp"
 	"slices"
 
-	"pioke/pkg/model"
+	"pioke/pkg/songfile"
 )
 
 // RenderSong sintetiza a timeline completa de uma música em um único buffer PCM estéreo 16-bit,
 // combinando a melodia (Syllables) e o acompanhamento (Accompaniment). Cada linha é sintetizada
 // separadamente, para manter a fase contínua entre notas vizinhas da mesma linha, e depois somada.
-func RenderSong(s *model.Song) []byte { return renderSong(s, addSequence, 1) }
+func RenderSong(s *songfile.Song) []byte { return renderSong(s, addSequence, 1) }
 
-func renderSong(s *model.Song, render sequenceRenderer, guideGain float64) []byte {
+func renderSong(s *songfile.Song, render sequenceRenderer, guideGain float64) []byte {
 	return mix(render, BuildSegments(s), guideGain, buildAccompanimentTracks(s), accompanimentGain, 0)
 }
 
 // RenderBackingWithTimbre sintetiza a música sem a melodia guia, para quem canta com caixa de som e
 // grava: o microfone captaria o guia e ele contaria como canto. Toca as vozes de acompanhamento ou,
 // se a música não tiver nenhuma, os acordes. O áudio tem sempre a duração da música.
-func RenderBackingWithTimbre(s *model.Song, timbre Timbre) []byte {
+func RenderBackingWithTimbre(s *songfile.Song, timbre Timbre) []byte {
 	if timbre == TimbreReal {
 		if pcm, err := renderReal(s, false); err == nil {
 			return pcm
@@ -37,7 +37,7 @@ func RenderBackingWithTimbre(s *model.Song, timbre Timbre) []byte {
 }
 
 // buildChordSegments produz uma linha só com o acorde de cada evento.
-func buildChordSegments(s *model.Song) []Segment {
+func buildChordSegments(s *songfile.Song) []Segment {
 	var segs []Segment
 	var cursorMS int64
 	for i := range s.Timeline {
@@ -60,7 +60,7 @@ func buildChordSegments(s *model.Song) []Segment {
 // quando a sílaba não tem pitch) em uma sequência plana de segmentos de áudio, preenchendo
 // silêncio nos intervalos entre eventos e entre sílabas. É determinística — não depende de
 // temporização de reprodução em tempo real.
-func BuildSegments(s *model.Song) []Segment {
+func BuildSegments(s *songfile.Song) []Segment {
 	var segs []Segment
 	var cursorMS int64
 
@@ -142,7 +142,7 @@ type accompanimentNote struct {
 // Uma linha só comporta uma nota por vez, e a partitura pode ter várias vozes de acompanhamento
 // soando juntas. Por isso cada nota vai para a primeira linha que já estiver livre no instante em
 // que ela começa, abrindo outra quando todas estão ocupadas.
-func buildAccompanimentTracks(s *model.Song) [][]Segment {
+func buildAccompanimentTracks(s *songfile.Song) [][]Segment {
 	var notes []accompanimentNote
 	for i := range s.Timeline {
 		event := &s.Timeline[i]
@@ -202,7 +202,7 @@ nextNote:
 	return out
 }
 
-func chordOf(ev *model.TimelineEvent) string {
+func chordOf(ev *songfile.TimelineEvent) string {
 	if ev == nil {
 		return ""
 	}

@@ -3,13 +3,13 @@ package gui
 import (
 	"testing"
 
-	"pioke/pkg/model"
+	"pioke/pkg/songfile"
 	"pioke/pkg/ui"
 )
 
 func TestGUIRendererState(t *testing.T) {
 	gui := NewGUIRenderer()
-	song := &model.Song{
+	song := &songfile.Song{
 		Title:  "GUI Test Song",
 		Artist: "GUI Test Artist",
 	}
@@ -21,7 +21,7 @@ func TestGUIRendererState(t *testing.T) {
 
 	event := ui.PlaybackEvent{
 		Song: song,
-		Current: &model.TimelineEvent{
+		Current: &songfile.TimelineEvent{
 			ChordStr: "C",
 			Lyric:    "Test Lyric",
 		},
