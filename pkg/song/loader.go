@@ -17,6 +17,9 @@ var readers = map[string]func(path string) (*model.Karaoke, error){
 	".musicxml": parser.ParseMusicXML,
 	".xml":      parser.ParseMusicXML,
 	".mxl":      parser.ParseMXL,
+	".kar":      parser.ParseKar,
+	".mid":      parser.ParseKar,
+	".midi":     parser.ParseKar,
 }
 
 func parseSongFile(path string) (*model.Karaoke, error) {
