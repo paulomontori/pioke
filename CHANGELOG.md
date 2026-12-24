@@ -2,7 +2,9 @@
 
 O que mudou em cada versão do PioKe. O histórico completo está nos [commits](https://github.com/paulomontori/pioke/commits/main).
 
-## Próxima versão
+## v0.1.0-beta.3 (2026-12-24)
+
+A plateia participa pelo celular.
 
 - Pedidos pelo celular: um QR code no canto da tela abre uma página, na rede local, para buscar músicas, entrar na fila e mandar emojis para a tela. A próxima da fila começa sozinha. Dá para desligar em "Celulares".
 
