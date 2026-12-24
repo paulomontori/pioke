@@ -88,6 +88,53 @@ func TestTunesToTheMelody(t *testing.T) {
 	}
 }
 
+// spectrum mede uma voz na nota midi: quanto a voz está acima da sujeira entre os harmônicos, em dB, e o centro
+// do timbre, em Hz.
+func spectrum(x []float32, stride int, midi float64) (clean, center float64) {
+	x = x[len(x)/3:]
+	n := len(x) / stride
+	power := func(hz float64) float64 {
+		var re, im float64
+		for i := range n {
+			sin, cos := math.Sincos(2 * math.Pi * hz * float64(i) / rate)
+			w := float64(x[i*stride]) * (0.5 - 0.5*math.Cos(2*math.Pi*float64(i)/float64(n)))
+			re, im = re+w*cos, im+w*sin
+		}
+		return re*re + im*im
+	}
+	f0 := 440 * math.Exp2((midi-69)/12)
+	var voice, dirt float64
+	for h := 1.0; h*f0 < 2500; h++ {
+		p := power(h * f0)
+		voice += p
+		center += p * h * f0
+		for _, off := range []float64{0.3, 0.5, 0.7} {
+			dirt += power((h+off)*f0) / 3
+		}
+	}
+	return 10 * math.Log10(voice/dirt), center / voice
+}
+
+// A afinação não pode estalar, o que suja o espectro entre os harmônicos, nem mover as ressonâncias, o que deixa
+// a voz anasalada.
+func TestTuningKeepsTheVoiceNatural(t *testing.T) {
+	still := func(midi float64) func(float64) float64 { return func(float64) float64 { return midi } }
+	_, natural := spectrum(sing(1.5, 0.3, still(60)), 1, 60)
+	for _, sung := range []float64{57, 58.7, 60.4, 61.8, 63.2} {
+		p := NewProcessor(rate, NewControls())
+		p.SetEffect(Autotune)
+		dry := *p.effect.Load()
+		dry.reverb = 0
+		p.effect.Store(&dry)
+		p.nasal, p.air = biquad{b0: 1}, biquad{b0: 1}
+		p.SetTarget(Target{Notes: []int{60}})
+		clean, center := spectrum(process(p, sing(1.5, 0.3, still(sung))), 2, 60)
+		if clean < 35 || math.Abs(center/natural-1) > 0.08 {
+			t.Errorf("cantando %.1f: %.0f dB acima da sujeira, timbre em %.0f Hz (o natural é %.0f)", sung, clean, center, natural)
+		}
+	}
+}
+
 func TestReverbKeepsThePitch(t *testing.T) {
 	p := NewProcessor(rate, NewControls())
 	p.SetTarget(Target{Notes: []int{60}})

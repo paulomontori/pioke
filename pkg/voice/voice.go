@@ -41,10 +41,10 @@ type recipe struct {
 
 var recipes = map[Effect]recipe{
 	Off:      {},
-	Reverb:   {reverb: 0.30},
-	Chorus:   {reverb: 0.16, chorus: 0.55},
-	Tuned:    {reverb: 0.24, chorus: 0.22, tune: true, glideMS: 35, reach: 4},
-	Autotune: {reverb: 0.18, chorus: 0.12, tune: true, glideMS: 2, reach: 6},
+	Reverb:   {reverb: 0.34},
+	Chorus:   {reverb: 0.18, chorus: 0.42},
+	Tuned:    {reverb: 0.28, chorus: 0.12, tune: true, glideMS: 45, reach: 4},
+	Autotune: {reverb: 0.22, tune: true, glideMS: 6, reach: 6},
 }
 
 // Target é para onde a afinação leva a voz.
@@ -83,12 +83,13 @@ func (c *Controls) SetTarget(t Target) { c.target.Store(&t) }
 type Processor struct {
 	*Controls
 
-	lowCut, presence biquad
-	level            leveler
-	pitch            *pitchTracker
-	shift            *shifter
-	chorus           *chorus
-	reverb           *reverb
+	lowCut, nasal, air biquad
+	level              leveler
+	pitch              *pitchTracker
+	shift              *shifter
+	chorus             *chorus
+	reverb             *reverb
+	limiter            limiter
 
 	since          int     // amostras desde a última medida de afinação
 	cents          float64 // correção em uso
@@ -98,6 +99,7 @@ type Processor struct {
 	glide          float64
 	rate           float64
 	gain           float64 // volume suavizado
+	wetTune        float64 // quanto da voz passa pela afinação
 	wetRev, wetCho float64
 }
 
@@ -106,13 +108,15 @@ func NewProcessor(sampleRate int, controls *Controls) *Processor {
 	return &Processor{
 		Controls: controls,
 		rate:     rate,
-		lowCut:   highPass(rate, 90),
-		presence: highShelf(rate, 3500, 3),
+		lowCut:   highPass(rate, 70),
+		nasal:    peak(rate, 1100, 0.8, -2),
+		air:      highShelf(rate, 7000, 1),
 		level:    newLeveler(rate),
 		pitch:    newPitchTracker(rate),
 		shift:    newShifter(rate),
 		chorus:   newChorus(rate),
 		reverb:   newReverb(rate),
+		limiter:  newLimiter(rate),
 		lastNote: math.NaN(),
 	}
 }
@@ -138,7 +142,13 @@ func (p *Processor) Process(in, out []float32) {
 			p.retune(fx, target)
 		}
 		p.cents += (p.wantCents - p.cents) * p.glide
-		x = p.presence.next(p.shift.next(x, math.Exp2(p.cents/1200), p.pitch.period))
+		tuned := p.shift.next(x, math.Exp2(p.cents/1200), p.pitch.period)
+		want := 0.0
+		if fx.tune {
+			want = 1
+		}
+		p.wetTune += (want - p.wetTune) * smooth
+		x = p.air.next(p.nasal.next(x + p.wetTune*(tuned-x)))
 
 		p.gain += (volume - p.gain) * smooth
 		p.wetRev += (fx.reverb - p.wetRev) * smooth
@@ -146,8 +156,9 @@ func (p *Processor) Process(in, out []float32) {
 		chL, chR := p.chorus.next(x)
 		l, r := x+p.wetCho*chL, x+p.wetCho*chR
 		revL, revR := p.reverb.next((l + r) / 2)
-		out[2*i] = float32(limit(p.gain * (l + p.wetRev*revL)))
-		out[2*i+1] = float32(limit(p.gain * (r + p.wetRev*revR)))
+		l, r = p.gain*(l+p.wetRev*revL), p.gain*(r+p.wetRev*revR)
+		g := p.limiter.next(l, r)
+		out[2*i], out[2*i+1] = float32(limit(g*l)), float32(limit(g*r))
 	}
 }
 
@@ -161,7 +172,10 @@ func (p *Processor) retune(fx *recipe, target *Target) {
 		return
 	}
 	if !voiced {
-		return // consoantes seguem com a correção da vogal
+		if p.pitch.silent > 3 { // consoante: passa como veio
+			p.wantCents = 0
+		}
+		return
 	}
 	sung := 69 + 12*math.Log2(p.rate/p.pitch.period/440)
 	p.lastNote = nearestNote(sung, p.lastNote, fx.reach, target)
@@ -201,9 +215,9 @@ func nearestNote(sung, last, reach float64, t *Target) float64 {
 	return best
 }
 
-// limit segura os picos sem o corte seco da saturação digital.
+// limit arredonda os picos curtos demais para o limiter.
 func limit(x float64) float64 {
-	const knee = 0.7
+	const knee = 0.88
 	a := math.Abs(x)
 	if a <= knee {
 		return x

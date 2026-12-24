@@ -36,6 +36,7 @@ COMO USAR
     Esquerda, direita  tom (a música recomeça)
     - e +              velocidade (a música recomeça)
     V                  efeito na voz
+    N                  pular para a próxima da fila
   Esc            parar ou voltar
   F11            tela cheia
 
@@ -54,8 +55,8 @@ PEDIDOS PELO CELULAR
 
   Aponte a câmera do celular para o código no canto da tela. Quem está no mesmo
   Wi-Fi pode buscar músicas, entrar na fila, mandar emojis e vídeos de até
-  4 segundos e dar nota para quem canta. Quem está cantando pausa e muda o tom e
-  a velocidade pelo próprio celular. Delete tira um vídeo da tela.
+  4 segundos e dar nota para quem canta. Quem está cantando pausa, pula e muda o
+  tom e a velocidade pelo próprio celular. Delete tira um vídeo da tela.
   Na primeira vez, o Windows pergunta se o PioKe pode usar a rede: permita em
   redes privadas. Para desligar, mude "Celulares" para "Não".
 
