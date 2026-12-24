@@ -223,6 +223,10 @@ func TestKarTitles(t *testing.T) {
 		{"Cantora - Cancao", []string{"Cantora", "Canção"}, "Canção", "Cantora"},
 		{"Outro - Nome", []string{"Canção", "Cantora"}, "Canção", "Cantora"},
 		{"minha_musica", nil, "minha musica", ""},
+		// Palavras de crédito também aparecem em títulos.
+		{"Cantora - Words", []string{"Words", "Cantora"}, "Words", "Cantora"},
+		{"Cantora - Email My Heart", nil, "Email My Heart", "Cantora"},
+		{"x", []string{"Low Man's Lyric", "Cantora"}, "Low Man's Lyric", "Cantora"},
 	} {
 		var tags []smf.Event
 		for _, tag := range tc.tags {

@@ -11,7 +11,8 @@ import (
 
 var (
 	// creditRe reconhece textos @T que não são o título nem o artista: autoria, contato e quem fez o arquivo.
-	creditRe = regexp.MustCompile(`(?i)\b(lyrics?|words|written|composed|composer|productions?|sequenced?|sequence|seq|copyright|midi|karaoke|kar|prod)\b(\s*(and|&|by|-|:|\.|\)|$))|\bwords\s+music\b|\b(music|version)\s*(by\b|:)|\b(letra|música|autor(es)?)\s*:|\(c\)|©|@|www\.|https?:|e-?mail|sincronizad`)
+	// "Words" ou "Lyric" sozinhos podem ser o título, como em "Boyzone - Words".
+	creditRe = regexp.MustCompile(`(?i)\b(lyrics?|words)\s*(and\b|&|by\b|:)|\b(written|composed|composer|productions?|sequenced?|sequence|seq|copyright|midi|karaoke|kar|prod)\b(\s*(and|&|by|-|:|\.|\)|$))|\bwords\s+music\b|\b(music|version)\s*(by\b|:)|\b(letra|música|autor(es)?)\s*:|\(c\)|©|@|www\.|https?:|\be-?mail\s*:|sincronizad`)
 	// makerRe reconhece, dentro do título, quem fez o arquivo, um número de versão ou parênteses vazios.
 	makerRe = regexp.MustCompile(`(?i)\s*\((kar|seq|midi|karaoke)\b[^)]*\)|\s*\(\s*(\d{1,2}(\s*(,|e|&)\s*\d{1,2})*)?\s*\)\s*$`)
 	byRe    = regexp.MustCompile(`(?i)^(.+?)\s+by\s+(.+)$`)
