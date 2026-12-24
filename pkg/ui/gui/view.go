@@ -24,7 +24,7 @@ const (
 	currentLineY = 320
 	previewLineY = 400
 	pausedLabelY = 200
-	chordBadgeX  = screenWidth - 260
+	chordBadgeX  = qrX - chordBadgeW - 20
 	chordBadgeY  = 20
 	chordBadgeW  = 200
 	chordBadgeH  = 60
@@ -121,7 +121,7 @@ func (v *View) drawHeader(screen *ebiten.Image, song *model.Karaoke) {
 	if song.Key != "" {
 		header += "  |  Tom: " + song.Key
 	}
-	v.drawText(screen, header, v.fonts.Header, ColorHeader, sidePadding, 20, text.AlignStart)
+	v.drawText(screen, truncateToWidth(header, v.fonts.Header, chordBadgeX-sidePadding-20), v.fonts.Header, ColorHeader, sidePadding, 20, text.AlignStart)
 }
 
 func (v *View) drawChordBadge(screen *ebiten.Image, chord string) {

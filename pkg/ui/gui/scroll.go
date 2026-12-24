@@ -9,7 +9,7 @@ import (
 
 const (
 	// Barra de rolagem, na margem direita da lista, com um botão em cada ponta.
-	scrollX = screenWidth - sidePadding + 12
+	scrollX = listRight + 12
 	scrollW = 32
 
 	wheelRows = 3 // linhas por passo da roda do mouse

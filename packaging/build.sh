@@ -27,7 +27,7 @@ cp songs/*.musicxml songs/*.mxl songs/CREDITOS.md "$dir/songs/"
 
 cp packaging/LEIA-ME.txt "$dir/"
 cp LICENSE "$dir/licencas/PioKe.txt"
-cp pkg/soundfont/LICENSE-FluidR3.txt "$dir/licencas/"
+cp pkg/soundfont/LICENSE-FluidR3.txt pkg/ui/gui/assets/emoji/LICENSE-NotoEmoji.txt "$dir/licencas/"
 cp "$(go env GOROOT)/LICENSE" "$dir/licencas/Go.txt"
 go list -deps -f '{{with .Module}}{{if not .Main}}{{.Path}}|{{.Dir}}{{end}}{{end}}' . | sort -u | tr '\\' '/' |
 	while IFS='|' read -r module path; do

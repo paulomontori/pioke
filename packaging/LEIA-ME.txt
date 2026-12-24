@@ -40,6 +40,13 @@ COMO USAR
   Para ganhar nota, ligue DAR NOTA, use um microfone e, de preferência, fone de
   ouvido.
 
+PEDIDOS PELO CELULAR
+
+  Aponte a câmera do celular para o código no canto da tela. Quem está no mesmo
+  Wi-Fi pode buscar músicas, entrar na fila e mandar emojis para a tela.
+  Na primeira vez, o Windows pergunta se o PioKe pode usar a rede: permita em
+  redes privadas. Para desligar, mude "Celulares" para "Não".
+
 MÚSICAS
 
   Coloque suas músicas na pasta songs: partituras (.mxl, .musicxml ou .xml) com

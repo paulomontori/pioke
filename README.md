@@ -16,6 +16,7 @@ PioKe é uma engine de karaokê e sintetizador de acordes em tempo real, leve e 
 * **Camada de UI Desacoplada:** interface `Renderer` no pacote `pkg/ui`, com duas implementações: terminal (TUI, com Bubble Tea) e janela gráfica (GUI, com Ebitengine).
 * **Avaliação de Canto (Scoring):** com o microfone ligado, a nota aparece ao fim da música, mesmo se ela for interrompida. O detector de pitch **YIN** compara o canto com a melodia, nota a nota, em afinação, ritmo e cobertura, com 3 níveis de dificuldade (`easy`/`medium`/`hard`). Gravações salvas podem ser reavaliadas com o subcomando `score`.
 * **Tom e Velocidade Ajustáveis:** som, cifras, letra e nota acompanham a mudança.
+* **Pedidos pelo celular:** um QR code na tela abre uma página na rede local, em que a plateia busca músicas, entra na fila e manda emojis para quem está cantando.
 * **Exportação:** salva a música em MP3 ou WAV.
 * **Arquitetura Modular:** Separação limpa entre os pacotes `pkg/model`, `pkg/parser`, `pkg/engine`, `pkg/synth`, `pkg/audio`, `pkg/scoring`, `pkg/playback`, `pkg/song` e `pkg/ui`.
 
@@ -66,6 +67,7 @@ Os detalhes de cada pacote estão em [`doc.md`](doc.md).
 │   ├── golden/            # Retratos das músicas, usados pelos testes
 │   ├── model/             # Formato interno da música (Karaoke) e eventos de reprodução
 │   ├── parser/            # Traduz MusicXML, .kar/.mid e JSON/YAML para o formato interno
+│   ├── party/             # Página dos celulares: fila de músicas e emojis
 │   ├── playback/          # Orquestra reprodução, tom, velocidade, gravação e exportação
 │   ├── profile/           # Preferências e recordes salvos em pioke.json
 │   ├── scoring/           # Avaliação de canto: detecção de pitch (YIN) e pontuação nota a nota
@@ -178,6 +180,15 @@ Num `.kar` ou `.mid`, o arquivo não diz qual faixa é a cantada. O PioKe escolh
 * **↑ ↓** na janela gráfica: volume.
 * **F11** na janela gráfica: tela cheia.
 * **q** no terminal ou **Esc** na janela gráfica: encerra a música. Com "Dar nota" ligada, mostra a nota do que foi cantado até ali.
+
+### Pedidos pelo celular
+
+Com a janela gráfica aberta, há um QR code no canto da tela. Quem está no mesmo Wi-Fi aponta a câmera e, sem instalar nada, busca músicas, entra na fila com o próprio nome e manda emojis, que sobem na tela com o nome de quem mandou.
+
+* O primeiro pedido abre a tela da fila, com o código grande. A próxima música começa sozinha depois de 15 segundos: **Enter** começa já, **Espaço** segura, **Delete** tira a música escolhida e **Esc** vai para a lista. Da lista, **Esc** ou um clique no código volta para a fila.
+* Cada celular pode ter até 3 músicas esperando e só tira da fila as suas.
+* Na primeira vez, o Windows pergunta se o PioKe pode usar a rede: permita em **redes privadas**. Se o celular não abrir a página, confira se ele está no mesmo Wi-Fi: redes de visitante costumam separar os aparelhos.
+* A página só responde a aparelhos da rede local e não usa a internet. Qualquer um nessa rede pode participar; para desligar, mude **Celulares** para "Não".
 
 ### Flags
 

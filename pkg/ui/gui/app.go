@@ -14,6 +14,7 @@ import (
 	"github.com/hajimehoshi/ebiten/v2/text/v2"
 
 	"pioke/pkg/model"
+	"pioke/pkg/party"
 	"pioke/pkg/playback"
 	"pioke/pkg/profile"
 	"pioke/pkg/scoring"
@@ -30,6 +31,7 @@ const (
 	screenScoring
 	screenExporting
 	screenResult
+	screenQueue
 )
 
 // App é o ponto de entrada da GUI: mantém a biblioteca de músicas, a tela de seleção e a tela de
@@ -61,6 +63,10 @@ type App struct {
 	restart  int // quadros até a música recomeçar com o novo tom ou velocidade; 0 = nada a fazer
 
 	session *playback.Session // nil fora da tela de reprodução
+
+	crowd       *crowd
+	singer      string // quem pediu a música tocando pelo celular
+	resultTicks int    // há quantos quadros o resultado está na tela
 }
 
 // loadedSong é o resultado de carregar uma música em segundo plano, já com som bastante para começar.
@@ -125,13 +131,17 @@ func (a *App) Run() error {
 
 		LyricsOnly: a.profile.Preferences != nil && a.profile.Preferences.LyricsOnly,
 		ByArtist:   a.profile.Preferences != nil && a.profile.Preferences.ByArtist,
+		Party:      a.profile.Preferences == nil || !a.profile.Preferences.PartyOff,
 	})
 	a.sel.best = a.profile.Best
+	a.crowd = newCrowd(a.sel.fonts, items)
+	a.crowd.turn(a.sel.Settings().Party)
 
 	err = ebiten.RunGame(a)
 	// Fechar a janela no meio de uma música também precisa encerrar a reprodução: é isso que
 	// salva a gravação do microfone em andamento.
 	a.backToSelect()
+	a.crowd.turn(false)
 	a.savePreferences()
 	return err
 }
@@ -162,7 +172,7 @@ func (a *App) savePreferences() {
 	s := a.sel.Settings()
 	a.profile.Preferences = &profile.Preferences{
 		Timbre: string(s.Timbre), GuideVolume: s.Guide, Record: s.Record, Level: s.Preset.Name, Volume: a.volume,
-		LyricsOnly: s.LyricsOnly, ByArtist: s.ByArtist,
+		LyricsOnly: s.LyricsOnly, ByArtist: s.ByArtist, PartyOff: !s.Party,
 	}
 	if err := a.profile.Save(); err != nil {
 		log.Printf("aviso: %v", err)
@@ -186,6 +196,7 @@ func (a *App) Update() error {
 	if inpututil.IsKeyJustPressed(ebiten.KeyF11) {
 		ebiten.SetFullscreen(!ebiten.IsFullscreen())
 	}
+	a.crowd.update()
 	switch a.state {
 	case screenSelect:
 		a.updateSelect()
@@ -197,10 +208,14 @@ func (a *App) Update() error {
 		a.updateScoring()
 	case screenExporting:
 		a.updateExporting()
+	case screenQueue:
+		a.updateQueue()
 	case screenResult:
-		if inpututil.IsKeyJustPressed(ebiten.KeyEnter) || inpututil.IsKeyJustPressed(ebiten.KeyEscape) || inpututil.IsKeyJustPressed(ebiten.KeySpace) ||
+		a.resultTicks++
+		nextSinger := len(a.crowd.queue) > 0 && a.resultTicks >= resultTicks
+		if nextSinger || inpututil.IsKeyJustPressed(ebiten.KeyEnter) || inpututil.IsKeyJustPressed(ebiten.KeyEscape) || inpututil.IsKeyJustPressed(ebiten.KeySpace) ||
 			inpututil.IsMouseButtonJustPressed(ebiten.MouseButtonLeft) {
-			a.backToSelect()
+			a.backHome()
 		}
 	}
 	return nil
@@ -209,9 +224,53 @@ func (a *App) Update() error {
 func (a *App) updateSelect() {
 	switch a.sel.Update() {
 	case actionPlay:
-		a.startLoading(a.sel.Confirm().FilePath)
+		a.play(party.Request{Song: *a.sel.Confirm()})
 	case actionExport:
 		a.startExport(*a.sel.Confirm())
+	case actionQueue:
+		a.openQueue()
+	}
+	if on := a.sel.Settings().Party; on != a.crowd.on() && !(on && a.crowd.failed) {
+		a.crowd.turn(on)
+	} else if !on {
+		a.crowd.failed = false
+	}
+	// O primeiro pedido chama a fila, menos se alguém está no meio de uma busca.
+	if a.state == screenSelect && a.crowd.arrived && a.sel.query == "" {
+		a.openQueue()
+	}
+}
+
+// play começa uma música escolhida na tela ou, com cantor, pedida pelo celular.
+func (a *App) play(r party.Request) {
+	a.singer = r.Singer
+	a.crowd.party.SetPlaying(r)
+	a.startLoading(r.Song.FilePath)
+}
+
+func (a *App) openQueue() {
+	a.crowd.open()
+	a.state = screenQueue
+}
+
+func (a *App) updateQueue() {
+	play, list := a.crowd.step(a.crowd.queueInput())
+	if list {
+		a.state = screenSelect
+		return
+	}
+	if play {
+		if r, ok := a.crowd.party.Next(); ok {
+			a.play(r)
+		}
+	}
+}
+
+// backHome encerra o que está na tela e volta para a fila, se há celulares participando, ou para a lista.
+func (a *App) backHome() {
+	a.backToSelect()
+	if a.crowd.on() && len(a.crowd.queue) > 0 {
+		a.openQueue()
 	}
 }
 
@@ -305,7 +364,7 @@ func (a *App) startLoading(filePath string) {
 
 func (a *App) updateLoading() {
 	if inpututil.IsKeyJustPressed(ebiten.KeyEscape) {
-		a.backToSelect()
+		a.backHome()
 		return
 	}
 
@@ -313,7 +372,7 @@ func (a *App) updateLoading() {
 	case loaded := <-a.loadCh:
 		if loaded.err != nil {
 			log.Printf("erro ao carregar música %s: %v", loaded.opts.SongFile, loaded.err)
-			a.backToSelect()
+			a.backHome()
 			return
 		}
 		a.player.DisplayHeader(loaded.song)
@@ -408,7 +467,7 @@ func (a *App) changeVolume(delta int) {
 // começa a calcular a nota do que foi cantado.
 func (a *App) finishSong() {
 	session := a.session
-	a.backToSelect()
+	a.backHome()
 	settings := a.sel.Settings()
 	if !settings.Record || !session.HasSinging() {
 		return
@@ -432,7 +491,7 @@ func (a *App) finishSong() {
 
 func (a *App) updateScoring() {
 	if inpututil.IsKeyJustPressed(ebiten.KeyEscape) {
-		a.backToSelect()
+		a.backHome()
 		return
 	}
 	select {
@@ -472,7 +531,11 @@ func (a *App) backToSelect() {
 	}
 	a.restart = 0
 	a.scoreCh = nil
-	a.result = nil
+	a.result, a.resultTicks = nil, 0
+	a.singer = ""
+	if a.crowd != nil {
+		a.crowd.party.SetIdle()
+	}
 	if a.cancelLoad != nil {
 		a.cancelLoad()
 		select {
@@ -501,7 +564,20 @@ func (a *App) Draw(screen *ebiten.Image) {
 		a.result.Draw(screen)
 	case screenPlayback:
 		a.player.Draw(screen)
+		if a.singer != "" {
+			drawTextAt(screen, "Canta: "+a.singer, a.sel.fonts.Preview, ColorCurrent, sidePadding, 50, text.AlignStart, text.AlignStart)
+		}
+	case screenQueue:
+		a.crowd.drawQueue(screen)
 	}
+	switch a.state {
+	case screenSelect:
+		a.crowd.drawCorner(screen, selectListStartY, 5)
+	case screenQueue: // já tem o código grande
+	default:
+		a.crowd.drawCorner(screen, qrTopY, 1)
+	}
+	a.crowd.drawFlying(screen)
 }
 
 func (a *App) drawWaiting(screen *ebiten.Image, message string) {
