@@ -20,6 +20,7 @@ type GUIRenderer struct {
 
 	showNotes bool // mostra as notas e a voz; só faz sentido com microfone
 	voice     []voicePoint
+	lane      laneStyle
 
 	wheelRest float64 // fração de passo da roda do mouse, para o volume; só o loop do Ebiten usa
 
@@ -71,7 +72,7 @@ func (g *GUIRenderer) Draw(screen *ebiten.Image) {
 	pos := g.positionMS
 	paused, countdown := g.paused, g.countdown
 	showNotes, voice := g.showNotes, slices.Clone(g.voice)
-	message := g.message
+	message, style := g.message, g.lane
 	if time.Now().After(g.messageUntil) {
 		message = ""
 	}
@@ -79,11 +80,25 @@ func (g *GUIRenderer) Draw(screen *ebiten.Image) {
 
 	g.view.Render(screen, song, pos, paused, countdown)
 	if showNotes && song != nil {
-		g.view.lane.draw(screen, pos, voice)
+		g.view.lane.draw(screen, pos, voice, style)
 	}
 	if message != "" {
 		g.view.drawCentered(screen, message, g.view.fonts.Preview, ColorCurrent, 110)
 	}
+}
+
+// SetLane muda como as notas e a voz aparecem.
+func (g *GUIRenderer) SetLane(style laneStyle) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	g.lane = style
+}
+
+// now retorna onde a música está. paused também vale na contagem da volta, em que countdown não é 0.
+func (g *GUIRenderer) now() (positionMS int64, paused bool, countdown int) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	return g.positionMS, g.paused, g.countdown
 }
 
 // ShowNotes passa a mostrar as notas da melodia, com a voz por cima (ver AddVoice).

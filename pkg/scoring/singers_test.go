@@ -89,9 +89,9 @@ func TestSingersGetFairScores(t *testing.T) {
 		easy, medium [2]float64
 	}{
 		{"excelente", singerGreat, [2]float64{96, 100}, [2]float64{95, 100}},
-		{"bom", singerGood, [2]float64{92, 99}, [2]float64{90, 98}},
-		{"médio", singerAverage, [2]float64{84, 93}, [2]float64{80, 90}},
-		{"ruim", singerBad, [2]float64{60, 80}, [2]float64{55, 75}},
+		{"bom", singerGood, [2]float64{92, 99}, [2]float64{88, 97}},
+		{"médio", singerAverage, [2]float64{84, 93}, [2]float64{74, 84}},
+		{"ruim", singerBad, [2]float64{60, 80}, [2]float64{45, 60}},
 		{"qualquer nota", singerRandom, [2]float64{43, 60}, [2]float64{38, 55}},
 		{"uma nota só", singerFlat, [2]float64{43, 60}, [2]float64{38, 55}},
 	} {
@@ -106,6 +106,25 @@ func TestSingersGetFairScores(t *testing.T) {
 					t.Errorf("cantor %s, microfone %s, %s: nota %.0f, esperado de %.0f a %.0f", tc.name, mic.name, preset.Name, got, want[0], want[1])
 				}
 			}
+		}
+	}
+}
+
+// Trocar de nível precisa mudar a nota de quem não canta perfeitamente.
+func TestLevelsDiffer(t *testing.T) {
+	s, err := song.LoadSong("../../songs/marcha-soldado.musicxml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, p := range map[string]singer{"médio": singerAverage, "ruim": singerBad} {
+		recording := encodePCM16Mono(p.perform(s, 0.08, 0, 7))
+		last := math.Inf(1)
+		for _, preset := range []ScoringPreset{PresetEasy, PresetMedium, PresetHard} {
+			got := Score(s, recording, testSampleRate, 0, preset, nil).FinalScore
+			if last-got < 8 {
+				t.Errorf("cantor %s, %s: nota %.0f, perto demais da do nível anterior (%.0f)", name, preset.Name, got, last)
+			}
+			last = got
 		}
 	}
 }

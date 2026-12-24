@@ -1,8 +1,12 @@
 package party
 
 import (
+	"bytes"
+	"encoding/binary"
 	"encoding/json"
 	"errors"
+	"image"
+	"image/jpeg"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -153,6 +157,8 @@ func TestHTTP(t *testing.T) {
 		"pedido sem sentido":  {nil, "POST", "/api/queue", `oi`, 400},
 		"emoji":               {nil, "POST", "/api/react", `{"emoji":"palmas"}`, 204},
 		"tirar o que não tem": {nil, "DELETE", "/api/queue/99", "", 409},
+		"vídeo sem sentido":   {nil, "POST", "/api/video", "oi, tudo bem?", 409},
+		"comando sem cantar":  {nil, "POST", "/api/control", `{"command":"pause"}`, 409},
 		"arquivo do programa": {nil, "GET", "/server.go", "", 404},
 	} {
 		if got, body := do(tc.change, tc.method, tc.path, tc.body); got != tc.want {
@@ -184,4 +190,132 @@ func TestServe(t *testing.T) {
 	}
 	other.Close()
 	s.Close()
+}
+
+func TestOnlyTheSingerControls(t *testing.T) {
+	p := testParty()
+	ana, bia := guest{1}, guest{2}
+	p.add(ana, 0, "Ana")
+	p.add(bia, 1, "Bia")
+	if p.control(bia, Start) != ErrNotNext || p.control(ana, Pause) != ErrNotSinging {
+		t.Error("ninguém canta ainda, e a Bia não é a próxima")
+	}
+	if p.control(ana, Start) != nil || len(p.TakeCommands()) != 1 {
+		t.Error("a próxima da fila deveria poder começar")
+	}
+	r, _ := p.Next()
+	p.control(ana, Start)
+	p.SetPlaying(r)
+	if p.TakeCommands() != nil {
+		t.Error("sobrou um comando de antes da música")
+	}
+	if p.control(bia, ToneUp) != ErrNotSinging || p.control(ana, "x") != ErrBadCommand || p.control(bia, Start) != ErrNotNext {
+		t.Error("só quem canta manda, e só no que existe")
+	}
+	for i := range maxCommands + 1 {
+		if err := p.control(ana, ToneUp); (err != nil) != (i == maxCommands) {
+			t.Errorf("comando %d: %v", i, err)
+		}
+	}
+	p.SetStatus(Status{Paused: true, Tone: 2, Speed: 90})
+	if s := p.state(ana).Playing; !s.Paused || s.Tone != 2 || s.Speed != 90 {
+		t.Errorf("estado: %+v", s)
+	}
+	p.SetPlaying(Request{Song: r.Song}) // escolhida na tela
+	if p.control(guest{}, Pause) != ErrNotSinging {
+		t.Error("uma música escolhida na tela não é de nenhum celular")
+	}
+}
+
+func clip(t *testing.T, sizes ...image.Point) string {
+	var b bytes.Buffer
+	for _, s := range sizes {
+		var photo bytes.Buffer
+		if err := jpeg.Encode(&photo, image.NewGray(image.Rectangle{Max: s}), nil); err != nil {
+			t.Fatal(err)
+		}
+		binary.Write(&b, binary.BigEndian, uint32(photo.Len()))
+		b.Write(photo.Bytes())
+	}
+	return b.String()
+}
+
+func TestVideos(t *testing.T) {
+	p := testParty()
+	now := time.Unix(1000, 0)
+	p.now = func() time.Time { return now }
+	h := p.handler()
+	send := func(who, body string) int {
+		r := httptest.NewRequest("POST", "/api/video?name=Ana", strings.NewReader(body))
+		r.RemoteAddr, r.Host = "192.168.0.7:5000", "192.168.0.2:8080"
+		r.Header.Set(guestHeader, strings.Repeat(who, 32))
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		return w.Code
+	}
+	small := image.Pt(32, 48)
+	good := clip(t, small, small, small)
+	many := make([]image.Point, maxVideoFrames+1)
+	for i := range many {
+		many[i] = small
+	}
+	for name, body := range map[string]string{
+		"vazio": "", "cortado": good[:len(good)-5], "longo": clip(t, many...),
+		"grande": clip(t, image.Pt(maxVideoSide+1, 10)), "muda de tamanho": clip(t, small, image.Pt(48, 32)),
+	} {
+		if code := send("a", body); code != 409 {
+			t.Errorf("vídeo %s: %d", name, code)
+		}
+	}
+	if send("a", good) != 204 || send("a", good) != 429 || send("b", good) != 204 {
+		t.Error("cada um manda um vídeo por vez")
+	}
+	now = now.Add(videoEvery)
+	if code := send("a", good); code != 204 {
+		t.Errorf("depois da espera: %d", code)
+	}
+	if v, ok := p.NextVideo(); !ok || v.From != "Ana" || len(v.Frames) != 3 || v.Frames[0].Bounds().Size() != small {
+		t.Errorf("vídeo: %+v", v)
+	}
+	p.AllowVideos(false)
+	if _, ok := p.NextVideo(); ok || send("c", good) != 409 || p.state(guest{}).Videos {
+		t.Error("desligados, não há vídeos")
+	}
+}
+
+func TestVotes(t *testing.T) {
+	p := testParty()
+	now := time.Unix(1000, 0)
+	p.now = func() time.Time { return now }
+	ana, bia, caio := guest{1}, guest{2}, guest{3}
+	if p.vote(bia, 5) != ErrNoVoting {
+		t.Error("sem música não há votação")
+	}
+	p.add(ana, 0, "Ana")
+	r, _ := p.Next()
+	p.SetPlaying(r)
+	for _, g := range []guest{ana, bia, caio} {
+		p.state(g)
+	}
+	if p.vote(ana, 10) != ErrOwnVote || p.vote(bia, 0) != ErrBadVote || p.vote(bia, 11) != ErrBadVote {
+		t.Error("voto inválido passou")
+	}
+	p.vote(bia, 2)
+	p.vote(bia, 7) // mudou de ideia
+	p.vote(caio, 10)
+	p.SetIdle() // no resultado a votação continua
+	if a := p.Audience(); a != (Audience{Votes: 2, Score: 85, Present: 2}) {
+		t.Errorf("público: %+v", a)
+	}
+	if v := p.state(bia).Voting; v.Vote != 7 || v.Mine || !p.state(ana).Voting.Mine {
+		t.Errorf("cédula: %+v", v)
+	}
+	now = now.Add(time.Minute)
+	if a := p.Audience(); a.Present != 0 || a.Votes != 2 {
+		t.Errorf("quem saiu ainda conta no voto, mas não na presença: %+v", a)
+	}
+	p.CloseVoting()
+	if p.state(bia).Voting != nil || p.Audience() != (Audience{}) {
+		t.Error("a votação deveria ter fechado")
+	}
 }

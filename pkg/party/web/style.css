@@ -8,7 +8,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--yellow); ou
 header { position: sticky; top: 0; z-index: 1; background: var(--bg); padding: 14px 16px 0; border-bottom: 1px solid var(--line); }
 #now { color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #now b { color: var(--text); }
-#turn { margin-top: 8px; padding: 10px 14px; border-radius: 12px; background: var(--yellow); color: #14141e; font-weight: 700; }
+#turn { margin-top: 4px; color: var(--yellow); font-weight: 700; }
 nav { display: flex; gap: 20px; margin-top: 4px; }
 nav button { background: none; border-radius: 0; padding: 0 2px; color: var(--dim); border-bottom: 3px solid transparent; }
 nav button[aria-selected=true] { color: var(--text); border-color: var(--yellow); }
@@ -26,7 +26,9 @@ li.mine b { color: var(--yellow); }
 li button.done { color: var(--green); }
 #more, #rename { width: 100%; margin-top: 16px; }
 #empty { color: var(--dim); padding: 24px 0; }
-footer { position: fixed; inset: auto 0 0; display: flex; gap: 6px; overflow-x: auto; padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); background: var(--card); border-top: 1px solid var(--line); scrollbar-width: none; }
+footer { position: fixed; inset: auto 0 0; display: flex; gap: 6px; padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); background: var(--card); border-top: 1px solid var(--line); }
+#emojis { flex: 1; min-width: 0; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+#video { flex: none; width: 60px; border-right: 1px solid var(--line); border-radius: 0; }
 footer button { flex: 1 0 56px; min-height: 56px; padding: 0; font-size: 30px; background: none; }
 footer button:active { transform: scale(1.25); }
 @media (prefers-reduced-motion: no-preference) { footer button { transition: transform .12s; } }
@@ -37,3 +39,19 @@ dialog p { color: var(--dim); margin: 6px 0 16px; }
 dialog div { display: flex; gap: 10px; margin-top: 16px; }
 dialog div button { flex: 1; }
 .primary { background: var(--yellow); color: #14141e; font-weight: 700; }
+#controls { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+#controls .primary { grid-column: 1 / -1; }
+#start { width: 100%; margin-top: 8px; }
+.step { display: flex; align-items: center; background: var(--card); border-radius: 12px; }
+.step button { width: 52px; padding: 0; font-size: 26px; color: var(--yellow); }
+.step span { flex: 1; min-width: 0; text-align: center; font-size: 12px; color: var(--dim); }
+.step b { display: block; font-size: 17px; color: var(--text); }
+#clip video { display: block; width: 100%; max-height: 46vh; border-radius: 12px; background: #000; }
+#clip label { display: block; margin-top: 12px; color: var(--dim); }
+#clip input { min-height: 40px; padding: 0; border: 0; background: none; accent-color: var(--yellow); }
+button:disabled { opacity: .5; }
+#voting { margin-top: 8px; }
+#vote-title { font-size: 14px; color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#votes { display: grid; grid-template-columns: repeat(10, 1fr); gap: 4px; margin-top: 6px; }
+#votes button { min-height: 44px; padding: 0; border-radius: 8px; font-weight: 600; }
+#votes button[aria-pressed=true] { background: var(--yellow); color: #14141e; }

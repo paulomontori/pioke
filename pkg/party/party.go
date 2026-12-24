@@ -66,6 +66,7 @@ type Reaction struct {
 type Playing struct {
 	Title, Artist string
 	Singer        string // vazio se foi escolhida na tela
+	Status        Status
 
 	owner guest
 }
@@ -87,12 +88,20 @@ type Party struct {
 	lastID    int
 	playing   *Playing
 	reactions []Reaction
+	commands  []Command
+	videos    []Video
+	videosOn  bool
+	lastVideo map[guest]time.Time
+	voting    *voting
+	seen      map[guest]time.Time // quando cada celular perguntou o estado pela última vez
 	credit    map[guest]time.Time // quando a pessoa volta a ter todos os emojis da rajada
 	now       func() time.Time
+
+	decoding sync.Mutex // ver serveVideo
 }
 
 func New(songs []song.SongMetadata) *Party {
-	p := &Party{credit: map[guest]time.Time{}, now: time.Now}
+	p := &Party{credit: map[guest]time.Time{}, lastVideo: map[guest]time.Time{}, seen: map[guest]time.Time{}, videosOn: true, now: time.Now}
 	for _, s := range songs {
 		s.Title, s.Artist = oneLine(s.Title), oneLine(s.Artist)
 		p.catalog = append(p.catalog, entry{s, song.Normalize(s.Title + " " + s.Artist)})
@@ -211,14 +220,16 @@ func (p *Party) Next() (Request, bool) {
 func (p *Party) SetPlaying(r Request) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	p.playing = &Playing{Title: oneLine(r.Song.Title), Artist: oneLine(r.Song.Artist), Singer: r.Singer, owner: r.owner}
+	p.commands = nil // os que sobraram eram para a música anterior
+	p.playing = &Playing{Status: Status{Speed: 100}, Title: oneLine(r.Song.Title), Artist: oneLine(r.Song.Artist), Singer: r.Singer, owner: r.owner}
+	p.voting = &voting{song: *p.playing, votes: map[guest]int{}}
 }
 
 // SetIdle conta aos celulares que não há música tocando.
 func (p *Party) SetIdle() {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	p.playing = nil
+	p.playing, p.commands = nil, nil
 }
 
 func (p *Party) react(owner guest, emoji, from string) error {
@@ -264,23 +275,34 @@ type queued struct {
 	Artist string `json:"artist"`
 	Singer string `json:"singer"`
 	Mine   bool   `json:"mine"`
+
+	*Status
 }
 
 type state struct {
 	Playing *queued  `json:"playing"`
 	Queue   []queued `json:"queue"`
+	Videos  bool     `json:"videos"` // aceita vídeos
+	Voting  *ballot  `json:"voting"` // nil sem votação
 }
 
 // state descreve a noite para um celular.
 func (p *Party) state(owner guest) state {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	s := state{Queue: []queued{}}
+	s := state{Queue: []queued{}, Videos: p.videosOn}
+	if p.now().Sub(p.seen[owner]) > time.Second && (len(p.seen) < 1000 || !p.seen[owner].IsZero()) {
+		p.seen[owner] = p.now()
+	}
+	if v := p.voting; v != nil {
+		s.Voting = &ballot{Title: v.song.Title, Singer: v.song.Singer, Mine: v.song.of(owner), Vote: v.votes[owner]}
+	}
 	if n := p.playing; n != nil {
-		s.Playing = &queued{Title: n.Title, Artist: n.Artist, Singer: n.Singer, Mine: n.Singer != "" && n.owner == owner}
+		status := n.Status
+		s.Playing = &queued{Title: n.Title, Artist: n.Artist, Singer: n.Singer, Mine: n.of(owner), Status: &status}
 	}
 	for _, r := range p.queue {
-		s.Queue = append(s.Queue, queued{r.ID, r.Song.Title, r.Song.Artist, r.Singer, r.owner == owner})
+		s.Queue = append(s.Queue, queued{ID: r.ID, Title: r.Song.Title, Artist: r.Song.Artist, Singer: r.Singer, Mine: r.owner == owner})
 	}
 	return s
 }

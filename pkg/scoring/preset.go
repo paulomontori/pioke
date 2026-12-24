@@ -59,15 +59,16 @@ type ScoringPreset struct {
 
 // PresetEasy, PresetMedium e PresetHard são os níveis de dificuldade. O PioKe é uma brincadeira: cantar mal
 // dá uma nota perto de 50, cantar razoavelmente bem passa de 80, e só quem não canta quase nada fica bem
-// abaixo disso. Perto de 100, só cantando bem mesmo. TestSingersGetFairScores confere essas faixas com
-// cantores simulados.
+// abaixo disso. Perto de 100, só cantando bem mesmo. Isso vale para o fácil; no médio e no difícil os mesmos
+// erros custam cada vez mais (TestLevelsDiffer). TestSingersGetFairScores confere as faixas com cantores
+// simulados.
 //
 //	                          easy         medium        hard
-//	Cents p/ score máximo     ±40          ±30           ±15
-//	Cents p/ score zero       ±220         ±200          ±120
-//	Tolerância de tempo       ±500ms       ±400ms        ±200ms
-//	Mínimo afinação/ritmo     18/20        12/15         0/0
-//	Generosidade              0,6          0,5           0,15
+//	Cents p/ score máximo     ±40          ±25           ±15
+//	Cents p/ score zero       ±220         ±160          ±120
+//	Tolerância de tempo       ±500ms       ±300ms        ±200ms
+//	Mínimo afinação/ritmo     18/20        6/8           0/0
+//	Generosidade              0,6          0,35          0,15
 //	Erro de oitava            ignorado em todos os níveis
 //	Peso afinação/ritmo/cob.  70/15/15     70/15/15      80/10/10
 //
@@ -91,12 +92,12 @@ var (
 
 	PresetMedium = ScoringPreset{
 		Name:                "medium",
-		CentsFullScoreAbs:   30,
-		CentsZeroScoreAbs:   200,
-		TimeToleranceMS:     400,
-		PitchFloor:          12,
-		RhythmFloor:         15,
-		Generosity:          0.5,
+		CentsFullScoreAbs:   25,
+		CentsZeroScoreAbs:   160,
+		TimeToleranceMS:     300,
+		PitchFloor:          6,
+		RhythmFloor:         8,
+		Generosity:          0.35,
 		OctaveErrorMode:     OctaveIgnore,
 		OctavePenaltyFactor: 1.0,
 		WeightPitch:         70,
@@ -119,6 +120,12 @@ var (
 		WeightCoverage:      10,
 	}
 )
+
+// InTuneCents é o desvio até o qual a voz aparece como afinada enquanto se canta: o que ainda vale 70% da
+// afinação neste nível.
+func (p ScoringPreset) InTuneCents() float64 {
+	return p.CentsFullScoreAbs + 0.3*(p.CentsZeroScoreAbs-p.CentsFullScoreAbs)
+}
 
 // PresetByName resolve "easy", "medium" ou "hard" (case-insensitive) para o ScoringPreset
 // correspondente.

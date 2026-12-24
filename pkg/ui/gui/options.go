@@ -4,20 +4,13 @@ import (
 	"fmt"
 	"slices"
 
-	"github.com/hajimehoshi/ebiten/v2"
-	"github.com/hajimehoshi/ebiten/v2/text/v2"
-	"github.com/hajimehoshi/ebiten/v2/vector"
-
 	"pioke/pkg/playback"
 	"pioke/pkg/scoring"
 	"pioke/pkg/synth"
+	"pioke/pkg/voice"
 )
 
 const (
-	optionsY      = 26
-	optionsRight  = screenWidth - sidePadding
-	optionH       = 62
-	optionGap     = 8
 	optionPadding = 12
 
 	// Os ajustes de tom e velocidade da tela, mais estreitos que os da linha de comando (ver
@@ -39,6 +32,14 @@ type Settings struct {
 	LyricsOnly bool // a lista só mostra músicas com letra
 	ByArtist   bool // a lista agrupa as músicas por artista
 	Party      bool // a plateia pede músicas e manda emojis pelo celular
+	Videos     bool // e vídeos curtos
+
+	Waves bool // a melodia aparece na tela em ondas, e não em barras
+
+	Effect      voice.Effect // na voz que volta pela caixa de som
+	VoiceVolume int          // em porcentagem
+	VoiceOutput string       // nome da saída de som da voz; vazio = a padrão
+	Outputs     []string     // as que o computador tem
 }
 
 // apply copia as escolhas para as opções de reprodução.
@@ -50,6 +51,11 @@ func (s Settings) apply(opts playback.Options) playback.Options {
 	opts.Transpose = s.Transpose
 	opts.Speed = s.Speed
 	return opts
+}
+
+// needsRestart informa se passar de before para s só vale recomeçando a música que está tocando.
+func (s Settings) needsRestart(before Settings) bool {
+	return s.apply(playback.Options{}) != before.apply(playback.Options{})
 }
 
 // levels são os níveis de dificuldade, na ordem em que a tela os alterna.
@@ -84,37 +90,59 @@ func guideIndex(volume int) int {
 	}
 }
 
-const optionView = "Ver por:"
+// effects são os efeitos na voz, na ordem em que a tela os alterna.
+var effects = []struct {
+	effect voice.Effect
+	label  string
+	hint   string
+}{
+	{voice.Off, "Sem retorno", "A sua voz não sai pela caixa de som."},
+	{voice.Reverb, "Reverb", "A voz sai pela caixa de som com eco de palco."},
+	{voice.Chorus, "Chorus", "A voz sai encorpada, como se fossem várias."},
+	{voice.Tuned, "Afinada", "Puxa a voz para a nota certa da música, sem dar na cara."},
+	{voice.Autotune, "Autotune", "Gruda a voz na nota, com aquele som robótico."},
+}
 
-// Opções que também podem mudar com a música tocando.
+func effectIndex(e voice.Effect) int {
+	for i, o := range effects {
+		if o.effect == e {
+			return i
+		}
+	}
+	return 0
+}
+
 const (
-	optionTone  = "TOM"
-	optionSpeed = "VELOCIDADE"
+	minVoiceVolume  = 20
+	maxVoiceVolume  = 200
+	voiceVolumeStep = 20
 )
 
-// option é um ajuste da barra de opções: como mostrar o valor atual e mudar para o próximo (step 1) ou o
-// anterior (step -1), dando a volta nas pontas.
+// Opções que também mudam por atalho com a música tocando.
+const (
+	optionTone   = "Tom"
+	optionSpeed  = "Velocidade"
+	optionEffect = "Efeito na voz"
+)
+
+// option é uma linha do menu: como mostrar o valor atual e mudar para o próximo (step 1) ou o anterior
+// (step -1), dando a volta nas pontas.
 type option struct {
-	label  string
-	width  int
-	value  func(Settings) string
-	change func(s *Settings, step int)
+	section string // título acima da linha, quando começa um grupo
+	label   string
+	value   func(Settings) string
+	change  func(s *Settings, step int)
+	hint    func(Settings) string
 	// active diz se o ajuste faz diferença com as outras escolhas; nil = sempre.
 	active func(Settings) bool
-	// beside põe a opção ao lado da busca, numa linha só, e não na barra do topo.
-	beside bool
 }
+
+func always(hint string) func(Settings) string { return func(Settings) string { return hint } }
 
 var options = []option{
 	{
-		label:  "MÚSICAS",
-		width:  124,
-		value:  func(s Settings) string { return either(s.LyricsOnly, "Com letra", "Todas") },
-		change: func(s *Settings, _ int) { s.LyricsOnly = !s.LyricsOnly },
-	},
-	{
-		label: optionTone,
-		width: 112,
+		section: "Música",
+		label:   optionTone,
 		value: func(s Settings) string {
 			if s.Transpose == 0 {
 				return "Original"
@@ -129,53 +157,101 @@ var options = []option{
 				s.Transpose = maxTranspose
 			}
 		},
+		hint: always("Mais baixo ou mais alto, para caber na voz de quem canta."),
 	},
 	{
 		label:  optionSpeed,
-		width:  134,
 		value:  func(s Settings) string { return fmt.Sprintf("%d%%", s.Speed) },
 		change: func(s *Settings, step int) { s.Speed = nextSpeed(s.Speed, step) },
+		hint:   always("Abaixo de 100%, a nota não conta como recorde."),
 	},
 	{
-		label: "TIMBRE",
-		width: 156,
+		label: "Timbre",
 		value: func(s Settings) string { return timbreLabel(s.Timbre) },
 		change: func(s *Settings, step int) {
 			s.Timbre = cycle(synth.Timbres, slices.Index(synth.Timbres, s.Timbre), step)
 		},
+		hint: always("Como a música soa."),
 	},
 	{
-		label:  "MELODIA GUIA",
-		width:  148,
+		label:  "Melodia guia",
 		value:  func(s Settings) string { return guideLevels[guideIndex(s.Guide)].label },
 		change: func(s *Settings, step int) { s.Guide = cycle(guideLevels, guideIndex(s.Guide), step).volume },
+		hint:   always("O instrumento que toca a melodia junto com quem canta."),
 	},
 	{
-		label:  "DAR NOTA",
-		width:  112,
-		value:  func(s Settings) string { return either(s.Record, "Sim", "Não") },
-		change: func(s *Settings, _ int) { s.Record = !s.Record },
+		section: "Voz",
+		label:   optionEffect,
+		value:   func(s Settings) string { return effects[effectIndex(s.Effect)].label },
+		change:  func(s *Settings, step int) { s.Effect = cycle(effects, effectIndex(s.Effect), step).effect },
+		hint:    func(s Settings) string { return effects[effectIndex(s.Effect)].hint },
 	},
 	{
-		label:  "NÍVEL",
-		width:  92,
+		label: "Volume da voz",
+		value: func(s Settings) string { return fmt.Sprintf("%d%%", s.VoiceVolume) },
+		change: func(s *Settings, step int) {
+			s.VoiceVolume += step * voiceVolumeStep
+			if s.VoiceVolume > maxVoiceVolume {
+				s.VoiceVolume = minVoiceVolume
+			} else if s.VoiceVolume < minVoiceVolume {
+				s.VoiceVolume = maxVoiceVolume
+			}
+		},
+		hint:   always("Se apitar, abaixe ou afaste o microfone da caixa de som."),
+		active: func(s Settings) bool { return s.Effect != voice.Off },
+	},
+	{
+		label: "Saída da voz",
+		value: func(s Settings) string { return either(s.VoiceOutput == "", "Padrão", s.VoiceOutput) },
+		change: func(s *Settings, step int) {
+			outputs := append([]string{""}, s.Outputs...)
+			s.VoiceOutput = cycle(outputs, max(slices.Index(outputs, s.VoiceOutput), 0), step)
+		},
+		hint:   always("Se a voz atrasa na TV, escolha a caixa do computador."),
+		active: func(s Settings) bool { return s.Effect != voice.Off },
+	},
+	{
+		section: "Nota",
+		label:   "Dar nota",
+		value:   func(s Settings) string { return either(s.Record, "Sim", "Não") },
+		change:  func(s *Settings, _ int) { s.Record = !s.Record },
+		hint:    always("Mostra as notas e a sua voz na tela, e avalia no fim."),
+	},
+	{
+		label:  "Nível",
 		value:  func(s Settings) string { return levels[levelIndex(s.Preset)].label },
 		change: func(s *Settings, step int) { s.Preset = cycle(levels, levelIndex(s.Preset), step).preset },
+		hint: func(s Settings) string {
+			return [...]string{"Perdoa quase dois semitons de erro.", "Pede afinação, mas perdoa escorregões.", "Só vai bem quem acerta a nota e o tempo."}[levelIndex(s.Preset)]
+		},
 		active: func(s Settings) bool { return s.Record },
 	},
 	{
-		label:  optionView,
-		width:  210,
-		value:  func(s Settings) string { return either(s.ByArtist, "Artista", "Música") },
-		change: func(s *Settings, _ int) { s.ByArtist = !s.ByArtist },
-		beside: true,
+		label:  "Melodia na tela",
+		value:  func(s Settings) string { return either(s.Waves, "Ondas", "Barras") },
+		change: func(s *Settings, _ int) { s.Waves = !s.Waves },
+		hint:   always("O desenho das notas que você precisa cantar."),
+		active: func(s Settings) bool { return s.Record },
 	},
 	{
-		label:  "Celulares:",
-		width:  182,
+		section: "Lista e plateia",
+		label:   "Músicas",
+		value:   func(s Settings) string { return either(s.LyricsOnly, "Com letra", "Todas") },
+		change:  func(s *Settings, _ int) { s.LyricsOnly = !s.LyricsOnly },
+		hint:    always("Quais aparecem na lista."),
+	},
+	{
+		label:  "Celulares",
 		value:  func(s Settings) string { return either(s.Party, "Sim", "Não") },
 		change: func(s *Settings, _ int) { s.Party = !s.Party },
-		beside: true,
+		hint:   always("Pedidos de música, emojis e comandos pelo celular."),
+	},
+	{
+		label:  "Vídeos da plateia",
+		value:  func(s Settings) string { return either(s.Videos, "Sim", "Não") },
+		change: func(s *Settings, _ int) { s.Videos = !s.Videos },
+		hint:   always("Vídeos de até 4 segundos, sem som. Delete tira o que está na tela."),
+		active: func(s Settings) bool { return s.Party },
 	},
 }
 
@@ -226,63 +302,5 @@ func timbreLabel(t synth.Timbre) string {
 		return "Corda simples"
 	default:
 		return "Sintetizador"
-	}
-}
-
-// optionBox retorna a área da opção i. A barra do topo fica alinhada à direita.
-func optionBox(i int) (x, y, w, h int) {
-	w = options[i].width
-	if options[i].beside {
-		x = searchX + searchW + optionGap
-		for _, opt := range options[:i] {
-			if opt.beside {
-				x += opt.width + optionGap
-			}
-		}
-		return x, searchY, w, searchH
-	}
-	x = optionsRight + optionGap
-	for _, opt := range options[i:] {
-		if !opt.beside {
-			x -= opt.width + optionGap
-		}
-	}
-	return x, optionsY, w, optionH
-}
-
-// optionAt retorna o índice da opção em (x, y), ou -1.
-func optionAt(x, y int) int {
-	for i := range options {
-		if ox, oy, w, h := optionBox(i); x >= ox && x < ox+w && y >= oy && y < oy+h {
-			return i
-		}
-	}
-	return -1
-}
-
-// drawOptions desenha as opções; focused é a que está em foco, ou -1.
-func drawOptions(screen *ebiten.Image, fonts *Fonts, settings Settings, focused int) {
-	for i, opt := range options {
-		bx, by, bw, bh := optionBox(i)
-		x, y, w, h := float32(bx), float32(by), float32(bw), float32(bh)
-		vector.FillRect(screen, x, y, w, h, ColorOptionBG, false)
-
-		valueColor := ColorSung
-		if opt.active != nil && !opt.active(settings) {
-			valueColor = ColorUpcoming
-		}
-		if i == focused {
-			vector.StrokeRect(screen, x, y, w, h, 3, ColorCurrent, false)
-			valueColor = ColorCurrent
-		}
-		textX, top := float64(x)+optionPadding, float64(y)
-		if opt.beside {
-			middle := top + float64(h)/2
-			drawTextAt(screen, opt.label, fonts.Small, ColorProgressText, textX, middle, text.AlignStart, text.AlignCenter)
-			drawTextAt(screen, opt.value(settings), fonts.Header, valueColor, float64(x+w)-optionPadding, middle, text.AlignEnd, text.AlignCenter)
-			continue
-		}
-		drawTextAt(screen, opt.label, fonts.Small, ColorProgressText, textX, top+9, text.AlignStart, text.AlignStart)
-		drawTextAt(screen, opt.value(settings), fonts.Header, valueColor, textX, top+30, text.AlignStart, text.AlignStart)
 	}
 }

@@ -24,6 +24,11 @@ type Preferences struct {
 	ByArtist    bool   `json:"by_artist"`   // a lista agrupa as músicas por artista
 	LyricsOnly  bool   `json:"lyrics_only"` // a lista só mostra músicas com letra
 	PartyOff    bool   `json:"party_off"`   // sem pedidos nem emojis pelo celular, que vêm ligados
+	VideosOff   bool   `json:"videos_off"`
+	Waves       bool   `json:"waves"`        // a melodia na tela em ondas
+	Effect      string `json:"voice_effect"` // vazio = sem retorno da voz
+	VoiceVolume int    `json:"voice_volume"` // 0 = o normal
+	VoiceOutput string `json:"voice_output"` // vazio = a saída padrão
 }
 
 // Profile é o conteúdo do arquivo.

@@ -2,6 +2,16 @@
 
 O que mudou em cada versão do PioKe. O histórico completo está nos [commits](https://github.com/paulomontori/pioke/commits/main).
 
+## Próxima versão
+
+- Efeitos na voz: o microfone sai pela caixa de som com Reverb, Chorus, afinação discreta ou Autotune, com volume e saída de som próprios. A nota continua valendo pela voz original.
+- Nota do público, dada pelos celulares, ao lado da nota do PioKe.
+- Vídeos de até 4 segundos mandados pelos celulares.
+- Quem canta um pedido feito pelo celular pode começar, pausar e mudar tom e velocidade por ele.
+- As opções saíram do topo da lista para um menu, que também abre durante a música.
+- A melodia na tela pode aparecer em ondas.
+- Os níveis de dificuldade ficaram mais diferentes entre si: o médio ficou mais exigente, e a cor da voz na tela acompanha o nível. Recordes antigos no médio podem ficar mais difíceis de bater.
+
 ## v0.1.0-beta.3 (2026-12-24)
 
 A plateia participa pelo celular.

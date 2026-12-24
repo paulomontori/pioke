@@ -8,12 +8,13 @@ import (
 	"github.com/hajimehoshi/ebiten/v2/text/v2"
 	"github.com/hajimehoshi/ebiten/v2/vector"
 
+	"pioke/pkg/party"
 	"pioke/pkg/scoring"
 )
 
 const (
 	resultScoreY     = 190
-	resultHeadlineY  = 285
+	resultHeadlineY  = 295
 	resultBarsY      = 345
 	resultBarStep    = 44
 	resultBarX       = 480
@@ -41,6 +42,8 @@ type ResultScreen struct {
 	record string // o recorde da música, ou que ele foi batido
 
 	message, messageHint string // no lugar da nota, quando não há uma
+
+	audience party.Audience // a nota do público, que pode chegar com o resultado já na tela
 }
 
 func NewResultScreen(fonts *Fonts, title string) *ResultScreen {
@@ -78,6 +81,26 @@ func (r *ResultScreen) SetRecord(isRecord, hadPrevious bool, previous int) {
 func (r *ResultScreen) SetMessage(title, hint string) {
 	r.message, r.messageHint = title, hint
 }
+
+// drawAudience mostra a nota do público em torno de x.
+func (r *ResultScreen) drawAudience(screen *ebiten.Image, x float64) {
+	score, label := "–", "Votem pelo celular!"
+	switch r.audience.Votes {
+	case 0:
+	case 1:
+		label = "Público: 1 voto"
+	default:
+		label = fmt.Sprintf("Público: %d votos", r.audience.Votes)
+	}
+	if r.audience.Votes > 0 {
+		score = fmt.Sprintf("%.0f", r.audience.Score)
+	}
+	drawTextAt(screen, score, r.fonts.Countdown, ColorProgressFill, x, resultScoreY, text.AlignCenter, text.AlignCenter)
+	drawTextAt(screen, label, r.fonts.Header, ColorHeader, x, resultScoreY+62, text.AlignCenter, text.AlignCenter)
+}
+
+// hasAudience informa se há votos ou quem possa votar.
+func (r *ResultScreen) hasAudience() bool { return r.audience.Votes+r.audience.Present > 0 }
 
 // headline resume a nota em uma frase.
 func headline(score float64) string {
@@ -118,13 +141,23 @@ func (r *ResultScreen) Draw(screen *ebiten.Image) {
 	centered("Enter ou clique: escolher outra música", r.fonts.Small, ColorProgressText, 690)
 
 	if r.message != "" {
+		if r.hasAudience() {
+			r.drawAudience(screen, center)
+		}
 		centered(r.message, r.fonts.Line, ColorCurrent, 310)
 		centered(r.messageHint, r.fonts.Preview, ColorHeader, 380)
 		return
 	}
 
 	centered(r.partial+r.record, r.fonts.Header, ColorProgressText, 106) // uma nota parcial não conta para o recorde
-	centered(fmt.Sprintf("%.0f", r.result.FinalScore), r.fonts.Countdown, ColorCurrent, resultScoreY)
+	x := center
+	if r.hasAudience() {
+		const apart = 170
+		x -= apart
+		drawTextAt(screen, "PioKe", r.fonts.Header, ColorHeader, x, resultScoreY+62, text.AlignCenter, text.AlignCenter)
+		r.drawAudience(screen, center+apart)
+	}
+	drawTextAt(screen, fmt.Sprintf("%.0f", r.result.FinalScore), r.fonts.Countdown, ColorCurrent, x, resultScoreY, text.AlignCenter, text.AlignCenter)
 	centered(headline(r.result.FinalScore), r.fonts.Preview, ColorSung, resultHeadlineY)
 
 	for i, bar := range []struct {

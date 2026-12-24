@@ -16,9 +16,6 @@ const (
 	notesPastMS = 2000 // quanto da música aparece antes e depois do instante atual
 	notesNextMS = 4000
 	noteH       = 10
-
-	// inTuneSemitones é a distância até a nota em que a voz aparece como afinada.
-	inTuneSemitones = 0.8
 )
 
 // voicePoint é a altura da voz em um instante da música.
@@ -32,6 +29,13 @@ type noteLane struct {
 	notes    []scoring.ReferenceNote
 	midis    []float64
 	low, top float64 // faixa de alturas visível
+	voices   [][]int // índices das notas de cada voz, sem duas ao mesmo tempo (duetos têm mais de uma)
+}
+
+// laneStyle é como a pista aparece; muda com as configurações.
+type laneStyle struct {
+	waves  bool
+	inTune float64 // até quantos semitons da nota a voz aparece como afinada
 }
 
 func newNoteLane(notes []scoring.ReferenceNote) noteLane {
@@ -40,6 +44,16 @@ func newNoteLane(notes []scoring.ReferenceNote) noteLane {
 		m := midiOf(n.FreqHz)
 		lane.midis = append(lane.midis, m)
 		lane.low, lane.top = min(lane.low, m), max(lane.top, m)
+	}
+	for i, n := range notes {
+		v := 0
+		for v < len(lane.voices) && notes[lane.voices[v][len(lane.voices[v])-1]].EndMS() > n.StartMS+50 {
+			v++
+		}
+		if v == len(lane.voices) {
+			lane.voices = append(lane.voices, nil)
+		}
+		lane.voices[v] = append(lane.voices[v], i)
 	}
 	lane.low -= 3
 	lane.top += 3
@@ -59,13 +73,13 @@ func (l noteLane) target(ms int64) float64 {
 	return best
 }
 
-// place põe a voz na oitava mais próxima da nota esperada: cada um canta na sua. inTune diz se ela está
-// afinada.
-func (l noteLane) place(p voicePoint) (midi float64, inTune bool) {
+// place põe a voz na oitava mais próxima da nota esperada: cada um canta na sua. inTune diz se ela está a
+// menos de tolerance semitons da nota.
+func (l noteLane) place(p voicePoint, tolerance float64) (midi float64, inTune bool) {
 	target := l.target(p.ms)
 	diff := p.midi - target
 	diff -= 12 * math.Round(diff/12)
-	return target + diff, math.Abs(diff) <= inTuneSemitones
+	return target + diff, math.Abs(diff) <= tolerance
 }
 
 func (l noteLane) y(midi float64) float32 {
@@ -77,10 +91,42 @@ func laneX(ms, posMS int64) float32 {
 	return sidePadding + float32(ms-posMS+notesPastMS)*(screenWidth-2*sidePadding)/(notesPastMS+notesNextMS)
 }
 
-func (l noteLane) draw(screen *ebiten.Image, posMS int64, voice []voicePoint) {
+func (l noteLane) draw(screen *ebiten.Image, posMS int64, voice []voicePoint, style laneStyle) {
 	if len(l.notes) == 0 {
 		return
 	}
+	if style.waves {
+		l.drawWaves(screen, posMS)
+	} else {
+		l.drawBars(screen, posMS)
+	}
+	now := laneX(posMS, posMS)
+	vector.StrokeLine(screen, now, notesTop-8, now, notesBottom+8, 2, ColorProgressTrack, false)
+	var lastX, lastY float32
+	var lastMS int64 = math.MinInt64 / 2
+	for _, p := range voice {
+		if p.ms < posMS-notesPastMS || p.ms > posMS {
+			continue
+		}
+		midi, inTune := l.place(p, style.inTune)
+		col := ColorWeak
+		if inTune {
+			col = ColorGood
+		}
+		x, y := laneX(p.ms, posMS), l.y(midi)
+		if style.waves && p.ms-lastMS < 200 && math.Abs(float64(y-lastY)) < 40 {
+			vector.StrokeLine(screen, lastX, lastY, x, y, 6, col, true)
+		}
+		radius := float32(5)
+		if style.waves {
+			radius = 3
+		}
+		vector.FillCircle(screen, x, y, radius, col, true)
+		lastX, lastY, lastMS = x, y, p.ms
+	}
+}
+
+func (l noteLane) drawBars(screen *ebiten.Image, posMS int64) {
 	for i, n := range l.notes {
 		start, end := max(n.StartMS, posMS-notesPastMS), min(n.EndMS(), posMS+notesNextMS)
 		if start >= end {
@@ -92,18 +138,5 @@ func (l noteLane) draw(screen *ebiten.Image, posMS int64, voice []voicePoint) {
 		}
 		x := laneX(start, posMS)
 		vector.FillRect(screen, x, l.y(l.midis[i])-noteH/2, max(laneX(end, posMS)-x-3, 2), noteH, col, false)
-	}
-	now := laneX(posMS, posMS)
-	vector.StrokeLine(screen, now, notesTop-8, now, notesBottom+8, 2, ColorProgressTrack, false)
-	for _, p := range voice {
-		if p.ms < posMS-notesPastMS || p.ms > posMS {
-			continue
-		}
-		midi, inTune := l.place(p)
-		col := ColorWeak
-		if inTune {
-			col = ColorGood
-		}
-		vector.FillCircle(screen, laneX(p.ms, posMS), l.y(midi), 5, col, true)
 	}
 }

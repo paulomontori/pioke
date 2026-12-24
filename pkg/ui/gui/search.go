@@ -9,7 +9,7 @@ import (
 	"github.com/hajimehoshi/ebiten/v2/vector"
 )
 
-// Campo de busca, entre a barra de opções e a lista.
+// Campo de busca, entre o cabeçalho e a lista.
 const (
 	searchX      = sidePadding
 	searchY      = 98
@@ -28,26 +28,22 @@ func (s *SelectScreen) clickSearch(x, y int) bool {
 	if !inSearch(x, y) {
 		return false
 	}
-	s.focusedOption, s.exportFocused = -1, false
+	s.focused, s.exportFocused = topNone, false
 	if s.query != "" && x >= searchX+searchW-searchClearW {
 		s.SetQuery("")
 	}
 	return true
 }
 
-// typed acrescenta à busca o que foi digitado. Digitar com o foco nas opções volta para a lista, menos o
-// "-", que lá muda a opção.
+// typed acrescenta à busca o que foi digitado. Digitar com o foco nos botões volta para a lista.
 func (s *SelectScreen) typed(chars string, backspace bool) {
-	if s.focusedOption >= 0 {
-		chars = strings.ReplaceAll(chars, "-", "")
-	}
 	query := strings.TrimLeft(s.query+chars, " ")
 	if backspace && query != "" {
 		r := []rune(query)
 		query = string(r[:len(r)-1])
 	}
 	if query != s.query {
-		s.focusedOption = -1
+		s.focused = topNone
 		s.SetQuery(query)
 	}
 }
