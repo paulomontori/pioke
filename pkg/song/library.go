@@ -9,6 +9,9 @@ import (
 	"strings"
 	"sync"
 	"sync/atomic"
+	"unicode"
+
+	"golang.org/x/text/unicode/norm"
 
 	"pioke/pkg/model"
 )
@@ -89,4 +92,15 @@ func (l *Library) GetSong(filePath string) (*model.Karaoke, error) {
 // Items retorna as músicas encontradas na última varredura
 func (l *Library) Items() []SongMetadata {
 	return l.items
+}
+
+// Normalize tira acentos e maiúsculas, para a busca.
+func Normalize(s string) string {
+	var b strings.Builder
+	for _, r := range norm.NFD.String(strings.ToLower(s)) {
+		if !unicode.Is(unicode.Mn, r) {
+			b.WriteRune(r)
+		}
+	}
+	return b.String()
 }

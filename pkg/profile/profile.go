@@ -23,6 +23,7 @@ type Preferences struct {
 	Volume      int    `json:"volume"`
 	ByArtist    bool   `json:"by_artist"`   // a lista agrupa as músicas por artista
 	LyricsOnly  bool   `json:"lyrics_only"` // a lista só mostra músicas com letra
+	PartyOff    bool   `json:"party_off"`   // sem pedidos nem emojis pelo celular, que vêm ligados
 }
 
 // Profile é o conteúdo do arquivo.

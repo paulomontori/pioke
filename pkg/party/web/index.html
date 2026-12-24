@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#14141e">
+<title>PioKe</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <p id="now" aria-live="polite">Carregando…</p>
+  <p id="turn" hidden></p>
+  <nav role="tablist">
+    <button role="tab" id="tab-songs" aria-controls="songs" aria-selected="true">Músicas</button>
+    <button role="tab" id="tab-queue" aria-controls="queue" aria-selected="false">Fila <span id="count">0</span></button>
+  </nav>
+</header>
+<main>
+  <section id="songs" role="tabpanel" aria-labelledby="tab-songs">
+    <input id="search" type="search" placeholder="Buscar por música ou artista" aria-label="Buscar por música ou artista" autocomplete="off" enterkeyhint="search">
+    <p id="total"></p>
+    <ul id="results"></ul>
+    <button id="more" hidden>Mostrar mais</button>
+  </section>
+  <section id="queue" role="tabpanel" aria-labelledby="tab-queue" hidden>
+    <ol id="waiting"></ol>
+    <p id="empty">Ninguém na fila. Escolha uma música e seja o primeiro!</p>
+    <button id="rename">Trocar meu nome</button>
+  </section>
+</main>
+<footer id="emojis" aria-label="Mandar um emoji para a tela"></footer>
+<p id="toast" role="status" hidden></p>
+<dialog id="ask" aria-labelledby="ask-title">
+  <h2 id="ask-title">Como você se chama?</h2>
+  <p>Seu nome aparece na tela quando chegar a sua vez.</p>
+  <input id="name" maxlength="20" autocomplete="given-name" enterkeyhint="done" aria-label="Seu nome">
+  <div><button id="ask-cancel">Voltar</button><button id="ask-ok" class="primary">Pronto</button></div>
+</dialog>
+<script src="app.js"></script>
+</body>
+</html>

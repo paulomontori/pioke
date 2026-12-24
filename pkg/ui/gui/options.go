@@ -38,6 +38,7 @@ type Settings struct {
 
 	LyricsOnly bool // a lista só mostra músicas com letra
 	ByArtist   bool // a lista agrupa as músicas por artista
+	Party      bool // a plateia pede músicas e manda emojis pelo celular
 }
 
 // apply copia as escolhas para as opções de reprodução.
@@ -169,6 +170,13 @@ var options = []option{
 		change: func(s *Settings, _ int) { s.ByArtist = !s.ByArtist },
 		beside: true,
 	},
+	{
+		label:  "Celulares:",
+		width:  182,
+		value:  func(s Settings) string { return either(s.Party, "Sim", "Não") },
+		change: func(s *Settings, _ int) { s.Party = !s.Party },
+		beside: true,
+	},
 }
 
 // cycle retorna o item a step posições de i, dando a volta nas pontas.
@@ -225,7 +233,13 @@ func timbreLabel(t synth.Timbre) string {
 func optionBox(i int) (x, y, w, h int) {
 	w = options[i].width
 	if options[i].beside {
-		return searchX + searchW + optionGap, searchY, w, searchH
+		x = searchX + searchW + optionGap
+		for _, opt := range options[:i] {
+			if opt.beside {
+				x += opt.width + optionGap
+			}
+		}
+		return x, searchY, w, searchH
 	}
 	x = optionsRight + optionGap
 	for _, opt := range options[i:] {

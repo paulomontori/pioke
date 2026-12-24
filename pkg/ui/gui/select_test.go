@@ -146,8 +146,8 @@ func TestOptionsReachableWithRemote(t *testing.T) {
 		t.Error("o nível deveria dar a volta para fácil")
 	}
 
-	press(s, navRight, navConfirm, navRight) // a visão por artista é a última
-	if s.focusedOption != len(options)-1 || !s.Settings().ByArtist {
+	press(s, navRight, navConfirm) // a visão por artista é a penúltima
+	if s.focusedOption != len(options)-2 || !s.Settings().ByArtist {
 		t.Errorf("foco em %d, por artista %v", s.focusedOption, s.Settings().ByArtist)
 	}
 
@@ -417,7 +417,7 @@ func TestViewByArtist(t *testing.T) {
 		t.Errorf("busca por artista achou %d músicas", len(s.items))
 	}
 	s.SetQuery("")
-	x, y, _, _ := optionBox(len(options) - 1)
+	x, y, _, _ := optionBox(len(options) - 2)
 	s.PointAt(x+5, y+5, true) // o botão ao lado da busca
 	if s.Settings().ByArtist || s.items[0].Title != "Ave Maria" || s.artists != nil {
 		t.Errorf("de volta à ordem por música: %+v", s.items)

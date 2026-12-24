@@ -4,13 +4,11 @@ import (
 	"fmt"
 	"slices"
 	"strings"
-	"unicode"
 
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/inpututil"
 	"github.com/hajimehoshi/ebiten/v2/text/v2"
 	"github.com/hajimehoshi/ebiten/v2/vector"
-	"golang.org/x/text/unicode/norm"
 
 	"pioke/pkg/song"
 )
@@ -28,12 +26,15 @@ const (
 	// (HitTest).
 	rowHeight = 34
 
+	// listRight é onde a lista acaba: à direita dela fica o QR code dos celulares.
+	listRight = qrX - 60
+
 	// Botão de exportar, no fim da linha selecionada.
 	exportLabel = "Exportar MP3"
 	exportW     = 150
-	exportX     = screenWidth - sidePadding - exportW
+	exportX     = listRight - exportW
 
-	artistTitleX = 400 // onde começam os títulos na visão por artista
+	artistTitleX = 330 // onde começam os títulos na visão por artista
 )
 
 // visibleRows é quantas linhas da lista cabem na área reservada pra ela — o resto rola por cima
@@ -106,13 +107,13 @@ func (s *SelectScreen) SetQuery(query string) {
 
 // filter refaz a lista com a busca e as opções atuais.
 func (s *SelectScreen) filter() {
-	words := strings.Fields(plain(s.query))
+	words := strings.Fields(song.Normalize(s.query))
 	s.items = nil
 	for _, item := range s.all {
 		if s.settings.LyricsOnly && !item.HasLyrics {
 			continue
 		}
-		searchable := plain(buildSongLabel(item))
+		searchable := song.Normalize(buildSongLabel(item))
 		if slices.ContainsFunc(words, func(w string) bool { return !strings.Contains(searchable, w) }) {
 			continue
 		}
@@ -147,7 +148,7 @@ func (s *SelectScreen) filter() {
 
 // artistKey agrupa as músicas do mesmo artista, sem diferenciar acentos, maiúsculas e espaços.
 func artistKey(item song.SongMetadata) string {
-	return strings.Join(strings.Fields(plain(item.Artist)), " ")
+	return strings.Join(strings.Fields(song.Normalize(item.Artist)), " ")
 }
 
 // startsArtist informa se a linha i é a primeira visível do artista dela, onde o nome aparece.
@@ -173,17 +174,6 @@ func (s *SelectScreen) setOption(i, step int) {
 		s.selected = max(slices.IndexFunc(s.items, func(m song.SongMetadata) bool { return m.FilePath == current.FilePath }), 0)
 		s.ensureSelectedVisible()
 	}
-}
-
-// plain tira acentos e maiúsculas, para a busca.
-func plain(s string) string {
-	var b strings.Builder
-	for _, r := range norm.NFD.String(strings.ToLower(s)) {
-		if !unicode.Is(unicode.Mn, r) {
-			b.WriteRune(r)
-		}
-	}
-	return b.String()
 }
 
 // buildSongLabel monta o texto de exibição de uma música (só título e artista — BPM/tom não
@@ -290,6 +280,7 @@ const (
 	actionNone action = iota
 	actionPlay
 	actionExport
+	actionQueue // abrir a fila dos celulares
 )
 
 // confirm retorna a ação do que está em foco na lista.
@@ -314,6 +305,9 @@ func (s *SelectScreen) Navigate(key navKey) action {
 			return actionNone
 		}
 		if key == navBack && !s.exportFocused {
+			if s.query == "" && s.settings.Party {
+				return actionQueue
+			}
 			s.SetQuery("")
 			return actionNone
 		}
@@ -350,7 +344,7 @@ func (s *SelectScreen) Navigate(key navKey) action {
 // HitTest converte uma posição de mouse (x, y) no índice (absoluto, em s.items) da linha da lista
 // sob o cursor, ou -1 se não houver nenhuma linha visível naquela posição.
 func (s *SelectScreen) HitTest(x, y int) int {
-	if y < selectListStartY || x < 0 || x >= screenWidth-sidePadding {
+	if y < selectListStartY || x < 0 || x >= listRight {
 		return -1
 	}
 	row := (y-selectListStartY)/rowHeight + s.scrollOffset
@@ -368,6 +362,9 @@ func (s *SelectScreen) PointAt(x, y int, clicked bool) action {
 	s.mouseX, s.mouseY, s.mouseSeen = x, y, true
 	if !moved && !clicked {
 		return actionNone
+	}
+	if clicked && s.settings.Party && x >= qrX && x < qrX+qrSize && y >= selectListStartY && y < listBottom() {
+		return actionQueue
 	}
 	if clicked && (s.pressScroll(x, y) || s.clickSearch(x, y)) {
 		return actionNone
@@ -495,7 +492,7 @@ func (s *SelectScreen) drawList(screen *ebiten.Image) {
 			labelX = artistTitleX
 			if s.startsArtist(i) {
 				if i > s.scrollOffset {
-					vector.StrokeLine(screen, sidePadding, float32(y)-2, screenWidth-sidePadding, float32(y)-2, 1, ColorOptionBG, false)
+					vector.StrokeLine(screen, sidePadding, float32(y)-2, listRight, float32(y)-2, 1, ColorOptionBG, false)
 				}
 				drawTextAt(screen, s.artists[i], s.fonts.Header, ColorProgressText, sidePadding, float64(y)+(rowHeight-4)/2, text.AlignStart, text.AlignCenter)
 			}
@@ -522,6 +519,9 @@ func (s *SelectScreen) drawExportButton(screen *ebiten.Image, y float32) {
 
 func (s *SelectScreen) drawFooter(screen *ebiten.Image) {
 	hint := "Digite para buscar   Tab ver por música ou artista   ↑ ↓ navegar   Enter tocar   → exportar   ↑ na primeira música: opções"
+	if s.settings.Party {
+		hint = "Digite para buscar   Tab música ou artista   ↑ ↓ navegar   Enter tocar   → exportar   Esc fila dos celulares   ↑ no topo: opções"
+	}
 	if s.query != "" {
 		hint = "Esc limpar a busca   ↑ ↓ navegar   Enter tocar   → exportar"
 	}
