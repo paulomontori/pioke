@@ -73,9 +73,11 @@ PioKe reads a song file, either a MusicXML score (`.musicxml`, `.xml`, `.mxl`), 
 
 Each file format has a translator into `model.Karaoke`: melody, lyrics, chords and accompaniment in separate lists, with absolute times. Sound, screens and scoring only know that type, so a new format only needs a translator. `Validate` states the rules a translator must follow. Details are in the [plan](docs/plano-formato-interno.md) (in Portuguese).
 
-### The whole song is rendered before playback
+### The song is rendered ahead of playback
 
-`pkg/synth` renders the complete song into a PCM buffer, and live playback uses the same rendering as exported files. Note timing therefore does not depend on goroutine scheduling or garbage collection. The cost is a short wait before the music starts, longer on slow devices with the `real` timbre.
+`pkg/synth` renders the song into a PCM buffer faster than it plays, and playback starts once enough of it is ready (`Stream.WaitPlayable`), which on a slow device means waiting longer. Exported files use the same rendering, so they sound the same, and note timing does not depend on goroutine scheduling or garbage collection.
+
+The volume depends on the loudest moment, which is not known yet when playback starts. PioKe renders only the densest passages first to estimate that peak, and a limiter lowers the volume briefly where the estimate falls short.
 
 ### Lyrics follow the audio
 

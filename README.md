@@ -12,7 +12,7 @@ PioKe é uma engine de karaokê e sintetizador de acordes em tempo real, leve e 
 * **Motor de Sincronização de Alta Precisão:** Loop de reprodução de 10 ms que acompanha a posição real do áudio, para a letra não se afastar do som.
 * **Sintetizador de Áudio Polifônico com Timbre Selecionável:** cálculo de frequências musicais baseado em afinação A4 (440Hz), com envelope de attack/release para evitar picotado entre notas adjacentes. Três timbres, escolhíveis em tempo de execução (flag `-timbre`): **real** (instrumentos gravados, cada parte com o que a partitura pede, inclusive bateria; padrão), **aditivo** (fundamental + harmônicos com peso decrescente) e **Karplus-Strong** (corda dedilhada).
 * **Interpretação da Partitura:** nos arquivos MusicXML, dinâmica (p, f, crescendo, acentos), apojaturas, trinados, mordentes, grupetos, trêmulos, arpejos e staccato.
-* **Pipeline de Áudio Multiplataforma:** a música é sintetizada inteira antes de tocar e reproduzida em PCM via **Oto v3** (`github.com/ebitengine/oto/v3`), então o que se ouve é igual ao arquivo exportado.
+* **Pipeline de Áudio Multiplataforma:** a música começa a tocar logo, com o som sempre gerado adiantado, e é reproduzida em PCM via **Oto v3** (`github.com/ebitengine/oto/v3`), então o que se ouve é igual ao arquivo exportado.
 * **Camada de UI Desacoplada:** interface `Renderer` no pacote `pkg/ui`, com duas implementações: terminal (TUI, com Bubble Tea) e janela gráfica (GUI, com Ebitengine).
 * **Avaliação de Canto (Scoring):** com o microfone ligado, a nota aparece ao fim da música, mesmo se ela for interrompida. O detector de pitch **YIN** compara o canto com a melodia, nota a nota, em afinação, ritmo e cobertura, com 3 níveis de dificuldade (`easy`/`medium`/`hard`). Gravações salvas podem ser reavaliadas com o subcomando `score`.
 * **Tom e Velocidade Ajustáveis:** som, cifras, letra e nota acompanham a mudança.
@@ -120,7 +120,7 @@ Só o `title` é obrigatório. Sem `syllables` com `pitch`, a música toca os ac
 
 ### Versão pronta
 
-Baixe o pacote do seu sistema na página de [versões](https://github.com/paulomontori/pioke/releases), extraia e abra o `pioke`. Há pacotes para Windows, Linux e Raspberry Pi (64 bits), e nenhum precisa do Go. A versão atual, `v0.1.0-beta.1`, é de teste. Para montar um pacote no seu computador, use `packaging/build.sh v1.0.0`; uma tag `v*` no GitHub monta, confere e publica todos.
+Baixe o pacote do seu sistema na página de [versões](https://github.com/paulomontori/pioke/releases), extraia e abra o `pioke`. Há pacotes para Windows, Linux e Raspberry Pi (64 bits), e nenhum precisa do Go. A versão atual, `v0.1.0-beta.2`, é de teste. Para montar um pacote no seu computador, use `packaging/build.sh v1.0.0`; uma tag `v*` no GitHub monta, confere e publica todos.
 
 O restante desta seção é para quem roda a partir do código.
 

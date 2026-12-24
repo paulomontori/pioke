@@ -1,6 +1,7 @@
 package gui
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"log"
@@ -43,10 +44,11 @@ type App struct {
 	// Valores iniciais, vindos da linha de comando; a tela de seleção permite mudar.
 	opts playback.Options
 
-	loadCh  <-chan loadedSong
-	preset  scoring.ScoringPreset
-	scoreCh <-chan scoring.Result
-	result  *ResultScreen
+	loadCh     <-chan loadedSong
+	cancelLoad context.CancelFunc // nil fora da tela de carregamento
+	preset     scoring.ScoringPreset
+	scoreCh    <-chan scoring.Result
+	result     *ResultScreen
 
 	exportDir string
 	volume    int        // volume da reprodução, de 0 a 100
@@ -61,12 +63,12 @@ type App struct {
 	session *playback.Session // nil fora da tela de reprodução
 }
 
-// loadedSong é o resultado de carregar e sintetizar uma música em segundo plano.
+// loadedSong é o resultado de carregar uma música em segundo plano, já com som bastante para começar.
 type loadedSong struct {
-	song *model.Karaoke
-	pcm  []byte
-	opts playback.Options
-	err  error
+	song  *model.Karaoke
+	sound *synth.Stream
+	opts  playback.Options
+	err   error
 }
 
 // exportJob é uma exportação em segundo plano.
@@ -273,8 +275,8 @@ func (a *App) updateExporting() {
 	}
 }
 
-// startLoading carrega e sintetiza a música fora do loop do Ebiten: a síntese pode levar alguns
-// segundos num Raspberry Pi e congelaria a janela.
+// startLoading carrega a música e gera o começo do som fora do loop do Ebiten, para não congelar a janela. O
+// resto do som é gerado enquanto ela toca.
 func (a *App) startLoading(filePath string) {
 	opts := a.sel.Settings().apply(a.opts)
 	opts.SongFile = filePath
@@ -283,6 +285,7 @@ func (a *App) startLoading(filePath string) {
 	a.savePreferences() // já aqui, para não perder se o programa for encerrado à força
 	// Com buffer: se a pessoa cancelar, ninguém lê o resultado e a goroutine ainda termina.
 	ch := make(chan loadedSong, 1)
+	ctx, cancel := context.WithCancel(context.Background())
 	go func() {
 		s, err := a.library.GetSong(filePath)
 		if err != nil {
@@ -290,9 +293,13 @@ func (a *App) startLoading(filePath string) {
 			return
 		}
 		s = opts.Arrange(s)
-		ch <- loadedSong{song: s, pcm: playback.Render(s, opts), opts: opts}
+		sound := playback.Stream(s, opts)
+		stop := context.AfterFunc(ctx, sound.Cancel)
+		if sound.WaitPlayable() && stop() {
+			ch <- loadedSong{song: s, sound: sound, opts: opts}
+		}
 	}()
-	a.loadCh = ch
+	a.loadCh, a.cancelLoad = ch, cancel
 	a.state = screenLoading
 }
 
@@ -310,7 +317,7 @@ func (a *App) updateLoading() {
 			return
 		}
 		a.player.DisplayHeader(loaded.song)
-		a.session = playback.Start(loaded.song, a.player, loaded.pcm, loaded.opts)
+		a.session = playback.Start(loaded.song, a.player, loaded.sound, loaded.opts)
 		a.session.SetVolume(a.volume)
 		switch {
 		case !a.session.HasMic():
@@ -319,7 +326,7 @@ func (a *App) updateLoading() {
 		default:
 			a.player.ShowMessage("Música sem letra ou sem melodia conhecida: grava sua voz, mas não vale nota")
 		}
-		a.loadCh = nil
+		a.loadCh, a.cancelLoad = nil, nil
 		a.state = screenPlayback
 	default:
 	}
@@ -466,7 +473,17 @@ func (a *App) backToSelect() {
 	a.restart = 0
 	a.scoreCh = nil
 	a.result = nil
-	a.loadCh = nil // um carregamento em andamento é descartado
+	if a.cancelLoad != nil {
+		a.cancelLoad()
+		select {
+		case loaded := <-a.loadCh: // ficou pronta neste instante
+			if loaded.sound != nil {
+				loaded.sound.Cancel()
+			}
+		default:
+		}
+	}
+	a.loadCh, a.cancelLoad = nil, nil
 	a.state = screenSelect
 }
 

@@ -51,58 +51,76 @@ type mixer struct {
 	controls []model.Control
 }
 
-// renderReal sintetiza a música com amostras de instrumentos gravados, cada parte com o instrumento
-// que a partitura pede. Sem guide, a melodia não toca.
-func renderReal(s *model.Karaoke, guide bool) ([]byte, error) {
-	if guide {
-		return renderRealMix(s, 1)
-	}
-	return renderRealMix(s, 0)
+// realPlan é o que o timbre real vai tocar.
+type realPlan struct {
+	font     *meltysynth.SoundFont
+	complete bool // o SoundFont tem todos os instrumentos
+
+	notes     []realNote
+	mixers    []mixer
+	guideGain float64
+	volume    int   // do acompanhamento, 0 a 127
+	endMS     int64 // onde a música acaba, sem contar a ressonância
 }
 
-// renderRealMix é renderReal com o volume da melodia guia, de 0 (sem guia) a 1.
-func renderRealMix(s *model.Karaoke, guideGain float64) ([]byte, error) {
-	guide := guideGain > 0
+// planReal prepara a música para tocar com amostras de instrumentos gravados, cada parte com o instrumento que
+// a partitura pede. guideGain é o volume da melodia guia, de 0 (sem guia) a 1.
+func planReal(s *model.Karaoke, guideGain float64) (*realPlan, error) {
 	font, complete, err := soundfont.Font()
 	if err != nil {
 		return nil, err
 	}
-
-	var notes []realNote
-	if guide {
-		notes = melodyNotes(s)
+	p := &realPlan{font: font, complete: complete, mixers: mixersOf(s), guideGain: guideGain, volume: accompanimentVolume, endMS: s.DurationMS}
+	if guideGain > 0 {
+		p.notes = melodyNotes(s)
 	}
-	notes = append(notes, accompanimentNotes(s)...)
-	volume := accompanimentVolume
-	if !guide {
-		volume = backingVolume
-		if len(notes) == 0 {
-			notes = segmentNotes(chordSegments(s.Chords), chordProgram)
+	p.notes = append(p.notes, accompanimentNotes(s)...)
+	if guideGain == 0 {
+		p.volume = backingVolume
+		if len(p.notes) == 0 {
+			p.notes = segmentNotes(chordSegments(s.Chords), chordProgram)
 		}
 	}
-
-	end := s.DurationMS
-	for _, n := range notes {
-		end = max(end, n.endMS)
+	for _, n := range p.notes {
+		p.endMS = max(p.endMS, n.endMS)
 	}
-	bank := &synthBank{font: font, complete: complete, guideGain: guideGain, volume: volume, channels: map[voice]bankChannel{}}
-	events := bank.schedule(notes, mixersOf(s))
+	return p, nil
+}
+
+// realRenderer gera o som de um plano aos poucos.
+type realRenderer struct {
+	bank   *synthBank
+	events []synthEvent
+	pos    int // amostras já geradas
+}
+
+func (p *realPlan) renderer() (*realRenderer, error) {
+	bank := &synthBank{font: p.font, complete: p.complete, guideGain: p.guideGain, volume: p.volume, channels: map[voice]bankChannel{}}
+	events := bank.schedule(p.notes, p.mixers)
 	if bank.err != nil {
 		return nil, fmt.Errorf("erro ao preparar o sintetizador: %w", bank.err)
 	}
+	return &realRenderer{bank: bank, events: events}, nil
+}
 
-	left := make([]float32, sampleAt(end+tailMS))
-	right := make([]float32, len(left))
-	pos := 0
-	for _, e := range events {
-		if at := min(sampleAt(e.ms), len(left)); at > pos {
-			bank.render(left[pos:at], right[pos:at])
-			pos = at
+// next preenche left e right com as próximas amostras.
+func (r *realRenderer) next(left, right []float32) {
+	done := 0
+	for done < len(left) {
+		n := len(left) - done
+		if len(r.events) > 0 {
+			at := sampleAt(r.events[0].ms) - r.pos
+			if at <= 0 {
+				r.events[0].play()
+				r.events = r.events[1:]
+				continue
+			}
+			n = min(n, at)
 		}
-		e.play()
+		r.bank.render(left[done:done+n], right[done:done+n])
+		done += n
+		r.pos += n
 	}
-	bank.render(left[pos:], right[pos:])
-	return stereoPCM(left, right), nil
 }
 
 type synthEvent struct {
@@ -363,29 +381,4 @@ func accompanimentNotes(s *model.Karaoke) []realNote {
 		}
 	}
 	return notes
-}
-
-// stereoPCM converte o áudio em PCM estéreo 16-bit, ajustando o volume para o pico ficar em realPeak
-// e apagando o fim aos poucos.
-func stereoPCM(left, right []float32) []byte {
-	fade := min(sampleAt(tailMS/2), len(left))
-	for i := range fade {
-		g := float32(i) / float32(fade)
-		left[len(left)-1-i] *= g
-		right[len(right)-1-i] *= g
-	}
-	var peak float32
-	for i := range left {
-		peak = max(peak, left[i], -left[i], right[i], -right[i])
-	}
-	gain := float32(0)
-	if peak > 0 {
-		gain = realPeak * math.MaxInt16 / peak
-	}
-	out := make([]byte, len(left)*BytesPerSample*ChannelCount)
-	for i := range left {
-		putSample(out[4*i:], left[i]*gain)
-		putSample(out[4*i+2:], right[i]*gain)
-	}
-	return out
 }
