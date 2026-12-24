@@ -2,7 +2,9 @@
 
 O que mudou em cada versão do PioKe. O histórico completo está nos [commits](https://github.com/paulomontori/pioke/commits/main).
 
-## Próxima versão
+## v0.1.0-beta.2 (2026-12-24)
+
+Karaokê em MIDI e músicas que começam a tocar quase na hora.
 
 - Leitura de karaokê em MIDI (`.kar` e `.mid`): letra com as quebras de linha do arquivo, todas as faixas, e volume, pan, pedal e pitch bend no timbre `real`. A melodia que vale nota é encontrada automaticamente.
 - Duetos em `.kar`, com um cantor em cada faixa, valem nota nas duas vozes.
