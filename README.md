@@ -122,7 +122,7 @@ Só o `title` é obrigatório. Sem `syllables` com `pitch`, a música toca os ac
 
 ### Versão pronta
 
-Baixe o pacote do seu sistema na página de [versões](https://github.com/paulomontori/pioke/releases), extraia e abra o `pioke`. Há pacotes para Windows, Linux e Raspberry Pi (64 bits), e nenhum precisa do Go. A versão atual, `v0.1.0-beta.2`, é de teste. Para montar um pacote no seu computador, use `packaging/build.sh v1.0.0`; uma tag `v*` no GitHub monta, confere e publica todos.
+Baixe o pacote do seu sistema na página de [versões](https://github.com/paulomontori/pioke/releases), extraia e abra o `pioke`. Há pacotes para Windows, Linux e Raspberry Pi (64 bits), e nenhum precisa do Go. A versão atual, `v0.1.0-beta.3`, é de teste. Para montar um pacote no seu computador, use `packaging/build.sh v1.0.0`; uma tag `v*` no GitHub monta, confere e publica todos.
 
 O restante desta seção é para quem roda a partir do código.
 
