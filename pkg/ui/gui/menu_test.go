@@ -160,3 +160,11 @@ func TestPhoneSingerGetsOriginalTone(t *testing.T) {
 		t.Errorf("as escolhas da tela deveriam voltar: %+d, %d%%", s.Transpose, s.Speed)
 	}
 }
+
+func TestVoiceReturnStartsOff(t *testing.T) {
+	s := NewSelectScreen(nil, Settings{}).Settings()
+	v := newVoiceReturn()
+	if v.apply(s, Settings{}); v.on || v.busy != nil {
+		t.Error("sem escolha salva, o microfone não pode sair pela caixa de som")
+	}
+}

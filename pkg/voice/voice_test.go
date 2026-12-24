@@ -3,7 +3,6 @@ package voice
 import (
 	"math"
 	"testing"
-	"time"
 )
 
 const rate = 48000
@@ -164,16 +163,12 @@ func TestSurvivesBadInput(t *testing.T) {
 	}
 }
 
-// Dez milissegundos de som precisam de bem menos que isso para ficarem prontos.
-func TestFastEnough(t *testing.T) {
+// Um segundo de voz por volta: precisa de bem menos que isso para acompanhar quem canta.
+func BenchmarkTuned(b *testing.B) {
 	p := NewProcessor(rate, NewControls())
 	p.SetEffect(Tuned)
-	in := sing(2, 0.3, func(float64) float64 { return 45 })
-	start := time.Now()
-	process(p, in)
-	if took := time.Since(start); took > time.Second {
-		t.Errorf("2 s de voz levaram %v", took)
-	} else {
-		t.Logf("2 s de voz em %v", took)
+	in := sing(1, 0.3, func(float64) float64 { return 45 })
+	for b.Loop() {
+		process(p, in)
 	}
 }

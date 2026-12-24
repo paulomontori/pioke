@@ -11,6 +11,7 @@ import (
 	"github.com/hajimehoshi/ebiten/v2/vector"
 
 	"pioke/pkg/song"
+	"pioke/pkg/voice"
 )
 
 const (
@@ -107,6 +108,9 @@ type SelectScreen struct {
 func NewSelectScreen(items []song.SongMetadata, settings Settings) *SelectScreen {
 	if settings.Speed == 0 {
 		settings.Speed = 100
+	}
+	if settings.Effect == "" {
+		settings.Effect = voice.Off
 	}
 	if settings.VoiceVolume == 0 {
 		settings.VoiceVolume = 100
