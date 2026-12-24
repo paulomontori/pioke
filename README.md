@@ -16,7 +16,8 @@ PioKe é uma engine de karaokê e sintetizador de acordes em tempo real, leve e 
 * **Camada de UI Desacoplada:** interface `Renderer` no pacote `pkg/ui`, com duas implementações: terminal (TUI, com Bubble Tea) e janela gráfica (GUI, com Ebitengine).
 * **Avaliação de Canto (Scoring):** com o microfone ligado, a nota aparece ao fim da música, mesmo se ela for interrompida. O detector de pitch **YIN** compara o canto com a melodia, nota a nota, em afinação, ritmo e cobertura, com 3 níveis de dificuldade (`easy`/`medium`/`hard`). Gravações salvas podem ser reavaliadas com o subcomando `score`.
 * **Tom e Velocidade Ajustáveis:** som, cifras, letra e nota acompanham a mudança.
-* **Pedidos pelo celular:** um QR code na tela abre uma página na rede local, em que a plateia busca músicas, entra na fila e manda emojis para quem está cantando.
+* **Pedidos pelo celular:** um QR code na tela abre uma página na rede local, em que a plateia busca músicas, entra na fila manda emojis e vídeos curtos e dá nota para quem está cantando, que controla a própria música pelo celular.
+* **Efeitos na voz:** a voz do microfone sai pela caixa de som com Reverb, Chorus, afinação discreta ou Autotune, que puxam o canto para as notas da música.
 * **Exportação:** salva a música em MP3 ou WAV.
 * **Arquitetura Modular:** Separação limpa entre os pacotes `pkg/model`, `pkg/parser`, `pkg/engine`, `pkg/synth`, `pkg/audio`, `pkg/scoring`, `pkg/playback`, `pkg/song` e `pkg/ui`.
 
@@ -67,7 +68,7 @@ Os detalhes de cada pacote estão em [`doc.md`](doc.md).
 │   ├── golden/            # Retratos das músicas, usados pelos testes
 │   ├── model/             # Formato interno da música (Karaoke) e eventos de reprodução
 │   ├── parser/            # Traduz MusicXML, .kar/.mid e JSON/YAML para o formato interno
-│   ├── party/             # Página dos celulares: fila de músicas e emojis
+│   ├── party/             # Página dos celulares: fila de músicas, votos, vídeos e comandos
 │   ├── playback/          # Orquestra reprodução, tom, velocidade, gravação e exportação
 │   ├── profile/           # Preferências e recordes salvos em pioke.json
 │   ├── scoring/           # Avaliação de canto: detecção de pitch (YIN) e pontuação nota a nota
@@ -75,6 +76,7 @@ Os detalhes de cada pacote estão em [`doc.md`](doc.md).
 │   ├── song/              # Biblioteca: varre a pasta de músicas e carrega cada formato
 │   ├── songfile/          # Estrutura dos arquivos JSON/YAML
 │   ├── soundfont/         # Amostras dos instrumentos do timbre real
+│   ├── voice/             # Efeitos na voz ao vivo: afinação, chorus e reverb
 │   ├── synth/             # Os três timbres, acordes, transposição e mixagem
 │   └── ui/                # Abstração da UI, com terminal (tui) e janela gráfica (gui)
 ├── songs/                 # Músicas de exemplo e seus créditos
@@ -187,6 +189,9 @@ Com a janela gráfica aberta, há um QR code no canto da tela. Quem está no mes
 
 * O primeiro pedido abre a tela da fila, com o código grande. A próxima música começa sozinha depois de 15 segundos: **Enter** começa já, **Espaço** segura, **Delete** tira a música escolhida e **Esc** vai para a lista. Da lista, **Esc** ou um clique no código volta para a fila.
 * Cada celular pode ter até 3 músicas esperando e só tira da fila as suas.
+* Quem está cantando um pedido seu pode começar, pausar, e mudar o tom e a velocidade pelo celular. Cada pedido começa no tom original.
+* A plateia dá notas de 1 a 10, durante a música e no resultado. A nota do público é a média delas, de 0 a 100, e aparece ao lado da do PioKe, ou sozinha com "Dar nota" desligada. Quem canta não vota em si mesmo.
+* O botão 🎬 manda um vídeo de até 4 segundos, sem som, que passa duas vezes na tela. O próprio celular corta e converte. **Delete** no computador tira o vídeo da tela, e "Vídeos da plateia" os desliga.
 * Na primeira vez, o Windows pergunta se o PioKe pode usar a rede: permita em **redes privadas**. Se o celular não abrir a página, confira se ele está no mesmo Wi-Fi: redes de visitante costumam separar os aparelhos.
 * A página só responde a aparelhos da rede local e não usa a internet. Qualquer um nessa rede pode participar; para desligar, mude **Celulares** para "Não".
 
@@ -214,11 +219,19 @@ As flags podem vir em qualquer posição em relação ao caminho da música.
 
 ### Sua nota
 
-Na janela gráfica, as opções ficam no topo da tela de músicas: quais músicas mostrar, tom, velocidade, timbre, melodia guia, dar nota e nível. Suba a partir da primeira música para chegar nelas, use ← → para escolher e Enter para mudar (ou `-` para voltar ao valor anterior), ou clique (o botão direito volta). Tom e velocidade valem para todas as músicas até você mudar de novo. As flags definem só os valores iniciais.
+Na janela gráfica, as opções ficam no menu **Configurações**: **F1** ou o botão no alto da lista (suba a partir da primeira música para chegar nele) e, durante a música, **M**. Use ↑ ↓ para escolher e ← → para mudar, ou o mouse. A música continua com o menu aberto e só recomeça, ao fechar, se a mudança precisar disso.
+
+"Efeito na voz" faz o microfone sair pela caixa de som, com **Reverb**, **Chorus**, **Afinada** (puxa a voz para a nota certa) ou **Autotune** (o mesmo, com som robótico); durante a música, **V** alterna entre eles. A nota continua sendo dada pela voz original. Para funcionar bem:
+
+* Desligue o "Escutar este dispositivo" do Windows, se estiver ligado, ou a voz sai duas vezes.
+* TVs costumam atrasar o som. Se a voz voltar atrasada, escolha a caixa do computador em "Saída da voz" ou use o modo jogo da TV.
+* Se apitar, abaixe o "Volume da voz" ou afaste o microfone da caixa.
+
+ Tom e velocidade valem para todas as músicas até você mudar de novo. As flags definem só os valores iniciais.
 
 O timbre, a guia, a nota, o nível e o volume ficam salvos para a próxima vez, em `pioke.json`. Uma flag passada na linha de comando vale mais que o valor salvo. A lista mostra seu recorde em cada música, no nível escolhido; não contam músicas interrompidas nem mais lentas que a original.
 
-Com "Dar nota" ligada, a tela mostra as notas da melodia passando e a sua voz sobre elas: verde quando está afinada, laranja quando não.
+Com "Dar nota" ligada, a tela mostra as notas da melodia passando e a sua voz sobre elas: verde quando está afinada, laranja quando não. A tolerância depende do nível. "Melodia na tela" troca o desenho entre barras e ondas.
 
 A opção **MÚSICAS** alterna entre todas e só as que têm letra, e também fica salva.
 
@@ -248,7 +261,7 @@ go run ./cmd/pioke-cli score recordings/minha-musica_20260812-140750.wav -level 
 
 * `<gravacao.wav>` (posicional, obrigatório): caminho do `.wav` salvo por `-record`. O `.json` de metadados correspondente (mesmo nome base) precisa estar ao lado.
 * **Começo mais tolerante:** nos 3 primeiros segundos de canto, contados da primeira nota da melodia, os erros de afinação e de ritmo descontam 20% menos pontos, em todos os níveis. Notas não cantadas não ganham pontos. No detalhamento, essas notas aparecem com `*`.
-* `-level easy|medium|hard`: nível de dificuldade (padrão `medium`). Controla a tolerância de afinação e de ritmo e a generosidade da nota. No fácil, cantar mal fica perto de 50, cantar razoavelmente chega a 90, e só cantando muito bem se passa de 95. Cantar em outra oitava, usar um microfone de volume baixo ou ter atraso no som não tira pontos. A tabela completa está em `pkg/scoring/preset.go`.
+* `-level easy|medium|hard`: nível de dificuldade (padrão `medium`). Controla a tolerância de afinação e de ritmo e a generosidade da nota. No fácil, cantar mal fica perto de 50, cantar razoavelmente chega a 90, e só cantando muito bem se passa de 95. No médio, quem canta razoavelmente fica perto de 80, e no difícil, de 65. Cantar em outra oitava, usar um microfone de volume baixo ou ter atraso no som não tira pontos. A tabela completa está em `pkg/scoring/preset.go`.
 * `-song caminho`: sobrescreve a música de referência; por padrão usa a música gravada nos metadados da gravação.
 
 ---

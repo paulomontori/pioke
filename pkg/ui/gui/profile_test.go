@@ -38,7 +38,7 @@ func TestOnlyFairScoresBecomeRecords(t *testing.T) {
 		t.Fatal(err)
 	}
 	finish := func(score float64, speed int, stoppedAtMS int64) string {
-		a := &App{profile: p, songFile: "songs/a.mxl", sel: NewSelectScreen(nil, Settings{Speed: speed, Preset: scoring.PresetEasy})}
+		a := &App{profile: p, songFile: "songs/a.mxl", songSpeed: speed, sel: NewSelectScreen(nil, Settings{Speed: speed, Preset: scoring.PresetEasy})}
 		a.result = NewResultScreen(nil, "A")
 		a.result.SetPartial(stoppedAtMS, 10000)
 		a.updateRecord(scoring.Result{Preset: scoring.PresetEasy, FinalScore: score, CoverageScore: 100, Notes: make([]scoring.NoteBreakdown, 3)})

@@ -91,7 +91,7 @@ func heldSteps(ticks int) int {
 // passo é o do toque (ver Navigate e pressScroll); dali em diante para na ponta, e só um toque novo dá a
 // volta na lista.
 func (s *SelectScreen) updateHeld() {
-	if s.focusedOption < 0 && !s.enteredList {
+	if s.focused == topNone && !s.enteredList {
 		s.glide(heldSteps(inpututil.KeyPressDuration(ebiten.KeyDown)))
 		s.glide(-heldSteps(inpututil.KeyPressDuration(ebiten.KeyUp)))
 	}
@@ -127,7 +127,7 @@ func (s *SelectScreen) pressScroll(x, y int) bool {
 	case scrollTrack:
 		s.dragTo(y)
 	}
-	s.focusedOption, s.exportFocused = -1, false
+	s.focused, s.exportFocused = topNone, false
 	return true
 }
 
@@ -146,7 +146,7 @@ func (s *SelectScreen) wheel(dy float64, x, y int) {
 	if row := s.HitTest(x, y); row >= 0 {
 		s.selected = row
 	}
-	s.focusedOption, s.exportFocused = -1, false
+	s.focused, s.exportFocused = topNone, false
 }
 
 func (s *SelectScreen) drawScrollbar(screen *ebiten.Image) {

@@ -49,8 +49,8 @@ func Serve(p *Party) (*Server, error) {
 		http: &http.Server{
 			Handler:           p.handler(),
 			ReadHeaderTimeout: 5 * time.Second,
-			ReadTimeout:       10 * time.Second,
-			WriteTimeout:      10 * time.Second,
+			ReadTimeout:       30 * time.Second,
+			WriteTimeout:      40 * time.Second,
 			IdleTimeout:       time.Minute,
 			MaxHeaderBytes:    8 << 10,
 		},
@@ -131,6 +131,23 @@ func (p *Party) handler() http.Handler {
 			finish(w, p.react(guestOf(r), in.Emoji, in.Name))
 		}
 	})
+	mux.HandleFunc("POST /api/control", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			Command Command `json:"command"`
+		}
+		if read(w, r, &in) {
+			finish(w, p.control(guestOf(r), in.Command))
+		}
+	})
+	mux.HandleFunc("POST /api/vote", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			Value int `json:"value"`
+		}
+		if read(w, r, &in) {
+			finish(w, p.vote(guestOf(r), in.Value))
+		}
+	})
+	mux.HandleFunc("POST /api/video", p.serveVideo)
 	return guard(mux)
 }
 
@@ -150,7 +167,7 @@ func guard(next http.Handler) http.Handler {
 			return
 		}
 		h := w.Header()
-		h.Set("Content-Security-Policy", "default-src 'self'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
+		h.Set("Content-Security-Policy", "default-src 'self'; img-src 'self' data:; media-src blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
 		h.Set("X-Content-Type-Options", "nosniff")
 		h.Set("Referrer-Policy", "no-referrer")
 		h.Set("Cache-Control", "no-cache")
@@ -202,7 +219,7 @@ func reply(w http.ResponseWriter, v any) {
 
 func finish(w http.ResponseWriter, err error) {
 	switch {
-	case errors.Is(err, ErrTooFast):
+	case errors.Is(err, ErrTooFast), errors.Is(err, ErrVideoSoon):
 		http.Error(w, err.Error(), http.StatusTooManyRequests)
 	case err != nil:
 		http.Error(w, err.Error(), http.StatusConflict)

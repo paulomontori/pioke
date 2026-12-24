@@ -41,10 +41,37 @@ const (
 // (ver scrollOffset), em vez de estourar a tela quando a biblioteca tem muitas músicas.
 var visibleRows = (selectListBottom - selectListStartY) / rowHeight
 
-// SelectScreen exibe a lista de músicas da biblioteca e uma barra de opções (ver options), e permite
+// topButton é um botão acima da lista.
+type topButton int
+
+const (
+	topNone topButton = iota - 1
+	topMenu           // abre as configurações
+	topView           // ver por música ou por artista
+	topButtons
+)
+
+// topBox retorna a área de um botão de cima.
+func topBox(b topButton) (x, y, w, h int) {
+	if b == topView {
+		return searchX + searchW + 8, searchY, 210, searchH
+	}
+	return screenWidth - sidePadding - 230, 26, 230, 48
+}
+
+func topAt(x, y int) topButton {
+	for b := range topButtons {
+		if bx, by, w, h := topBox(b); x >= bx && x < bx+w && y >= by && y < by+h {
+			return b
+		}
+	}
+	return topNone
+}
+
+// SelectScreen exibe a lista de músicas da biblioteca e permite
 // escolher por mouse, teclado ou controle remoto de TV. Um controle só tem setas + OK/voltar, então
-// tudo é alcançável assim: subir a partir da primeira música leva às opções, ◀/▶ andam entre elas,
-// OK muda a opção em foco e descer volta à lista. Na lista, ▶ leva ao botão de exportar da música. A navegação é mantida separada da leitura de input
+// tudo é alcançável assim: subir a partir da primeira música leva às configurações e à ordem da lista,
+// ◀/▶ andam entre as duas, OK aciona e descer volta à lista. Na lista, ▶ leva ao botão de exportar da música. A navegação é mantida separada da leitura de input
 // do Ebiten (Update) para poder ser testada sem um game loop rodando.
 type SelectScreen struct {
 	all    []song.SongMetadata // a biblioteca inteira; items são as que passam pelos filtros
@@ -66,8 +93,8 @@ type SelectScreen struct {
 	enteredList bool       // a seta para baixo segurada foi a que saiu das opções: não rola a lista
 
 	settings      Settings
-	focusedOption int  // opção em foco, ou -1 com o foco na lista
-	exportFocused bool // com o foco na lista: no botão de exportar, e não na música
+	focused       topButton // botão de cima em foco, ou topNone com o foco na lista
+	exportFocused bool      // com o foco na lista: no botão de exportar, e não na música
 
 	// best informa o recorde de uma música em um nível; nil se não há recordes.
 	best func(songFile, level string) (int, bool)
@@ -81,13 +108,16 @@ func NewSelectScreen(items []song.SongMetadata, settings Settings) *SelectScreen
 	if settings.Speed == 0 {
 		settings.Speed = 100
 	}
+	if settings.VoiceVolume == 0 {
+		settings.VoiceVolume = 100
+	}
 	fonts := NewFonts()
 
 	s := &SelectScreen{
-		all:           items,
-		settings:      settings,
-		focusedOption: -1,
-		fonts:         fonts,
+		all:      items,
+		settings: settings,
+		focused:  topNone,
+		fonts:    fonts,
 	}
 	s.SetQuery("")
 	return s
@@ -156,11 +186,16 @@ func (s *SelectScreen) startsArtist(i int) bool {
 	return i == s.scrollOffset || artistKey(s.items[i]) != artistKey(s.items[i-1])
 }
 
-// setOption muda a opção i e, se ela afeta a lista, a refaz, mantendo a música selecionada se ela continuar
-// lá e não for a primeira.
+// setOption muda a opção i do menu.
 func (s *SelectScreen) setOption(i, step int) {
+	s.change(func(settings *Settings) { options[i].change(settings, step) })
+}
+
+// change muda as escolhas e, se isso afeta a lista, a refaz, mantendo a música selecionada se ela continuar
+// lá e não for a primeira.
+func (s *SelectScreen) change(f func(*Settings)) {
 	before := s.settings
-	options[i].change(&s.settings, step)
+	f(&s.settings)
 	if s.settings.LyricsOnly == before.LyricsOnly && s.settings.ByArtist == before.ByArtist {
 		return
 	}
@@ -249,7 +284,7 @@ func (s *SelectScreen) Confirm() *song.SongMetadata {
 // Settings retorna as escolhas atuais.
 func (s *SelectScreen) Settings() Settings { return s.settings }
 
-// changeOption muda a opção com o rótulo informado e descreve o novo valor (ex: "TOM +2").
+// changeOption muda a opção com o rótulo informado e descreve o novo valor (ex: "Tom +2").
 func (s *SelectScreen) changeOption(label string, step int) string {
 	for _, opt := range options {
 		if opt.label == label {
@@ -270,7 +305,7 @@ const (
 	navRight
 	navConfirm
 	navBack
-	navPrevious // só nas opções: volta ao valor anterior
+	navPrevious // só no menu: volta ao valor anterior
 )
 
 // action é o que a pessoa pediu para fazer com a música selecionada.
@@ -281,6 +316,7 @@ const (
 	actionPlay
 	actionExport
 	actionQueue // abrir a fila dos celulares
+	actionMenu  // abrir as configurações
 )
 
 // confirm retorna a ação do que está em foco na lista.
@@ -297,7 +333,7 @@ func (s *SelectScreen) confirm() action {
 
 // Navigate aplica um comando de navegação e retorna a ação que ele pediu, se pediu alguma.
 func (s *SelectScreen) Navigate(key navKey) action {
-	if s.focusedOption < 0 {
+	if s.focused == topNone {
 		if key == navConfirm {
 			return s.confirm()
 		}
@@ -315,7 +351,7 @@ func (s *SelectScreen) Navigate(key navKey) action {
 		switch key {
 		case navUp:
 			if s.selected == 0 {
-				s.focusedOption = 0
+				s.focused = topMenu
 			} else {
 				s.MoveSelection(-1)
 			}
@@ -327,17 +363,24 @@ func (s *SelectScreen) Navigate(key navKey) action {
 
 	switch key {
 	case navLeft:
-		s.focusedOption = max(s.focusedOption-1, 0)
+		s.focused = max(s.focused-1, 0)
 	case navRight:
-		s.focusedOption = min(s.focusedOption+1, len(options)-1)
+		s.focused = min(s.focused+1, topButtons-1)
 	case navConfirm:
-		s.setOption(s.focusedOption, 1)
-	case navPrevious:
-		s.setOption(s.focusedOption, -1)
+		return s.press(s.focused)
 	case navDown, navBack:
-		s.focusedOption = -1
+		s.focused = topNone
 		s.enteredList = key == navDown
 	}
+	return actionNone
+}
+
+// press aciona um botão de cima.
+func (s *SelectScreen) press(b topButton) action {
+	if b == topMenu {
+		return actionMenu
+	}
+	s.toggleView()
 	return actionNone
 }
 
@@ -372,10 +415,10 @@ func (s *SelectScreen) PointAt(x, y int, clicked bool) action {
 	if s.pressed != scrollNone {
 		return actionNone // arrastando a barra, o mouse pode passar por cima da lista
 	}
-	if i := optionAt(x, y); i >= 0 {
-		s.focusedOption = i
+	if b := topAt(x, y); b != topNone {
+		s.focused = b
 		if clicked {
-			s.setOption(i, 1)
+			return s.press(b)
 		}
 		return actionNone
 	}
@@ -383,7 +426,7 @@ func (s *SelectScreen) PointAt(x, y int, clicked bool) action {
 	if row < 0 {
 		return actionNone
 	}
-	s.focusedOption = -1
+	s.focused = topNone
 	s.selected = row
 	s.exportFocused = x >= exportX && x < exportX+exportW
 	if !clicked {
@@ -406,7 +449,7 @@ var navKeys = map[ebiten.Key]navKey{
 
 // toggleView alterna entre ver por música e por artista.
 func (s *SelectScreen) toggleView() {
-	s.setOption(slices.IndexFunc(options, func(o option) bool { return o.label == optionView }), 1)
+	s.change(func(settings *Settings) { settings.ByArtist = !settings.ByArtist })
 }
 
 // Update lê teclado e mouse e retorna o que fazer com a música selecionada (ver Confirm).
@@ -428,10 +471,6 @@ func (s *SelectScreen) Update() action {
 	mx, my := ebiten.CursorPosition()
 	_, dy := ebiten.Wheel()
 	s.wheel(dy, mx, my)
-	if i := optionAt(mx, my); i >= 0 && inpututil.IsMouseButtonJustPressed(ebiten.MouseButtonRight) {
-		s.focusedOption = i
-		return s.Navigate(navPrevious)
-	}
 	return s.PointAt(mx, my, inpututil.IsMouseButtonJustPressed(ebiten.MouseButtonLeft))
 }
 
@@ -439,7 +478,7 @@ func (s *SelectScreen) Draw(screen *ebiten.Image) {
 	screen.Fill(ColorBackground)
 
 	s.drawHeader(screen)
-	drawOptions(screen, s.fonts, s.settings, s.focusedOption)
+	s.drawTop(screen)
 	s.drawSearch(screen)
 	s.drawList(screen)
 	s.drawScrollbar(screen)
@@ -459,6 +498,37 @@ func (s *SelectScreen) drawHeader(screen *ebiten.Image) {
 	drawTextAt(screen, songCount(len(s.items)), s.fonts.Header, ColorHeader, textX, selectHeaderY+52, text.AlignStart, text.AlignStart)
 }
 
+// drawTop desenha os botões de cima e, ao lado das configurações, o tom e a velocidade se não são os da
+// música: esquecidos, surpreenderiam o próximo a cantar.
+func (s *SelectScreen) drawTop(screen *ebiten.Image) {
+	for b := range topButtons {
+		bx, by, bw, bh := topBox(b)
+		x, y, w, h := float32(bx), float32(by), float32(bw), float32(bh)
+		vector.FillRect(screen, x, y, w, h, ColorOptionBG, false)
+		col := ColorSung
+		if b == s.focused {
+			vector.StrokeRect(screen, x, y, w, h, 3, ColorCurrent, false)
+			col = ColorCurrent
+		}
+		middle := float64(y + h/2)
+		if b == topMenu {
+			drawTextAt(screen, "Configurações", s.fonts.Header, col, float64(x+w/2), middle, text.AlignCenter, text.AlignCenter)
+			continue
+		}
+		drawTextAt(screen, "Ver por:", s.fonts.Small, ColorProgressText, float64(x)+optionPadding, middle, text.AlignStart, text.AlignCenter)
+		drawTextAt(screen, either(s.settings.ByArtist, "Artista", "Música"), s.fonts.Header, col, float64(x+w)-optionPadding, middle, text.AlignEnd, text.AlignCenter)
+	}
+	var changed []string
+	if s.settings.Transpose != 0 {
+		changed = append(changed, fmt.Sprintf("Tom %+d", s.settings.Transpose))
+	}
+	if s.settings.Speed != 100 {
+		changed = append(changed, fmt.Sprintf("Velocidade %d%%", s.settings.Speed))
+	}
+	x, y, _, h := topBox(topMenu)
+	drawTextAt(screen, strings.Join(changed, "   "), s.fonts.Header, ColorCurrent, float64(x)-20, float64(y)+float64(h)/2, text.AlignEnd, text.AlignCenter)
+}
+
 func songCount(n int) string {
 	if n == 1 {
 		return "1 música"
@@ -470,7 +540,7 @@ func (s *SelectScreen) drawList(screen *ebiten.Image) {
 	if len(s.items) == 0 {
 		msg := "Nenhuma música encontrada."
 		if s.settings.LyricsOnly {
-			msg = "Nenhuma música com letra encontrada. Para ver as outras, mude a opção MÚSICAS."
+			msg = "Nenhuma música com letra encontrada. Para ver as outras, mude Músicas nas Configurações."
 		}
 		drawTextAt(screen, msg, s.fonts.Preview, ColorUpcoming, sidePadding, selectListStartY, text.AlignStart, text.AlignStart)
 		return
@@ -483,7 +553,7 @@ func (s *SelectScreen) drawList(screen *ebiten.Image) {
 		// A cor sozinha já marca a linha selecionada (sem precisar de um prefixo "> " de texto,
 		// que lembra terminal e pesa a lista).
 		col := ColorHeader
-		if i == s.selected && s.focusedOption < 0 {
+		if i == s.selected && s.focused == topNone {
 			col = ColorCurrent
 			s.drawExportButton(screen, float32(y))
 		}
@@ -518,9 +588,9 @@ func (s *SelectScreen) drawExportButton(screen *ebiten.Image, y float32) {
 }
 
 func (s *SelectScreen) drawFooter(screen *ebiten.Image) {
-	hint := "Digite para buscar   Tab ver por música ou artista   ↑ ↓ navegar   Enter tocar   → exportar   ↑ na primeira música: opções"
+	hint := "Digite para buscar   Tab música ou artista   ↑ ↓ navegar   Enter tocar   → exportar   F1 configurações"
 	if s.settings.Party {
-		hint = "Digite para buscar   Tab música ou artista   ↑ ↓ navegar   Enter tocar   → exportar   Esc fila dos celulares   ↑ no topo: opções"
+		hint += "   Esc fila dos celulares"
 	}
 	if s.query != "" {
 		hint = "Esc limpar a busca   ↑ ↓ navegar   Enter tocar   → exportar"
@@ -528,8 +598,8 @@ func (s *SelectScreen) drawFooter(screen *ebiten.Image) {
 	if s.exportFocused {
 		hint = "Enter exportar a música em MP3   ← voltar"
 	}
-	if s.focusedOption >= 0 {
-		hint = "← → escolher opção   Enter mudar   - valor anterior   ↓ voltar às músicas"
+	if s.focused != topNone {
+		hint = "← → escolher   Enter " + either(s.focused == topMenu, "abrir", "mudar") + "   ↓ voltar às músicas"
 	}
 	drawTextAt(screen, hint, s.fonts.Small, ColorProgressText, sidePadding, selectListBottom+16, text.AlignStart, text.AlignStart)
 }

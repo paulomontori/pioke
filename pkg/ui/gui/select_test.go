@@ -131,48 +131,36 @@ func TestExportButton(t *testing.T) {
 }
 
 // Tudo precisa ser alcançável só com as setas e OK de um controle remoto.
-func TestOptionsReachableWithRemote(t *testing.T) {
+func TestTopButtonsReachableWithRemote(t *testing.T) {
 	s := newTestSelectScreen(testItems())
-
-	if press(s, navUp, navRight, navConfirm, navRight, navPrevious, navPrevious, navRight, navConfirm, navRight, navConfirm, navRight, navConfirm, navRight, navConfirm) != actionNone {
-		t.Error("mudar opções não deveria tocar uma música")
+	if press(s, navUp, navConfirm) != actionMenu {
+		t.Error("subir da primeira música e OK deveria abrir as configurações")
 	}
-	got := s.Settings()
-	if got.Timbre != synth.TimbreKarplus || got.Guide != 0 || !got.Record || got.Preset != scoring.PresetHard || got.Transpose != 1 || got.Speed != 80 {
-		t.Errorf("escolhas = %+v", got)
+	press(s, navRight, navConfirm)
+	if s.focused != topView || !s.Settings().ByArtist {
+		t.Errorf("foco em %d, por artista %v", s.focused, s.Settings().ByArtist)
 	}
-	press(s, navConfirm)
-	if s.Settings().Preset != scoring.PresetEasy {
-		t.Error("o nível deveria dar a volta para fácil")
-	}
-
-	press(s, navRight, navConfirm) // a visão por artista é a penúltima
-	if s.focusedOption != len(options)-2 || !s.Settings().ByArtist {
-		t.Errorf("foco em %d, por artista %v", s.focusedOption, s.Settings().ByArtist)
-	}
-
 	press(s, navDown)
-	if s.focusedOption != -1 || s.selected != 0 {
-		t.Errorf("descer deveria voltar à primeira música: foco %d, música %d", s.focusedOption, s.selected)
+	if s.focused != topNone || s.selected != 0 {
+		t.Errorf("descer deveria voltar à primeira música: foco %d, música %d", s.focused, s.selected)
 	}
 	if press(s, navDown, navConfirm) != actionPlay || s.Confirm().Title != "B" {
 		t.Error("de volta à lista, OK deveria tocar a música selecionada")
 	}
 }
 
-func TestOptionsWithMouse(t *testing.T) {
+func TestTopButtonsWithMouse(t *testing.T) {
 	s := newTestSelectScreen(testItems())
-	left, y, _, h := optionBox(5)
-	x := left + 10
-	if s.PointAt(x, y, true) != actionNone || !s.Settings().Record {
-		t.Errorf("clicar em DAR NOTA deveria só ligar a opção: %+v", s.Settings())
+	x, y, w, h := topBox(topMenu)
+	if s.PointAt(x+5, y+5, true) != actionMenu {
+		t.Error("o botão deveria abrir as configurações")
 	}
 	s.PointAt(100, selectListStartY+5, false)
-	if s.focusedOption != -1 {
-		t.Error("mover o mouse para a lista deveria tirar o foco das opções")
+	if s.focused != topNone {
+		t.Error("mover o mouse para a lista deveria tirar o foco dos botões")
 	}
-	if optionAt(firstOptionX()-1, y) != -1 || optionAt(x, y+h) != -1 {
-		t.Error("fora da barra não há opção")
+	if topAt(x-1, y) != topNone || topAt(x+w, y+h) != topNone {
+		t.Error("fora dos botões não há nada")
 	}
 }
 
@@ -271,7 +259,7 @@ func TestIdleMouseDoesNotOverrideKeyboard(t *testing.T) {
 }
 
 func TestToneAndSpeedWrapAround(t *testing.T) {
-	tone, speed := options[1], options[2]
+	tone, speed := options[rowOf(optionTone)], options[rowOf(optionSpeed)]
 	s := Settings{Speed: 100}
 	for step, want := range map[int][]int{1: {6, -6, -5}, -1: {-6, 6, 5}} {
 		s.Transpose = 0
@@ -291,27 +279,6 @@ func TestToneAndSpeedWrapAround(t *testing.T) {
 		if speed.change(&s, tc.step); s.Speed != tc.want {
 			t.Errorf("velocidade %d passo %d = %d, esperado %d", tc.from, tc.step, s.Speed, tc.want)
 		}
-	}
-}
-
-func TestOptionValuesFitTheirBoxes(t *testing.T) {
-	fonts := NewFonts()
-	for _, opt := range options {
-		s := Settings{Timbre: synth.TimbreReal, Speed: 100, Preset: scoring.PresetEasy}
-		for range 15 { // passa por todos os valores
-			for _, line := range []struct {
-				text string
-				face *text.GoTextFace
-			}{{opt.label, fonts.Small}, {opt.value(s), fonts.Header}} {
-				if w := text.Advance(line.text, line.face); w > float64(opt.width-2*optionPadding) {
-					t.Fatalf("%q tem %.0f pixels e não cabe na caixa de %s", line.text, w, opt.label)
-				}
-			}
-			opt.change(&s, 1)
-		}
-	}
-	if left := float64(sidePadding+logoDisplayWidth+20) + text.Advance(songCount(9999), fonts.Header); float64(firstOptionX()) < left+10 {
-		t.Errorf("a barra começa em %d, por cima do título, que vai até %.0f", firstOptionX(), left)
 	}
 }
 
@@ -343,14 +310,14 @@ func TestSearch(t *testing.T) {
 
 func TestChangeOptionDuringSong(t *testing.T) {
 	s := newTestSelectScreen(testItems())
-	if got := s.changeOption(optionTone, -1); got != "TOM -1" || s.Settings().Transpose != -1 {
+	if got := s.changeOption(optionTone, -1); got != "Tom -1" || s.Settings().Transpose != -1 {
 		t.Errorf("tom: %q, %+v", got, s.Settings())
 	}
 	s.changeOption(optionTone, 1)
-	if got := s.changeOption(optionTone, 1); got != "TOM +1" {
+	if got := s.changeOption(optionTone, 1); got != "Tom +1" {
 		t.Errorf("tom: %q", got)
 	}
-	if got := s.changeOption(optionSpeed, -1); got != "VELOCIDADE 90%" || s.Settings().Speed != 90 {
+	if got := s.changeOption(optionSpeed, -1); got != "Velocidade 90%" || s.Settings().Speed != 90 {
 		t.Errorf("velocidade: %q, %+v", got, s.Settings())
 	}
 }
@@ -360,7 +327,7 @@ func TestLyricsOnlyFilter(t *testing.T) {
 		{Title: "Estudo", FilePath: "1"}, {Title: "Roda", FilePath: "2", HasLyrics: true}, {Title: "Tema", FilePath: "3"}, {Title: "Tema cantado", FilePath: "4", HasLyrics: true},
 	})
 	s.MoveSelection(3)
-	s.setOption(0, 1)
+	s.setOption(rowOf("Músicas"), 1)
 	if len(s.items) != 2 || s.Confirm().Title != "Tema cantado" {
 		t.Errorf("com letra: %d músicas, selecionada %v", len(s.items), s.Confirm())
 	}
@@ -373,15 +340,13 @@ func TestLyricsOnlyFilter(t *testing.T) {
 		t.Error("a música sem letra deveria estar escondida")
 	}
 	// Mesmo com a lista vazia dá para chegar à opção e desligar o filtro.
-	press(s, navUp, navConfirm)
+	if press(s, navUp, navConfirm) != actionMenu {
+		t.Error("não abriu as configurações")
+	}
+	s.setOption(rowOf("Músicas"), 1)
 	if s.Settings().LyricsOnly || len(s.items) != 1 {
 		t.Errorf("filtro desligado: %+v, %d músicas", s.Settings(), len(s.items))
 	}
-}
-
-func firstOptionX() int {
-	x, _, _, _ := optionBox(0)
-	return x
 }
 
 func TestViewByArtist(t *testing.T) {
@@ -417,7 +382,7 @@ func TestViewByArtist(t *testing.T) {
 		t.Errorf("busca por artista achou %d músicas", len(s.items))
 	}
 	s.SetQuery("")
-	x, y, _, _ := optionBox(len(options) - 2)
+	x, y, _, _ := topBox(topView)
 	s.PointAt(x+5, y+5, true) // o botão ao lado da busca
 	if s.Settings().ByArtist || s.items[0].Title != "Ave Maria" || s.artists != nil {
 		t.Errorf("de volta à ordem por música: %+v", s.items)

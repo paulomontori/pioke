@@ -8,11 +8,13 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"slices"
 
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/inpututil"
 	"github.com/hajimehoshi/ebiten/v2/text/v2"
 
+	"pioke/pkg/audio"
 	"pioke/pkg/model"
 	"pioke/pkg/party"
 	"pioke/pkg/playback"
@@ -20,6 +22,7 @@ import (
 	"pioke/pkg/scoring"
 	"pioke/pkg/song"
 	"pioke/pkg/synth"
+	"pioke/pkg/voice"
 )
 
 type screenState int
@@ -64,9 +67,19 @@ type App struct {
 
 	session *playback.Session // nil fora da tela de reprodução
 
-	crowd       *crowd
-	singer      string // quem pediu a música tocando pelo celular
-	resultTicks int    // há quantos quadros o resultado está na tela
+	menu    Menu
+	menuHad bool          // o menu ficou com o teclado e o mouse deste quadro, mesmo que tenha se fechado nele
+	outputs chan []string // nomes das saídas de som, procuradas em segundo plano
+	voice   *voiceReturn
+	applied Settings // as do quadro anterior
+	videos  videoWall
+
+	crowd        *crowd
+	singer       string  // quem pediu a música tocando pelo celular
+	audienceOnly bool    // o resultado na tela é só o do público, e sai sozinho
+	songSpeed    int     // velocidade em que a música tocou, em porcentagem
+	kept         *[2]int // tom e velocidade da tela, enquanto toca um pedido de celular, que tem os seus
+	resultTicks  int     // há quantos quadros o resultado está na tela
 }
 
 // loadedSong é o resultado de carregar uma música em segundo plano, já com som bastante para começar.
@@ -99,6 +112,8 @@ func NewApp(songsDir string, opts playback.Options, preset scoring.ScoringPreset
 		opts:    opts,
 		preset:  preset,
 		volume:  100,
+		voice:   newVoiceReturn(),
+		outputs: make(chan []string, 1),
 
 		exportDir: filepath.Join(filepath.Dir(songsDir), "exports"),
 	}
@@ -120,7 +135,7 @@ func (a *App) Run() error {
 		log.Printf("aviso: %v", err)
 	}
 	a.usePreferences()
-	a.sel = NewSelectScreen(items, Settings{
+	settings := Settings{
 		Timbre: a.opts.Timbre,
 		Record: a.opts.Record,
 		Guide:  guideVolume(a.opts),
@@ -132,7 +147,15 @@ func (a *App) Run() error {
 		LyricsOnly: a.profile.Preferences != nil && a.profile.Preferences.LyricsOnly,
 		ByArtist:   a.profile.Preferences != nil && a.profile.Preferences.ByArtist,
 		Party:      a.profile.Preferences == nil || !a.profile.Preferences.PartyOff,
-	})
+		Videos:     a.profile.Preferences == nil || !a.profile.Preferences.VideosOff,
+	}
+	if p := a.profile.Preferences; p != nil {
+		settings.Waves = p.Waves
+		settings.Effect, _ = voice.ParseEffect(p.Effect)
+		settings.VoiceVolume = min(max(p.VoiceVolume, 0), maxVoiceVolume)
+		settings.VoiceOutput = p.VoiceOutput
+	}
+	a.sel = NewSelectScreen(items, settings)
 	a.sel.best = a.profile.Best
 	a.crowd = newCrowd(a.sel.fonts, items)
 	a.crowd.turn(a.sel.Settings().Party)
@@ -142,6 +165,7 @@ func (a *App) Run() error {
 	// salva a gravação do microfone em andamento.
 	a.backToSelect()
 	a.crowd.turn(false)
+	a.voice.close()
 	a.savePreferences()
 	return err
 }
@@ -172,7 +196,8 @@ func (a *App) savePreferences() {
 	s := a.sel.Settings()
 	a.profile.Preferences = &profile.Preferences{
 		Timbre: string(s.Timbre), GuideVolume: s.Guide, Record: s.Record, Level: s.Preset.Name, Volume: a.volume,
-		LyricsOnly: s.LyricsOnly, ByArtist: s.ByArtist, PartyOff: !s.Party,
+		LyricsOnly: s.LyricsOnly, ByArtist: s.ByArtist, PartyOff: !s.Party, VideosOff: !s.Videos, Waves: s.Waves,
+		Effect: string(s.Effect), VoiceVolume: s.VoiceVolume, VoiceOutput: s.VoiceOutput,
 	}
 	if err := a.profile.Save(); err != nil {
 		log.Printf("aviso: %v", err)
@@ -197,6 +222,15 @@ func (a *App) Update() error {
 		ebiten.SetFullscreen(!ebiten.IsFullscreen())
 	}
 	a.crowd.update()
+	a.applySettings()
+	a.updateVideos()
+	a.menuHad = a.menu.open
+	if a.menu.open {
+		a.updateMenu()
+	} else if inpututil.IsKeyJustPressed(ebiten.KeyF1) && (a.state == screenSelect || a.state == screenQueue) {
+		a.openMenu()
+		a.menuHad = true
+	}
 	switch a.state {
 	case screenSelect:
 		a.updateSelect()
@@ -212,7 +246,10 @@ func (a *App) Update() error {
 		a.updateQueue()
 	case screenResult:
 		a.resultTicks++
-		nextSinger := len(a.crowd.queue) > 0 && a.resultTicks >= resultTicks
+		if a.crowd.on() {
+			a.result.audience = a.crowd.party.Audience()
+		}
+		nextSinger := (len(a.crowd.queue) > 0 || a.audienceOnly) && a.resultTicks >= resultTicks
 		if nextSinger || inpututil.IsKeyJustPressed(ebiten.KeyEnter) || inpututil.IsKeyJustPressed(ebiten.KeyEscape) || inpututil.IsKeyJustPressed(ebiten.KeySpace) ||
 			inpututil.IsMouseButtonJustPressed(ebiten.MouseButtonLeft) {
 			a.backHome()
@@ -221,8 +258,78 @@ func (a *App) Update() error {
 	return nil
 }
 
+// applySettings leva as escolhas atuais ao que já está funcionando.
+func (a *App) applySettings() {
+	select {
+	case outputs := <-a.outputs:
+		a.sel.settings.Outputs = outputs
+	default:
+	}
+	s := a.sel.Settings()
+	a.voice.apply(s, a.applied)
+	a.applied = s
+	a.player.SetLane(laneStyle{waves: s.Waves, inTune: s.Preset.InTuneCents() / 100})
+
+	var song *model.Karaoke
+	pos, paused, _ := a.player.now()
+	if a.session != nil {
+		song = a.session.Song()
+		a.crowd.party.SetStatus(party.Status{Paused: paused, Tone: s.Transpose, Speed: s.Speed})
+	}
+	a.voice.follow(song, pos)
+
+	if s.Party != a.crowd.on() && !(s.Party && a.crowd.failed) {
+		a.crowd.turn(s.Party)
+	} else if !s.Party {
+		a.crowd.failed = false
+	}
+}
+
+func (a *App) updateVideos() {
+	on := a.applied.Party && a.applied.Videos
+	a.crowd.party.AllowVideos(on)
+	if !on || inpututil.IsKeyJustPressed(ebiten.KeyDelete) && a.state != screenQueue {
+		a.videos.skip()
+	}
+	a.videos.update(a.crowd.party.NextVideo)
+}
+
+func (a *App) openMenu() {
+	a.menu.show(a.sel.Settings())
+	go func() {
+		select {
+		case a.outputs <- audio.Outputs():
+		default: // já há uma lista esperando
+		}
+	}()
+}
+
+// updateMenu trata o teclado e o mouse com o menu aberto. A música continua, para ouvir o efeito na voz; o
+// que só vale recomeçando fica para quando o menu fecha.
+func (a *App) updateMenu() {
+	a.menu.alert = ""
+	if a.voice.failed {
+		a.menu.alert = "Não consegui ligar o retorno da voz. Confira o microfone e a saída."
+	}
+	a.menu.update(a.sel.setOption)
+	if a.menu.open {
+		return
+	}
+	a.savePreferences()
+	if a.state == screenPlayback && a.sel.Settings().needsRestart(a.menu.before) {
+		a.player.ShowMessage("A música vai recomeçar")
+		a.restart = restartDelayTicks
+	}
+}
+
 func (a *App) updateSelect() {
-	switch a.sel.Update() {
+	act := actionNone
+	if !a.menuHad {
+		act = a.sel.Update()
+	}
+	switch act {
+	case actionMenu:
+		a.openMenu()
 	case actionPlay:
 		a.play(party.Request{Song: *a.sel.Confirm()})
 	case actionExport:
@@ -230,13 +337,8 @@ func (a *App) updateSelect() {
 	case actionQueue:
 		a.openQueue()
 	}
-	if on := a.sel.Settings().Party; on != a.crowd.on() && !(on && a.crowd.failed) {
-		a.crowd.turn(on)
-	} else if !on {
-		a.crowd.failed = false
-	}
-	// O primeiro pedido chama a fila, menos se alguém está no meio de uma busca.
-	if a.state == screenSelect && a.crowd.arrived && a.sel.query == "" {
+	// O primeiro pedido chama a fila, menos se alguém está no meio de uma busca ou das configurações.
+	if a.state == screenSelect && !a.menu.open && a.crowd.arrived && a.sel.query == "" {
 		a.openQueue()
 	}
 }
@@ -244,6 +346,11 @@ func (a *App) updateSelect() {
 // play começa uma música escolhida na tela ou, com cantor, pedida pelo celular.
 func (a *App) play(r party.Request) {
 	a.singer = r.Singer
+	if r.Singer != "" {
+		// O tom de quem cantou antes não serve para esta pessoa, que muda o dela pelo celular.
+		a.kept = &[2]int{a.sel.settings.Transpose, a.sel.settings.Speed}
+		a.sel.settings.Transpose, a.sel.settings.Speed = 0, 100
+	}
 	a.crowd.party.SetPlaying(r)
 	a.startLoading(r.Song.FilePath)
 }
@@ -254,7 +361,14 @@ func (a *App) openQueue() {
 }
 
 func (a *App) updateQueue() {
-	play, list := a.crowd.step(a.crowd.queueInput())
+	act := queueNone
+	if !a.menuHad {
+		act = a.crowd.queueInput()
+	}
+	if slices.Contains(a.crowd.party.TakeCommands(), party.Start) {
+		act = queuePlay
+	}
+	play, list := a.crowd.step(act)
 	if list {
 		a.state = screenSelect
 		return
@@ -269,6 +383,7 @@ func (a *App) updateQueue() {
 // backHome encerra o que está na tela e volta para a fila, se há celulares participando, ou para a lista.
 func (a *App) backHome() {
 	a.backToSelect()
+	a.crowd.party.CloseVoting()
 	if a.crowd.on() && len(a.crowd.queue) > 0 {
 		a.openQueue()
 	}
@@ -340,7 +455,8 @@ func (a *App) startLoading(filePath string) {
 	opts := a.sel.Settings().apply(a.opts)
 	opts.SongFile = filePath
 	opts.LeadIn = true
-	a.songFile = filePath
+	a.songFile, a.songSpeed = filePath, opts.Speed
+	a.menu.open = false
 	a.savePreferences() // já aqui, para não perder se o programa for encerrado à força
 	// Com buffer: se a pessoa cancelar, ninguém lê o resultado e a goroutine ainda termina.
 	ch := make(chan loadedSong, 1)
@@ -391,9 +507,38 @@ func (a *App) updateLoading() {
 	}
 }
 
+// phoneControls são os comandos do celular de quem canta, iguais aos do teclado.
+var phoneControls = map[party.Command]control{
+	party.ToneUp: controlToneUp, party.ToneDown: controlToneDown, party.Faster: controlFaster, party.Slower: controlSlower,
+}
+
+// playbackControls retorna o que foi pedido neste quadro, no computador ou pelo celular.
+func (a *App) playbackControls() []control {
+	var out []control
+	if !a.menuHad {
+		out = a.player.pressedControls()
+	}
+	for _, c := range a.crowd.party.TakeCommands() {
+		if pressed, ok := phoneControls[c]; ok {
+			out = append(out, pressed)
+			continue
+		}
+		// O celular mostra a música com um pequeno atraso: pausar o que já parou não pode continuar.
+		_, paused, countdown := a.player.now()
+		if c == party.Pause && !paused || c == party.Resume && paused && countdown == 0 {
+			out = append(out, controlPause)
+		}
+	}
+	return out
+}
+
 func (a *App) updatePlayback() {
-	for _, c := range a.player.pressedControls() {
+	for _, c := range a.playbackControls() {
 		switch c {
+		case controlMenu:
+			a.openMenu()
+		case controlEffect:
+			a.player.ShowMessage(a.sel.changeOption(optionEffect, 1))
 		case controlStop:
 			a.finishSong()
 			return
@@ -464,29 +609,42 @@ func (a *App) changeVolume(delta int) {
 }
 
 // finishSong encerra a música, que tocou até o fim ou foi interrompida, e, se o canto foi gravado,
-// começa a calcular a nota do que foi cantado.
+// começa a calcular a nota do que foi cantado. Com celulares na plateia, a nota deles aparece mesmo sem a do
+// PioKe.
 func (a *App) finishSong() {
+	a.menu.open = false
 	session := a.session
-	a.backHome()
+	sungMS, _, _ := a.player.now()
+	a.backToSelect()
 	settings := a.sel.Settings()
-	if !settings.Record || !session.HasSinging() {
+	a.result = NewResultScreen(a.sel.fonts, session.Song().Title)
+	if a.crowd.on() {
+		a.result.audience = a.crowd.party.Audience()
+	}
+	if settings.Record && session.HasSinging() {
+		recording := session.Recording()
+		if recording == nil {
+			a.result.SetMessage("Não consegui gravar sua voz", "Confira se há um microfone ligado e se o PioKe pode usá-lo.")
+			a.state = screenResult
+			return
+		}
+		preset := settings.Preset
+		ch := make(chan scoring.Result, 1) // com buffer, pelo mesmo motivo de startLoading
+		go func() { ch <- recording.Score(preset) }()
+		a.scoreCh = ch
+		a.result.SetPartial(recording.StoppedAtMS, recording.Song.DurationMS)
+		a.state = screenScoring
 		return
 	}
-	recording := session.Recording()
-	if recording == nil {
-		a.result = NewResultScreen(a.sel.fonts, session.Song().Title)
-		a.result.SetMessage("Não consegui gravar sua voz", "Confira se há um microfone ligado e se o PioKe pode usá-lo.")
+	// Quem desiste logo no começo não precisa de votação.
+	const enoughMS = 30_000
+	if a.result.audience.Votes > 0 || a.result.hasAudience() && sungMS >= min(enoughMS, session.Song().DurationMS/2) {
+		a.result.SetMessage("E aí, plateia?", "A nota do público aparece aqui.")
+		a.audienceOnly = true
 		a.state = screenResult
 		return
 	}
-
-	preset := settings.Preset
-	ch := make(chan scoring.Result, 1) // com buffer, pelo mesmo motivo de startLoading
-	go func() { ch <- recording.Score(preset) }()
-	a.scoreCh = ch
-	a.result = NewResultScreen(a.sel.fonts, recording.Song.Title)
-	a.result.SetPartial(recording.StoppedAtMS, recording.Song.DurationMS)
-	a.state = screenScoring
+	a.backHome()
 }
 
 func (a *App) updateScoring() {
@@ -507,8 +665,7 @@ func (a *App) updateScoring() {
 // updateRecord guarda a nota se for um recorde. Uma música interrompida ou mais lenta que a original não
 // conta.
 func (a *App) updateRecord(result scoring.Result) {
-	settings := a.sel.Settings()
-	if a.result.partial != "" || settings.Speed < 100 || result.Verdict() != scoring.VerdictOK {
+	if a.result.partial != "" || a.songSpeed < 100 || result.Verdict() != scoring.VerdictOK {
 		return
 	}
 	previous, had := a.profile.Best(a.songFile, result.Preset.Name)
@@ -531,8 +688,12 @@ func (a *App) backToSelect() {
 	}
 	a.restart = 0
 	a.scoreCh = nil
-	a.result, a.resultTicks = nil, 0
+	a.result, a.resultTicks, a.audienceOnly = nil, 0, false
 	a.singer = ""
+	if a.kept != nil {
+		a.sel.settings.Transpose, a.sel.settings.Speed = a.kept[0], a.kept[1]
+		a.kept = nil
+	}
 	if a.crowd != nil {
 		a.crowd.party.SetIdle()
 	}
@@ -577,7 +738,11 @@ func (a *App) Draw(screen *ebiten.Image) {
 	default:
 		a.crowd.drawCorner(screen, qrTopY, 1)
 	}
+	a.videos.draw(screen, a.sel.fonts, a.state != screenPlayback)
 	a.crowd.drawFlying(screen)
+	if a.menu.open {
+		a.menu.draw(screen, a.sel.fonts, a.sel.Settings())
+	}
 }
 
 func (a *App) drawWaiting(screen *ebiten.Image, message string) {

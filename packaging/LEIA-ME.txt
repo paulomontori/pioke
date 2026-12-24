@@ -20,12 +20,13 @@ Linux e Raspberry Pi
       sudo apt install libasound2 libgl1 libgles2 libx11-6 libxrandr2 libxcursor1 libxinerama1 libxi6 libxxf86vm1
 
   Nas versões mais novas, troque libasound2 por libasound2t64.
-  Se a música demorar para começar, mude TIMBRE para "Sintetizador".
+  Se a música demorar para começar, mude Timbre, nas Configurações, para "Sintetizador".
 
 COMO USAR
 
-  Setas          escolher a música; subir a partir da primeira leva às opções
-  Enter          tocar ou mudar a opção
+  Setas          escolher a música; subir a partir da primeira leva às Configurações
+  Enter          tocar
+  F1             configurações (na música, M)
   Digitar        buscar pelo título ou artista
   Tab            ver por música ou por artista
   Mouse          clicar para tocar; a roda rola a lista e, na música, muda o volume
@@ -34,16 +35,27 @@ COMO USAR
     Cima, baixo        volume
     Esquerda, direita  tom (a música recomeça)
     - e +              velocidade (a música recomeça)
+    V                  efeito na voz
   Esc            parar ou voltar
   F11            tela cheia
 
-  Para ganhar nota, ligue DAR NOTA, use um microfone e, de preferência, fone de
+  Para ganhar nota, ligue Dar nota, nas Configurações, use um microfone e, de preferência, fone de
   ouvido.
+
+EFEITOS NA VOZ
+
+  Em Configurações, "Efeito na voz" faz o microfone sair pela caixa de som com
+  Reverb, Chorus, Afinada (puxa a voz para a nota certa) ou Autotune.
+  Desligue antes o "Escutar este dispositivo" do Windows, ou a voz sai duas vezes.
+  Se a voz atrasar na TV, escolha a caixa do computador em "Saída da voz".
+  Se apitar, abaixe o "Volume da voz" ou afaste o microfone da caixa.
 
 PEDIDOS PELO CELULAR
 
   Aponte a câmera do celular para o código no canto da tela. Quem está no mesmo
-  Wi-Fi pode buscar músicas, entrar na fila e mandar emojis para a tela.
+  Wi-Fi pode buscar músicas, entrar na fila, mandar emojis e vídeos de até
+  4 segundos e dar nota para quem canta. Quem está cantando pausa e muda o tom e
+  a velocidade pelo próprio celular. Delete tira um vídeo da tela.
   Na primeira vez, o Windows pergunta se o PioKe pode usar a rede: permita em
   redes privadas. Para desligar, mude "Celulares" para "Não".
 

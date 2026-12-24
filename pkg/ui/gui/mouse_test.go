@@ -73,7 +73,7 @@ func TestHoldingAcceleratesAndStopsAtTheEnd(t *testing.T) {
 		t.Errorf("um toque novo deveria ir para o início, e não para %d", s.selected)
 	}
 	s.glide(-5)
-	if s.selected != 0 || s.focusedOption != -1 {
+	if s.selected != 0 || s.focused != topNone {
 		t.Error("segurar para cima deveria parar na primeira música")
 	}
 }
@@ -111,9 +111,9 @@ func TestScrollbar(t *testing.T) {
 
 func TestSearchBox(t *testing.T) {
 	s := longList(40)
-	s.focusedOption = 2
-	if s.PointAt(searchX+10, searchY+5, true) != actionNone || s.focusedOption != -1 {
-		t.Error("clicar na busca deveria tirar o foco das opções")
+	s.focused = topView
+	if s.PointAt(searchX+10, searchY+5, true) != actionNone || s.focused != topNone {
+		t.Error("clicar na busca deveria tirar o foco dos botões")
 	}
 	s.typed("03", false)
 	if len(s.items) != 11 { // 003 e 030 a 039
@@ -128,14 +128,10 @@ func TestSearchBox(t *testing.T) {
 		t.Errorf("o × deveria limpar a busca: %q", s.query)
 	}
 
-	s.focusedOption = 1
-	s.typed("-", false)
-	if s.query != "" || s.focusedOption != 1 {
-		t.Error("nas opções, o - muda o valor em vez de buscar")
-	}
+	s.focused = topMenu
 	s.typed("a", false)
-	if s.query != "a" || s.focusedOption != -1 {
-		t.Error("digitar nas opções deveria começar a busca")
+	if s.query != "a" || s.focused != topNone {
+		t.Error("digitar nos botões deveria começar a busca")
 	}
 }
 

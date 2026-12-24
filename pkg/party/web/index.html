@@ -12,6 +12,16 @@
 <header>
   <p id="now" aria-live="polite">Carregando…</p>
   <p id="turn" hidden></p>
+  <div id="controls" role="group" aria-label="Comandos da sua música" hidden>
+    <button id="play" class="primary">Pausar</button>
+    <div class="step"><button data-command="tone-down" aria-label="Baixar o tom">−</button><span>Tom<b id="tone">0</b></span><button data-command="tone-up" aria-label="Subir o tom">+</button></div>
+    <div class="step"><button data-command="slower" aria-label="Mais devagar">−</button><span>Velocidade<b id="speed">100%</b></span><button data-command="faster" aria-label="Mais rápido">+</button></div>
+  </div>
+  <button id="start" class="primary" hidden>Começar a cantar</button>
+  <div id="voting" hidden>
+    <p id="vote-title"></p>
+    <div id="votes" role="group" aria-labelledby="vote-title"></div>
+  </div>
   <nav role="tablist">
     <button role="tab" id="tab-songs" aria-controls="songs" aria-selected="true">Músicas</button>
     <button role="tab" id="tab-queue" aria-controls="queue" aria-selected="false">Fila <span id="count">0</span></button>
@@ -30,13 +40,24 @@
     <button id="rename">Trocar meu nome</button>
   </section>
 </main>
-<footer id="emojis" aria-label="Mandar um emoji para a tela"></footer>
+<footer>
+  <button id="video" aria-label="Mandar um vídeo para a tela" hidden>🎬</button>
+  <div id="emojis" aria-label="Mandar um emoji para a tela"></div>
+</footer>
+<input id="video-file" type="file" accept="video/*" hidden>
 <p id="toast" role="status" hidden></p>
 <dialog id="ask" aria-labelledby="ask-title">
   <h2 id="ask-title">Como você se chama?</h2>
   <p>Seu nome aparece na tela quando chegar a sua vez.</p>
   <input id="name" maxlength="20" autocomplete="given-name" enterkeyhint="done" aria-label="Seu nome">
   <div><button id="ask-cancel">Voltar</button><button id="ask-ok" class="primary">Pronto</button></div>
+</dialog>
+<dialog id="clip" aria-labelledby="clip-title">
+  <h2 id="clip-title">Mandar para a tela?</h2>
+  <p id="clip-info"></p>
+  <video id="clip-video" muted playsinline loop></video>
+  <label id="clip-from" hidden>Começar em <input id="clip-start" type="range" min="0" step="0.1" value="0"></label>
+  <div><button id="clip-cancel">Voltar</button><button id="clip-ok" class="primary">Mandar</button></div>
 </dialog>
 <script src="app.js"></script>
 </body>
