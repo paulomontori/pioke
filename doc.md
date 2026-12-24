@@ -56,7 +56,8 @@ PioKe reads a song file, either a MusicXML score (`.musicxml`, `.xml`, `.mxl`), 
 | `pkg/model` | Shared data types: `Karaoke`, the internal song format, and `PlaybackEvent`. |
 | `pkg/songfile` | The JSON/YAML file schema: `Song`, `TimelineEvent`, `Syllable`. |
 | `pkg/playback` | Runs a session: key and speed changes, countdowns, pause, recording and export. |
-| `pkg/party` | The page phones open on the local network: song search, queue and emoji reactions. |
+| `pkg/party` | The page phones open on the local network: song search, queue, emoji reactions, votes, short videos and controls for whoever is singing. |
+| `pkg/voice` | Live voice effects (pitch correction, chorus, reverb) as pure sample processing. `pkg/audio.Monitor` connects it to the microphone and the speakers. |
 | `pkg/engine` | Tracks the position and emits it to the UI. |
 | `pkg/synth` | Renders the song to PCM with one of three timbres. |
 | `pkg/soundfont` | Embedded instrument samples (a reduced Fluid R3 GM), or a custom `.sf2`. |
@@ -90,7 +91,7 @@ The engine ticks every 10 ms and corrects its position against what the audio de
 
 ### Phones talk to a small web server
 
-`pkg/party` serves a static page and a JSON API from the PioKe process, with no external service. Phones poll the state every few seconds, which is enough for a queue and survives phones that sleep. The GUI asks `Party` for the queue and reactions on every frame, so the package knows nothing about the UI.
+`pkg/party` serves a static page and a JSON API from the PioKe process, with no external service. Phones poll the state every few seconds, which is enough for a queue and survives phones that sleep. The GUI asks `Party` for the queue and reactions on every frame, so the package knows nothing about the UI. Videos are cut and converted to a sequence of JPEGs by the phone itself, so PioKe needs no video codec.
 
 The server listens on every interface but only answers private addresses, and only when the page was opened by IP, which stops DNS rebinding. Changes need a custom header, which stops other sites from sending requests. Each phone identifies itself with a random code; there are no accounts, so anyone on the network can take part. File paths are never sent to the phones.
 
