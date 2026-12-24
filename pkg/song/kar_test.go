@@ -160,3 +160,25 @@ func TestLibraryFindsMidiFiles(t *testing.T) {
 		t.Errorf("%+v, %v", items, err)
 	}
 }
+
+// A lista lê os arquivos MIDI por um caminho mais curto, que precisa dar os mesmos dados.
+func TestKarHeaderMatchesSong(t *testing.T) {
+	path := golden.Songs(t)[0]
+	for _, p := range golden.Songs(t) {
+		if filepath.Ext(p) == ".kar" {
+			path = p
+		}
+	}
+	meta, err := LoadMetadata(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, err := LoadSong(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := SongMetadata{FilePath: path, Title: s.Title, Artist: s.Artist, BPM: s.BPM(), Key: s.Key, HasLyrics: len(s.Lyrics) > 0}
+	if *meta != want {
+		t.Errorf("%+v, esperado %+v", *meta, want)
+	}
+}

@@ -23,6 +23,8 @@ const (
 	minNamedMelodyCoverage  = 0.4
 	minMelodyPrecision      = 0.55
 	minNamedMelodyPrecision = 0.3
+	minDuetCoverage         = 0.45
+	clearPrecision          = 0.75
 	minMelodyScore          = 0.6
 
 	// interludeMS é a distância até a letra a partir da qual uma nota não conta em precision: a faixa da
@@ -30,7 +32,13 @@ const (
 	interludeMS = 1500
 )
 
-var melodyTrackNameRe = regexp.MustCompile(`(?i)\b(melod\w*|voc\w*|voz|vozes|voice|lead vocal|canto|cantor\w*|singer|sing)\b`)
+var secondVoiceNameRe = regexp.MustCompile(`(?i)\b(harmony|harmonies|harm|back\w*|bkg|bgv|second|segunda|2nd|chorus|choir|coro|duet)\b`)
+
+var (
+	melodyTrackNameRe = regexp.MustCompile(`(?i)\b(mel|melod\w*|voc\w*|voic\w*|vox|voz|vozes|lead vo\w*|canto|cantor\w*|singer|sing)\b`)
+	// padNameRe são sons de teclado que imitam voz, e não alguém cantando.
+	padNameRe = regexp.MustCompile(`(?i)\b(pad|syn\w*|space|strings|aahs?|oohs?|doos?)\b`)
+)
 
 // melodyFit mede o quanto uma faixa acompanha a letra. coverage é a parte das sílabas que têm uma nota
 // começando junto, precision a parte das notas perto da letra que têm uma sílaba, e solo a parte dos instantes com uma
@@ -39,6 +47,8 @@ var melodyTrackNameRe = regexp.MustCompile(`(?i)\b(melod\w*|voc\w*|voz|vozes|voi
 type melodyFit struct {
 	coverage, precision, solo float64
 	named, vocalRange         bool
+	second                    bool // o nome diz que é a segunda voz ou um coro
+	bass                      bool // instrumento de baixo
 }
 
 func (f melodyFit) score() float64 {
@@ -49,13 +59,23 @@ func (f melodyFit) score() float64 {
 	if f.vocalRange {
 		s += 0.05
 	}
+	if f.second {
+		s -= 0.1 // o bastante para a principal ganhar quando as duas cantam a mesma letra
+	}
 	return s
 }
 
 func (f melodyFit) convincing() bool {
 	coverage, precision := minMelodyCoverage, minMelodyPrecision
-	if f.named {
+	switch {
+	case f.named:
 		coverage, precision = minNamedMelodyCoverage, minNamedMelodyPrecision
+	case f.precision >= 0.9 && f.solo >= 0.9 && !f.bass:
+		coverage = minDuetCoverage // só toca junto com a letra: um dos cantores de um dueto
+	}
+	// Uma base de acordes ou um baixo movimentado também acerta muitas sílabas, mas com notas de sobra.
+	if !f.named && f.precision < clearPrecision && (f.solo < 0.85 || f.bass) {
+		return false
 	}
 	return f.coverage >= coverage && f.precision >= precision && f.score() >= minMelodyScore
 }
@@ -102,8 +122,10 @@ func fitMelody(t midiTrack, sung []int64) melodyFit {
 		coverage:   pairs / float64(len(sung)),
 		precision:  pairs / float64(max(countNear(onsets, sung, interludeMS), 1)),
 		solo:       float64(solo) / float64(len(onsets)),
-		named:      melodyTrackNameRe.MatchString(t.Name),
+		named:      melodyTrackNameRe.MatchString(t.Name) && !padNameRe.MatchString(t.Name),
 		vocalRange: average >= 48 && average <= 79, // Dó3 a Sol5
+		second:     secondVoiceNameRe.MatchString(t.Name),
+		bass:       t.Program >= 33 && t.Program <= 40,
 	}
 }
 
@@ -154,12 +176,71 @@ func pairStarts(a, b []int64) [][2]int {
 	return pairs
 }
 
-// extractMelody passa para k.Melody uma nota por vez da faixa, a mais aguda, com suas sílabas. As outras
-// notas de cada acorde e as frases sem letra voltam como acompanhamento.
-func extractMelody(k *model.Karaoke, t midiTrack) midiTrack {
-	notes := slices.Clone(t.Notes)
+// extractMelody escolhe a faixa cantada e a passa de tracks para k.Melody. Num dueto, em que cada cantor tem
+// sua faixa, junta as das outras vozes nas sílabas que a principal não canta.
+func extractMelody(k *model.Karaoke, tracks []midiTrack) {
+	main := findMelody(tracks, k.Lyrics)
+	if main < 0 {
+		return
+	}
+	k.MelodyProgram = tracks[main].Program
+	pending := make([]int, len(k.Lyrics)) // sílabas ainda sem nota
+	for i := range pending {
+		pending[i] = i
+	}
+	for voice := main; voice >= 0; voice = findOtherVoice(tracks, k.Lyrics, pending) {
+		var sung []model.Note
+		sung, tracks[voice].Notes = sing(tracks[voice].Notes, k.Lyrics, pending)
+		k.Melody = append(k.Melody, sung...)
+		done := map[int]bool{}
+		for _, n := range sung {
+			done[n.Syllable] = true
+		}
+		left := slices.DeleteFunc(slices.Clone(pending), func(i int) bool { return done[i] })
+		if len(left) == len(pending) {
+			break
+		}
+		pending = left
+	}
+	slices.SortStableFunc(k.Melody, func(a, b model.Note) int { return cmp.Compare(a.StartMS, b.StartMS) })
+}
+
+// findOtherVoice procura a faixa de outro cantor para as sílabas pending, ou retorna -1. Só vale a que canta a
+// maioria delas e quase só toca junto com a letra, para um instrumento que passa por ali não virar voz.
+func findOtherVoice(tracks []midiTrack, lyrics []model.Syllable, pending []int) int {
+	const minSyllables, minShare, minCoverage, minPrecision, minSolo = 8, 0.08, 0.5, 0.85, 0.7
+	if len(pending) < minSyllables || float64(len(pending)) < minShare*float64(len(lyrics)) {
+		return -1
+	}
+	missing := make([]int64, len(pending))
+	for i, s := range pending {
+		missing[i] = lyrics[s].StartMS
+	}
+	missing = slices.Compact(missing)
+	all := distinctStarts(lyrics, func(s model.Syllable) int64 { return s.StartMS }, 0)
+	best, bestCoverage := -1, minCoverage
+	for i, t := range tracks {
+		if t.Drums || len(t.Notes) == 0 {
+			continue
+		}
+		fit := fitMelody(t, all)
+		if fit.precision < minPrecision || fit.solo < minSolo {
+			continue
+		}
+		onsets := distinctStarts(t.Notes, func(n model.Note) int64 { return n.StartMS }, chordSpreadMS)
+		if c := float64(len(pairStarts(missing, onsets))) / float64(len(missing)); c > bestCoverage {
+			best, bestCoverage = i, c
+		}
+	}
+	return best
+}
+
+// sing separa, das notas de uma faixa, as que cantam as sílabas indicadas: uma por vez, a mais aguda. As outras
+// notas de cada acorde e as frases sem letra ficam em rest e voltam como acompanhamento.
+func sing(notes []model.Note, lyrics []model.Syllable, syllables []int) (sung, rest []model.Note) {
+	notes = slices.Clone(notes)
 	slices.SortStableFunc(notes, func(a, b model.Note) int { return cmp.Compare(a.StartMS, b.StartMS) })
-	var melody, rest []model.Note
+	var melody []model.Note
 	for i := 0; i < len(notes); {
 		end := i + 1
 		for end < len(notes) && notes[end].StartMS <= notes[i].StartMS+chordSpreadMS {
@@ -181,21 +262,20 @@ func extractMelody(k *model.Karaoke, t midiTrack) midiTrack {
 		i = end
 	}
 
-	var noteStarts, lyricStarts []int64
-	for _, n := range melody {
-		noteStarts = append(noteStarts, n.StartMS)
+	noteStarts, lyricStarts := make([]int64, len(melody)), make([]int64, len(syllables))
+	for i, n := range melody {
+		noteStarts[i] = n.StartMS
 	}
-	for _, s := range k.Lyrics {
-		lyricStarts = append(lyricStarts, s.StartMS)
+	for i, s := range syllables {
+		lyricStarts[i] = lyrics[s].StartMS
 	}
 	for _, p := range pairStarts(lyricStarts, noteStarts) {
-		melody[p[1]].Syllable = p[0]
+		melody[p[1]].Syllable = syllables[p[0]]
 	}
-	sung, instrumental := splitInstrumental(melody, k.Lyrics)
-	k.Melody, k.MelodyProgram = sung, t.Program
-	t.Notes = append(rest, instrumental...)
-	slices.SortStableFunc(t.Notes, func(a, b model.Note) int { return cmp.Compare(a.StartMS, b.StartMS) })
-	return t
+	sung, instrumental := splitInstrumental(melody, lyrics)
+	rest = append(rest, instrumental...)
+	slices.SortStableFunc(rest, func(a, b model.Note) int { return cmp.Compare(a.StartMS, b.StartMS) })
+	return sung, rest
 }
 
 // splitInstrumental separa da melodia as frases que a mesma faixa toca sem letra, como introduções e

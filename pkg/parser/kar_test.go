@@ -23,7 +23,7 @@ func midiFile(tracks ...[]smf.Event) []byte {
 
 func parseMidi(t *testing.T, tracks ...[]smf.Event) *model.Karaoke {
 	t.Helper()
-	k, err := parseKarBytes(midiFile(tracks...), "Do arquivo")
+	k, err := parseKarBytes(midiFile(tracks...), "Do arquivo.kar")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -113,6 +113,8 @@ func TestKarLyricStyles(t *testing.T) {
 		"hífens em vez de espaço": {smf.MetaLyric, []string{"A-", "mor", "meu", "bem"}, "A|mor |meu |bem |"},
 		"espaço em separado":      {smf.MetaLyric, []string{"A", "mor", " ", "meu"}, "A|mor |meu|"},
 		"linhas inteiras":         {smf.MetaLyric, []string{"Amor meu", "vem cá", "agora sim"}, "Amor meu |/vem cá |/agora sim |"},
+		"marcas de canto":         {smf.MetaText, []string{"\\que_é", " ~", " meu~", " \\bem\\vindo ", ">", "sim"}, "que é |meu |\\bem vindo |sim|"},
+		"sublinhado como hífen":   {smf.MetaLyric, []string{"A_", "mor", "meu"}, "A|mor |meu |"},
 		"barra no meio":           {smf.MetaLyric, []string{"e/ou ", "não"}, "e/ou |não|"},
 	} {
 		k := parseMidi(t, words(tc.kind, tc.texts...), line("Piano", 0, 60))
@@ -198,23 +200,77 @@ func TestKarLateInstrument(t *testing.T) {
 }
 
 func TestKarTitles(t *testing.T) {
-	for name, tc := range map[string]struct {
+	for _, tc := range []struct {
+		file          string
 		tags          []string
 		title, artist string
 	}{
-		"título e artista":    {[]string{"Canção", "Cantora"}, "Canção", "Cantora"},
-		"enfeites e créditos": {[]string{">>> CANTORA - CANÇÃO (1977) <<<", ">>> (Lyrics & music: Fulano) <<<", "*** Estúdio Productions ***"}, "CANÇÃO (1977)", "CANTORA"},
-		"artista por último":  {[]string{"Canção", "Words by Fulano", "Cantora"}, "Canção", "Cantora"},
-		"hífen no título":     {[]string{"Bem-te-vi - Ao vivo", "Cantora"}, "Bem-te-vi - Ao vivo", "Cantora"},
-		"só enfeites":         {[]string{"*****", "Canção"}, "Canção", ""},
+		{"x", []string{"Canção", "Cantora"}, "Canção", "Cantora"},
+		{"x", []string{"Canção - Cantora"}, "Canção", "Cantora"},
+		{"x", []string{"Canção by Cantora", "Words & Music by Fulano"}, "Canção", "Cantora"},
+		{"x", []string{"Canção", "Words by Fulano", "by Cantora"}, "Canção", "Cantora"},
+		{"x", []string{"Bem-te-vi - Ao vivo", "Cantora"}, "Bem-te-vi - Ao vivo", "Cantora"},
+		{"x", []string{"*****", "Canção (4 e 8)"}, "Canção", ""},
+		{"x", []string{"Canção - Cantora (KAR by: alguém)", "kar by Beltrano"}, "Canção", "Cantora"},
+		{"x", []string{"Music - Cantora"}, "Music", "Cantora"},
+		// O nome do arquivo decide a ordem e completa o que falta.
+		{"___Cantora_-_Outra_Cancao_-_1", []string{">>> CANTORA - OUTRA CANÇÃO (1977) <<<", "*** Estúdio Productions ***"}, "OUTRA CANÇÃO (1977)", "CANTORA"},
+		{"Cantora - Cancao", []string{"Canção"}, "Canção", "Cantora"},
+		{"Cantora_-_Cancao", []string{"CANCAO", "CANTORA"}, "Cancao", "Cantora"},
+		{"Cantora - Cancao", []string{"Cancao - Cantora"}, "Cancao", "Cantora"},
+		{"Cantora - Cancao", []string{"CANCAO~1"}, "Cancao", "Cantora"},
+		{"Cantora - Cancao", nil, "Cancao", "Cantora"},
+		{"Cantora - Cancao", []string{"Cantora", "Canção"}, "Canção", "Cantora"},
+		{"Outro - Nome", []string{"Canção", "Cantora"}, "Canção", "Cantora"},
+		{"minha_musica", nil, "minha musica", ""},
+		// Palavras de crédito também aparecem em títulos.
+		{"Cantora - Words", []string{"Words", "Cantora"}, "Words", "Cantora"},
+		{"Cantora - Email My Heart", nil, "Email My Heart", "Cantora"},
+		{"x", []string{"Low Man's Lyric", "Cantora"}, "Low Man's Lyric", "Cantora"},
 	} {
 		var tags []smf.Event
 		for _, tag := range tc.tags {
 			tags = append(tags, smftest.Meta(0, smf.MetaText, "@T"+tag))
 		}
-		if k := parseMidi(t, tags, line("Piano", 0, 60)); k.Title != tc.title || k.Artist != tc.artist {
-			t.Errorf("%s: %q de %q", name, k.Title, k.Artist)
+		k, err := parseKarBytes(midiFile(tags, line("Piano", 0, 60)), "pasta/"+tc.file+".kar")
+		if err != nil || k.Title != tc.title || k.Artist != tc.artist {
+			t.Errorf("%s %q: %q de %q (%v)", tc.file, tc.tags, k.Title, k.Artist, err)
 		}
+	}
+}
+
+// Num dueto cada cantor tem sua faixa, e a melodia que vale nota precisa das duas.
+func TestKarDuet(t *testing.T) {
+	texts := make([]string, 24)
+	her, him := make([]int, 24), make([]int, 24)
+	for i := range texts {
+		texts[i] = "la "
+		if i < 14 {
+			her[i] = 72
+		}
+		if i >= 12 { // duas sílabas são cantadas juntas
+			him[i] = 60
+		}
+	}
+	k := parseMidi(t, words(smf.MetaText, texts...), line("Lead (female)", 0, her...), line("Lead (male)", 1, him...), line("Baixo", 2, 40))
+	if len(k.Melody) != 24 || k.Melody[13].Key != 72 || k.Melody[14].Key != 60 {
+		t.Errorf("melodia: %s", melodyLine(k))
+	}
+	for i, n := range k.Melody {
+		if n.Syllable != i {
+			t.Errorf("nota %d canta a sílaba %d", i, n.Syllable)
+		}
+	}
+	if got := describeNotes(k.Tracks[1].Notes); got != "C4 6000-6500, C4 6500-7000" {
+		t.Errorf("a segunda voz do trecho junto deveria acompanhar: %s", got)
+	}
+}
+
+func TestKarPrefersLyricsWithBreaks(t *testing.T) {
+	texts := []string{"um ", "dois ", "três ", "quatro ", "cinco "}
+	k := parseMidi(t, words(smf.MetaLyric, texts...), words(smf.MetaText, "um ", "dois ", "/três ", "quatro ", "cinco "), line("Piano", 0, 60))
+	if got := lyricTexts(k); got != "um |dois |/três |quatro |cinco |" {
+		t.Errorf("letra: %s", got)
 	}
 }
 
@@ -258,6 +314,7 @@ func TestFindMelody(t *testing.T) {
 		"solo em vez de acordes":        {[][]smf.Event{chords, melisma}, "C4 0-500, D4 500-1000"},
 		"nome decide entre iguais":      {[][]smf.Event{line("Flauta", 4, 72, 74, 76, 77, 79, 77, 76, 74, 72, 74, 76, 72), line("Melodia", 3, sung...)}, "C4 0-500, D4 500-1000"},
 		"nenhuma acompanha a letra":     {[][]smf.Event{bass, arpeggio, hihat}, ""},
+		"segunda voz com nome":          {[][]smf.Event{line("Vocal harmony", 4, 72, 74, 76, 77, 79, 77, 76, 74, 72, 74, 76, 72), line("Vocal", 3, sung...)}, "C4 0-500, D4 500-1000"},
 		"nome sugestivo mas não bate":   {[][]smf.Event{line("Vocal", 1, 60, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 60)}, ""},
 	} {
 		k := parseMidi(t, append([][]smf.Event{words(smf.MetaText, texts...)}, tc.tracks...)...)

@@ -22,6 +22,14 @@ var readers = map[string]func(path string) (*model.Karaoke, error){
 	".midi":     parser.ParseKar,
 }
 
+// headerReaders são os formatos em que dá para ler os dados da lista sem traduzir a música toda. Coleções de
+// karaokê em MIDI têm milhares de arquivos.
+var headerReaders = map[string]func(path string) (*model.Karaoke, error){
+	".kar":  parser.ParseKarHeader,
+	".mid":  parser.ParseKarHeader,
+	".midi": parser.ParseKarHeader,
+}
+
 func parseSongFile(path string) (*model.Karaoke, error) {
 	s, err := parser.ParseSong(path)
 	if err != nil {
@@ -46,7 +54,11 @@ func LoadSong(filePath string) (*model.Karaoke, error) {
 
 // LoadMetadata lê os dados de uma música que aparecem na lista.
 func LoadMetadata(filePath string) (*SongMetadata, error) {
-	s, err := LoadSong(filePath)
+	read, ok := headerReaders[strings.ToLower(filepath.Ext(filePath))]
+	if !ok {
+		read = LoadSong
+	}
+	s, err := read(filePath)
 	if err != nil {
 		return nil, err
 	}

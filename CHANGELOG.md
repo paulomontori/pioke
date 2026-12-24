@@ -5,6 +5,10 @@ O que mudou em cada versão do PioKe. O histórico completo está nos [commits](
 ## Próxima versão
 
 - Leitura de karaokê em MIDI (`.kar` e `.mid`): letra com as quebras de linha do arquivo, todas as faixas, e volume, pan, pedal e pitch bend no timbre `real`. A melodia que vale nota é encontrada automaticamente.
+- Duetos em `.kar`, com um cantor em cada faixa, valem nota nas duas vozes.
+- Arquivos `.kar` e `.mid` com pedaços danificados tocam com o que se salva.
+- Título e artista de `.kar` combinam as marcas do arquivo com o nome dele, no padrão "Artista - Título".
+- A lista abre bem mais rápido em pastas com milhares de músicas.
 - No terminal, a letra aparece em linhas, e não por compasso.
 - As cifras mudam na hora certa dentro do compasso.
 - Uma nota ligada interrompida no meio não conta mais pela metade na nota parcial.

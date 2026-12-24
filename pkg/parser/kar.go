@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"math"
 	"os"
-	"regexp"
 	"slices"
 	"strings"
 	"unicode"
@@ -41,36 +40,81 @@ func ParseKar(filePath string) (*model.Karaoke, error) {
 	if err != nil {
 		return nil, fmt.Errorf("erro ao ler arquivo MIDI: %w", err)
 	}
-	k, err := parseKarBytes(data, titleFromPath(filePath))
+	k, err := parseKarBytes(data, filePath)
 	if err != nil {
 		return nil, fmt.Errorf("erro ao ler %s: %w", filePath, err)
 	}
 	return k, nil
 }
 
-func parseKarBytes(data []byte, fallbackTitle string) (*model.Karaoke, error) {
+// ParseKarHeader lê só o que aparece na lista de músicas: título, artista, tom, andamento e letra. Não
+// monta as notas, a parte demorada.
+func ParseKarHeader(filePath string) (*model.Karaoke, error) {
+	data, err := os.ReadFile(filePath)
+	if err != nil {
+		return nil, fmt.Errorf("erro ao ler arquivo MIDI: %w", err)
+	}
+	f, err := smf.ParseMeta(data)
+	if err != nil {
+		return nil, fmt.Errorf("erro ao ler %s: %w", filePath, err)
+	}
+	k, _ := readKarHeader(f, filePath)
+	return k, nil
+}
+
+// karSource é o arquivo já lido, para a parte da tradução que cuida das notas.
+type karSource struct {
+	file   *smf.File
+	clock  midiClock
+	decode func([]byte) string
+
+	unusable bool // a maioria dos eventos tem tempos impossíveis
+}
+
+func readKarHeader(f *smf.File, path string) (*model.Karaoke, karSource) {
+	clock := newMidiClock(f)
+	unusable := dropAbsurdTimes(f, clock)
+	k := &model.Karaoke{Tempos: slices.DeleteFunc(clock.tempos(), func(t model.Tempo) bool { return t.StartMS > maxKarMS })}
+	texts := readKarTexts(f, clock)
+	k.Title, k.Artist = chooseTitle(texts.title, texts.artist, path)
+	k.Lyrics = texts.lyrics
+	readSignatures(k, f)
+	return k, karSource{f, clock, texts.decode, unusable}
+}
+
+// dropAbsurdTimes descarta os eventos com tempo impossível, de um defeito no arquivo, e informa se eles são a
+// maioria.
+func dropAbsurdTimes(f *smf.File, clock midiClock) bool {
+	total, dropped := 0, 0
+	for i := range f.Tracks {
+		events := f.Tracks[i].Events
+		keep := len(events)
+		for keep > 0 && clock.ms(events[keep-1].Tick) > maxKarMS {
+			if keep--; events[keep].Meta != smf.MetaEnd {
+				dropped++
+			}
+		}
+		for _, e := range events {
+			if e.Meta != smf.MetaEnd {
+				total++
+			}
+		}
+		f.Tracks[i].Events = events[:keep]
+	}
+	return dropped*2 >= total && dropped > 0
+}
+
+func parseKarBytes(data []byte, path string) (*model.Karaoke, error) {
 	f, err := smf.Parse(data)
 	if err != nil {
 		return nil, err
 	}
-	clock := newMidiClock(f)
-	for _, t := range f.Tracks {
-		if n := len(t.Events); n > 0 && clock.ms(t.Events[n-1].Tick) > maxKarMS {
-			return nil, errors.New("música longa demais: os tempos do arquivo devem estar errados")
-		}
+	k, src := readKarHeader(f, path)
+	if src.unusable {
+		return nil, errors.New("música longa demais: os tempos do arquivo devem estar errados")
 	}
-
-	k := &model.Karaoke{Tempos: clock.tempos()}
-	texts := readKarTexts(f, clock)
-	k.Title = firstNonEmpty(texts.title, fallbackTitle, "Sem título")
-	k.Artist = texts.artist
-	k.Lyrics = texts.lyrics
-	readSignatures(k, f)
-
-	tracks := readMidiTracks(f, clock, texts.decode)
-	if best := findMelody(tracks, k.Lyrics); best >= 0 {
-		tracks[best] = extractMelody(k, tracks[best])
-	}
+	tracks := readMidiTracks(src.file, src.clock, src.decode)
+	extractMelody(k, tracks)
 	for _, t := range tracks {
 		if len(t.Notes) > 0 {
 			k.Tracks = append(k.Tracks, t.Track)
@@ -193,9 +237,11 @@ func readKarTexts(f *smf.File, clock midiClock) karTexts {
 					isKar = true
 					if value, ok := strings.CutPrefix(text, "@T"); ok {
 						value = cleanTitle(value)
-						if out.title == "" {
+						switch {
+						case creditRe.MatchString(value) || value == "":
+						case out.title == "":
 							out.title = value
-						} else if out.artist == "" && !creditRe.MatchString(value) {
+						case out.artist == "":
 							out.artist = value
 						}
 					}
@@ -209,24 +255,15 @@ func readKarTexts(f *smf.File, clock midiClock) karTexts {
 			if kind == smf.MetaText && !isKar && len(ticks) < minTextEvents {
 				continue
 			}
-			if len(texts) > len(best) {
+			// Quase do mesmo tamanho, vale a que traz as quebras de linha.
+			if len(texts) > len(best) && (hasBreaks(texts) || !hasBreaks(best) || len(texts)*4 > len(best)*5) ||
+				len(texts)*5 > len(best)*4 && hasBreaks(texts) && !hasBreaks(best) {
 				best = texts
 			}
 		}
 	}
-	if artist, title, ok := strings.Cut(out.title, " - "); ok && out.artist == "" {
-		out.artist, out.title = cleanTitle(artist), cleanTitle(title)
-	}
 	out.lyrics = joinSyllables(best, clock)
 	return out
-}
-
-// creditRe reconhece textos @T que não são o artista: autoria e quem fez o arquivo.
-var creditRe = regexp.MustCompile(`(?i)\b(lyrics?|music|words|written|composed|composer|productions?|sequenced|copyright|midi)\b|\b(letra|música|autor(es)?)\s*:|\(c\)|©|@|www\.`)
-
-// cleanTitle tira os enfeites em volta de um texto, como em ">>> TÍTULO <<<".
-func cleanTitle(s string) string {
-	return collapseWhitespace(strings.Trim(s, " \t\r\n<>*=~_-|#\"+"))
 }
 
 // textDecoder escolhe a codificação dos textos, que o arquivo não informa: UTF-8 se todos forem válidos,
@@ -249,12 +286,39 @@ func textDecoder(f *smf.File) func([]byte) string {
 	}
 	return func(b []byte) string {
 		return strings.Map(func(r rune) rune {
+			if r == '\u00a0' {
+				return ' '
+			}
 			if unicode.IsControl(r) && r != '\n' && r != '\r' && r != '\t' || r == utf8.RuneError {
 				return -1
 			}
 			return r
 		}, decode(b))
 	}
+}
+
+func hasBreaks(texts []karText) bool {
+	return slices.ContainsFunc(texts, func(t karText) bool {
+		return strings.ContainsAny(t.text, "\r\n") || strings.HasPrefix(t.text, "/") || strings.HasPrefix(t.text, "\\")
+	})
+}
+
+// cleanSyllable tira as marcas de canto que alguns autores põem na letra: "~" prolonga a sílaba, "que_é" são
+// duas palavras cantadas juntas, e um ">" sozinho marca uma entrada.
+func cleanSyllable(text string) string {
+	core := strings.TrimSpace(text)
+	if core != "" && strings.Trim(core, "~<>_") == "" {
+		return strings.Repeat(" ", min(len(text)-len(core), 1))
+	}
+	text = strings.ReplaceAll(text, "~", "")
+	// Um "_" ou "\" entre letras separa palavras.
+	runes := []rune(text)
+	for i := 1; i+1 < len(runes); i++ {
+		if (runes[i] == '_' || runes[i] == '\\') && unicode.IsLetter(runes[i-1]) && unicode.IsLetter(runes[i+1]) {
+			runes[i] = ' '
+		}
+	}
+	return string(runes)
 }
 
 // joinSyllables converte os textos em sílabas. Num .kar, "\" começa uma tela e "/" uma linha, e o espaço
@@ -292,7 +356,10 @@ func joinSyllables(texts []karText, clock midiClock) []model.Syllable {
 	spaced := false // há espaços separando as palavras
 	phrases := 0    // textos com mais de uma palavra
 	for _, t := range texts {
-		text := strings.ReplaceAll(t.text, "\t", " ")
+		text := cleanSyllable(strings.ReplaceAll(t.text, "\t", " "))
+		if marked := strings.TrimLeft(text, " "); strings.HasPrefix(marked, "/") || strings.HasPrefix(marked, "\\") {
+			text = marked
+		}
 		core := strings.Trim(text, "\r\n/\\")
 		spaced = spaced || strings.Contains(core, " ")
 		if strings.Contains(strings.TrimSpace(core), " ") {
@@ -315,11 +382,11 @@ func joinSyllables(texts []karText, clock midiClock) []model.Syllable {
 		}
 		add(t.tick, text)
 	}
-	hasBreaks := slices.ContainsFunc(out, func(s model.Syllable) bool { return s.Break != model.NoBreak })
+	broken := slices.ContainsFunc(out, func(s model.Syllable) bool { return s.Break != model.NoBreak })
 	switch {
 	case !spaced:
 		splitWordsByHyphen(out)
-	case !hasBreaks && phrases > len(out)/2: // cada texto é uma linha inteira
+	case !broken && phrases > len(out)/2: // cada texto é uma linha inteira
 		for i := range out {
 			out[i].Text = strings.TrimRight(out[i].Text, " ") + " "
 			if i > 0 {
@@ -339,7 +406,7 @@ func splitWordsByHyphen(syllables []model.Syllable) {
 	for i := range syllables {
 		s := &syllables[i]
 		text := strings.TrimRight(s.Text, " ")
-		if joined, ok := strings.CutSuffix(text, "-"); ok && joined != "" {
+		if joined := strings.TrimRight(text, "-_"); joined != text && joined != "" {
 			s.Text = joined
 		} else {
 			s.Text = text + " "
