@@ -86,8 +86,10 @@ func TestQueueFromTheList(t *testing.T) {
 
 func TestQRCodeFits(t *testing.T) {
 	c := newCrowd(NewFonts(), nil)
-	c.setURL("http://192.168.100.100:8080")
-	if n := c.qr.Bounds().Dx(); qrSize/n < 4 {
-		t.Errorf("código de %d pontos em %d pixels: pequeno demais para a câmera", n, qrSize)
+	for url, least := range map[string]int{"http://192.168.0.111:8080": 6, "http://192.168.100.100:8080": 5} {
+		c.setURL(url)
+		if n := c.qr.Bounds().Dx(); qrSize/n < least {
+			t.Errorf("%s: código de %d pontos em %d pixels, pequeno demais para a câmera", url, n, qrSize)
+		}
 	}
 }

@@ -10,6 +10,7 @@ import (
 	"log"
 	"math"
 	"math/rand/v2"
+	"strings"
 
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/inpututil"
@@ -23,7 +24,7 @@ import (
 
 const (
 	// QR code no canto direito, em todas as telas.
-	qrSize = 132
+	qrSize = 174
 	qrX    = screenWidth - sidePadding - qrSize
 	qrTopY = 20
 
@@ -159,7 +160,9 @@ func (c *crowd) setURL(url string) {
 	if url == "" {
 		return
 	}
-	code, err := qr.Encode(url, qr.L)
+	// Só com maiúsculas o código guarda o mesmo endereço em menos pontos, que ficam maiores. HTTP:// vale o
+	// mesmo que http://.
+	code, err := qr.Encode(strings.ToUpper(url), qr.L)
 	if err != nil {
 		log.Printf("erro ao criar o QR code: %v", err)
 		return
