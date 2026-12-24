@@ -4,8 +4,11 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"sort"
 	"strings"
+	"sync"
+	"sync/atomic"
 
 	"pioke/pkg/model"
 )
@@ -44,27 +47,34 @@ func (l *Library) Scan() ([]SongMetadata, error) {
 		return nil, fmt.Errorf("erro ao ler diretório de músicas: %w", err)
 	}
 
+	var paths []string
 	for _, entry := range entries {
-		if entry.IsDir() {
-			continue
+		if _, ok := readerFor(entry.Name()); ok && !entry.IsDir() {
+			paths = append(paths, filepath.Join(l.songsDir, entry.Name()))
 		}
-
-		if _, ok := readerFor(entry.Name()); !ok {
-			continue
-		}
-
-		fullPath := filepath.Join(l.songsDir, entry.Name())
-		meta, err := LoadMetadata(fullPath)
-		if err != nil {
-			// Ignora arquivos corrompidos ou em formatos inválidos
-			continue
-		}
-
-		l.items = append(l.items, *meta)
 	}
 
-	// Ordena as músicas alfabeticamente por Título
-	sort.Slice(l.items, func(i, j int) bool {
+	found := make([]*SongMetadata, len(paths)) // nil = arquivo corrompido ou em formato inválido
+	var next atomic.Int64
+	var wg sync.WaitGroup
+	for range runtime.NumCPU() {
+		wg.Go(func() {
+			for i := int(next.Add(1)) - 1; i < len(paths); i = int(next.Add(1)) - 1 {
+				if meta, err := LoadMetadata(paths[i]); err == nil {
+					found[i] = meta
+				}
+			}
+		})
+	}
+	wg.Wait()
+	for _, meta := range found {
+		if meta != nil {
+			l.items = append(l.items, *meta)
+		}
+	}
+
+	// Ordena as músicas alfabeticamente por título; as de mesmo nome ficam na ordem dos arquivos
+	sort.SliceStable(l.items, func(i, j int) bool {
 		return strings.ToLower(l.items[i].Title) < strings.ToLower(l.items[j].Title)
 	})
 

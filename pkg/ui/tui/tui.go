@@ -151,13 +151,11 @@ func (t *TerminalUI) SetLibrary(lib *song.Library) {
 }
 
 func (t *TerminalUI) Init() error {
-	if t.library != nil {
+	if t.library != nil && t.model.Song == nil {
+		// Sem uma música definida, carrega a primeira encontrada
 		if items, err := t.library.Scan(); err == nil && len(items) > 0 {
-			// Carrega a primeira música encontrada por padrão se nenhuma tiver sido definida
-			if t.model.Song == nil {
-				if s, err := t.library.GetSong(items[0].FilePath); err == nil {
-					t.model.Song = s
-				}
+			if s, err := t.library.GetSong(items[0].FilePath); err == nil {
+				t.model.Song = s
 			}
 		}
 	}

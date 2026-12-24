@@ -66,6 +66,42 @@ func TestToleratesCommonDefects(t *testing.T) {
 	}
 }
 
+// Um defeito numa faixa não pode custar as outras.
+func TestRecoversDamagedFiles(t *testing.T) {
+	const good = "\x00\x90\x3C\x40" + "\x60\x3C\x00"
+	chunk := func(size int, body string) string {
+		return "MTrk\x00\x00" + string([]byte{byte(size >> 8), byte(size)}) + body
+	}
+	for name, tc := range map[string]struct {
+		data   string
+		events []int // por faixa
+		lost   int   // faixas do cabeçalho que não se salvam
+	}{
+		"byte trocado":            {chunk(12, good+"\x00\x3E\xFF\x00\x00") + chunk(7, good), []int{2, 2}, 0},
+		"bytes perdidos":          {chunk(40, good) + chunk(7, good) + chunk(7, good), []int{2, 2, 2}, 0},
+		"tamanho absurdo":         {chunk(0xFFFF, good) + chunk(7, good), []int{2, 2}, 0},
+		"lixo entre as faixas":    {chunk(7, good) + "\x00\x00\x00" + chunk(7, good), []int{2, 2}, 0},
+		"faixa inteira ilegível":  {chunk(3, "\x00\x3C\x40") + chunk(7, good), []int{2}, 1},
+		"sobras de outro arquivo": {chunk(7, good) + "\x00\x00", []int{2}, 0},
+	} {
+		if name == "sobras de outro arquivo" {
+			tc.data += chunk(7, good)
+		}
+		f, err := smf.Parse([]byte(header[:11] + string(rune(len(tc.events)+tc.lost)) + header[12:] + tc.data))
+		if err != nil {
+			t.Errorf("%s: %v", name, err)
+			continue
+		}
+		var events []int
+		for _, tr := range f.Tracks {
+			events = append(events, len(tr.Events))
+		}
+		if !reflect.DeepEqual(events, tc.events) {
+			t.Errorf("%s: %v eventos por faixa, esperado %v", name, events, tc.events)
+		}
+	}
+}
+
 func TestRejectsInvalidFiles(t *testing.T) {
 	for name, data := range map[string]string{
 		"vazio":             "",
