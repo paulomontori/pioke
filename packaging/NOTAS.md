@@ -1,4 +1,4 @@
-Agora a plateia participa pelo celular: pede músicas, entra na fila e manda emojis para a tela. É uma versão de teste, pronta para usar sem instalar Go.
+A voz de quem canta ganha efeitos, como Reverb e Autotune, e a plateia dá nota e manda vídeos pelo celular. É uma versão de teste, pronta para usar sem instalar Go.
 
 | Seu computador | Arquivo |
 | :--- | :--- |
@@ -12,11 +12,17 @@ Agora a plateia participa pelo celular: pede músicas, entra na fila e manda emo
 
 ## Novidades
 
-- **Pedidos pelo celular:** um QR code no canto da tela abre uma página, sem instalar nada, para quem está no mesmo Wi-Fi buscar músicas e entrar na fila com o próprio nome.
-- **Fila automática:** a próxima música começa sozinha depois de 15 segundos, e dá para começar já, segurar ou tirar pedidos.
-- **Emojis para quem canta:** sobem na tela com o nome de quem mandou.
+- **Efeitos na voz:** o microfone sai pela caixa de som com Reverb, Chorus, Afinada (puxa a voz para a nota certa) ou Autotune. Vêm desligados.
+- **Nota do público:** a plateia vota de 1 a 10 pelo celular, e a média aparece ao lado da nota do PioKe.
+- **Vídeos da plateia:** até 4 segundos, sem som. Dá para desligar.
+- **Comandos pelo celular:** quem canta o próprio pedido começa, pausa e muda o tom e a velocidade.
+- **Menu de configurações:** as opções saíram do topo da lista. Abre com F1 e, durante a música, com M.
+- **Melodia em ondas:** outra opção de desenho das notas na tela.
+- **Níveis mais diferentes:** o médio ficou mais exigente. Recordes antigos nele podem ficar mais difíceis de bater.
 
-Na primeira vez, o Windows pergunta se o PioKe pode usar a rede. Permita, ou os celulares não abrem a página. Ela só responde a aparelhos da rede local e pode ser desligada em "Celulares".
+Para usar os efeitos, desligue o "Escutar este dispositivo" do Windows, ou a voz sai duas vezes. Se a voz atrasar na TV, escolha a caixa do computador em "Saída da voz". Se apitar, abaixe o "Volume da voz".
+
+Para os celulares abrirem a página, permita o PioKe na rede quando o Windows perguntar. Ela só responde a aparelhos da rede local e pode ser desligada em "Celulares".
 
 A lista completa está no [CHANGELOG](https://github.com/paulomontori/pioke/blob/main/CHANGELOG.md).
 
@@ -32,4 +38,4 @@ A lista completa está no [CHANGELOG](https://github.com/paulomontori/pioke/blob
 
 ## O que ainda não foi testado
 
-Os pacotes são montados e abertos automaticamente em computadores virtuais. Som, microfone e desempenho em aparelhos de verdade, principalmente no Raspberry Pi, ainda precisam de teste. [Conte o que encontrar](https://github.com/paulomontori/pioke/issues).
+Os pacotes são montados e abertos automaticamente em computadores virtuais. Som, microfone, efeitos na voz, vídeos de iPhone e desempenho em aparelhos de verdade, principalmente no Raspberry Pi, ainda precisam de teste. [Conte o que encontrar](https://github.com/paulomontori/pioke/issues).

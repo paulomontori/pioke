@@ -2,7 +2,9 @@
 
 O que mudou em cada versão do PioKe. O histórico completo está nos [commits](https://github.com/paulomontori/pioke/commits/main).
 
-## Próxima versão
+## v0.1.0-beta.4 (2026-12-24)
+
+A voz ganha efeitos, e a plateia dá nota.
 
 - Efeitos na voz: o microfone sai pela caixa de som com Reverb, Chorus, afinação discreta ou Autotune, com volume e saída de som próprios. A nota continua valendo pela voz original.
 - Nota do público, dada pelos celulares, ao lado da nota do PioKe.
