@@ -50,7 +50,7 @@ func levelBetween(pcm []byte, fromMS, toMS int) float64 {
 }
 
 func TestRealTimbreFollowsVelocity(t *testing.T) {
-	pcm, err := renderReal(accompanied(
+	pcm, err := renderRealBytes(accompanied(
 		sound{DurationMS: 800, Pitch: "C4", Program: 49, Velocity: 40},
 		sound{OffsetMS: 1000, DurationMS: 800, Pitch: "C4", Program: 49, Velocity: 110},
 	), false)
@@ -64,7 +64,7 @@ func TestRealTimbreFollowsVelocity(t *testing.T) {
 
 func TestRealTimbrePlaysDrumsAndInstruments(t *testing.T) {
 	render := func(syl sound) []byte {
-		pcm, err := renderReal(accompanied(syl), false)
+		pcm, err := renderRealBytes(accompanied(syl), false)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -85,11 +85,11 @@ func TestRealTimbrePlaysDrumsAndInstruments(t *testing.T) {
 
 func TestRealTimbreWithoutGuideHasNoMelody(t *testing.T) {
 	s := sung(accompanied(sound{DurationMS: 300, Pitch: "C3", Program: 25, Velocity: 80}), 1200, 600, "A4")
-	with, err := renderReal(s, true)
+	with, err := renderRealBytes(s, true)
 	if err != nil {
 		t.Fatal(err)
 	}
-	without, err := renderReal(s, false)
+	without, err := renderRealBytes(s, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -110,7 +110,7 @@ func TestRealTimbreIsRepeatable(t *testing.T) {
 func TestEveryDrumPieceSounds(t *testing.T) {
 	for key := 27; key <= 87; key++ {
 		// A nota aguda no fim serve de referência de volume.
-		pcm, err := renderReal(accompanied(
+		pcm, err := renderRealBytes(accompanied(
 			sound{DurationMS: 300, Drum: key, Velocity: 90},
 			sound{OffsetMS: 1000, DurationMS: 300, Pitch: "C5", Program: 1, Velocity: 90},
 		), false)
@@ -144,4 +144,14 @@ func TestCountClickIsShortAndLoud(t *testing.T) {
 	if start, rest := levelBetween(pcm, 0, 60), levelBetween(pcm, 300, 500); start < 1500 || rest > start/5 {
 		t.Errorf("nível %.0f no começo e %.0f depois: deveria ser uma batida seca", start, rest)
 	}
+}
+
+func renderRealBytes(s *model.Karaoke, guide bool) ([]byte, error) {
+	gain := 0.0
+	if guide {
+		gain = 1
+	}
+	st := newStream()
+	err := st.renderReal(s, gain)
+	return st.pcm, err
 }

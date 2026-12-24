@@ -1,6 +1,7 @@
 package audio
 
 import (
+	"bytes"
 	"testing"
 	"time"
 
@@ -13,7 +14,7 @@ func TestNewSynthWorksMoreThanOnce(t *testing.T) {
 	if !first.enabled {
 		t.Skip("sem dispositivo de áudio neste ambiente")
 	}
-	first.Play(make([]byte, 4096))
+	first.Play(bytes.NewReader(make([]byte, 4096)))
 	first.Stop()
 
 	second := NewSynth()
@@ -33,7 +34,7 @@ func TestPositionFollowsPlayback(t *testing.T) {
 	if _, ok := s.PositionMS(); ok {
 		t.Error("não deveria haver posição antes de Play")
 	}
-	s.Play(make([]byte, 10*synth.SampleRate*synth.ChannelCount*synth.BytesPerSample))
+	s.Play(bytes.NewReader(make([]byte, 10*synth.SampleRate*synth.ChannelCount*synth.BytesPerSample)))
 
 	// O dispositivo pode levar alguns segundos para começar a consumir áudio na primeira vez.
 	deadline := time.Now().Add(6 * time.Second)

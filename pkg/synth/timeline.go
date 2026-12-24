@@ -21,14 +21,17 @@ func renderSong(s *model.Karaoke, render sequenceRenderer, guideGain float64) []
 // grava: o microfone captaria o guia e ele contaria como canto. Toca as vozes de acompanhamento ou,
 // se a música não tiver nenhuma, os acordes. O áudio tem sempre a duração da música.
 func RenderBackingWithTimbre(s *model.Karaoke, timbre Timbre) []byte {
-	if timbre == TimbreReal {
-		if pcm, err := renderReal(s, false); err == nil {
-			return pcm
-		}
-	}
+	return StreamSong(s, timbre, 0).Bytes()
+}
+
+// renderLight gera a música com um dos timbres que não usam amostras.
+func renderLight(s *model.Karaoke, timbre Timbre, guideGain float64) []byte {
 	render := sequenceRenderer(addSequence)
 	if timbre == TimbreKarplus {
 		render = addSequenceKS
+	}
+	if guideGain > 0 {
+		return renderSong(s, render, guideGain)
 	}
 	accompaniment := buildAccompanimentTracks(s)
 	if len(accompaniment) == 0 {

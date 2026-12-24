@@ -1,6 +1,7 @@
 package gui
 
 import (
+	"pioke/pkg/synth"
 	"testing"
 
 	"pioke/pkg/parser"
@@ -10,7 +11,7 @@ import (
 
 func TestBackToSelectStopsPlayback(t *testing.T) {
 	s := parser.FromSong(&songfile.Song{Title: "T", Timeline: []songfile.TimelineEvent{{DurationMS: 20000}}})
-	session := playback.Start(s, NewGUIRenderer(), nil, playback.Options{})
+	session := playback.Start(s, NewGUIRenderer(), synth.NewStream(nil), playback.Options{})
 	a := &App{state: screenPlayback, session: session}
 
 	a.backToSelect()

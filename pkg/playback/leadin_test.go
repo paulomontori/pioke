@@ -45,7 +45,7 @@ func TestLeadInCountsBeforeTheSong(t *testing.T) {
 	fastCountdown(t)
 	s, renderer := leadInSong(), &fakeRenderer{}
 	opts := Options{Timbre: synth.TimbreAdditive, LeadIn: true}
-	session := Start(s, renderer, Render(s, opts), opts)
+	session := Start(s, renderer, Stream(s, opts), opts)
 	defer session.Stop()
 
 	for want := resumeCountdown; want > 0; want-- {
@@ -65,14 +65,14 @@ func TestLeadInCountsBeforeTheSong(t *testing.T) {
 func TestStopAndPauseDuringLeadIn(t *testing.T) {
 	fastCountdown(t)
 	opts := Options{LeadIn: true}
-	session := Start(leadInSong(), &fakeRenderer{}, nil, opts)
+	session := Start(leadInSong(), &fakeRenderer{}, synth.NewStream(nil), opts)
 	session.Stop()
 	if session.HasSinging() || session.eng.State() != model.STOPPED {
 		t.Error("parada na contagem, nada foi cantado")
 	}
 
 	renderer := &fakeRenderer{}
-	session = Start(leadInSong(), renderer, nil, opts)
+	session = Start(leadInSong(), renderer, synth.NewStream(nil), opts)
 	defer session.Stop()
 	session.TogglePause()
 	time.Sleep(5 * countdownStep)

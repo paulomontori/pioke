@@ -47,7 +47,7 @@ func TestPartialScoreIgnoresTheRest(t *testing.T) {
 
 func TestSongsWithoutLyricsAreNotScored(t *testing.T) {
 	s := parser.FromSong(&songfile.Song{Title: "Instrumental", Timeline: []songfile.TimelineEvent{{DurationMS: 200, Lyric: "[SOLO]", Syllables: []songfile.Syllable{{DurationMS: 200, Pitch: "C4"}}}}})
-	session := Start(s, &fakeRenderer{}, nil, Options{})
+	session := Start(s, &fakeRenderer{}, synth.NewStream(nil), Options{})
 	<-session.Done()
 	session.Stop()
 	session.recording = &Recording{Song: s} // sem microfone no teste
