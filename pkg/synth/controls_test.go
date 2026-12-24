@@ -15,7 +15,7 @@ func sustained(controls ...model.Control) *model.Karaoke {
 
 func renderBacking(t *testing.T, k *model.Karaoke) []byte {
 	t.Helper()
-	pcm, err := renderReal(k, false)
+	pcm, err := renderRealBytes(k, false)
 	if err != nil {
 		t.Fatal(err)
 	}

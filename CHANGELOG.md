@@ -9,6 +9,7 @@ O que mudou em cada versão do PioKe. O histórico completo está nos [commits](
 - Arquivos `.kar` e `.mid` com pedaços danificados tocam com o que se salva.
 - Título e artista de `.kar` combinam as marcas do arquivo com o nome dele, no padrão "Artista - Título".
 - A lista abre bem mais rápido em pastas com milhares de músicas.
+- A música começa a tocar quase na hora: o resto do som é gerado enquanto ela toca.
 - No terminal, a letra aparece em linhas, e não por compasso.
 - As cifras mudam na hora certa dentro do compasso.
 - Uma nota ligada interrompida no meio não conta mais pela metade na nota parcial.

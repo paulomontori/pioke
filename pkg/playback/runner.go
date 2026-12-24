@@ -39,23 +39,26 @@ type Options struct {
 }
 
 // Render sintetiza o áudio completo da música. Pode levar alguns segundos em aparelhos modestos
-// (ex: Raspberry Pi): não chame no loop de uma interface gráfica.
-func Render(s *model.Karaoke, opts Options) []byte {
+// (ex: Raspberry Pi): não chame no loop de uma interface gráfica. Para tocar, use Stream.
+func Render(s *model.Karaoke, opts Options) []byte { return Stream(s, opts).Bytes() }
+
+// Stream começa a gerar o áudio da música em segundo plano. Espere WaitPlayable antes de Start.
+func Stream(s *model.Karaoke, opts Options) *synth.Stream {
 	synth.CountClick() // já deixa pronta a batida das contagens, para a primeira não atrasar
 	if opts.NoGuide {
-		return synth.RenderBackingWithTimbre(s, opts.Timbre)
+		return synth.StreamSong(s, opts.Timbre, 0)
 	}
 	gain := 1.0
 	if opts.GuideVolume > 0 {
 		gain = float64(opts.GuideVolume) / 100
 	}
-	return synth.RenderSongMix(s, opts.Timbre, gain)
+	return synth.StreamSong(s, opts.Timbre, gain)
 }
 
 // Session é uma música em reprodução, iniciada por Start.
 type Session struct {
 	song    *model.Karaoke
-	pcm     []byte
+	sound   *synth.Stream
 	opts    Options
 	eng     *engine.Engine
 	synth   *audio.Synth
@@ -237,12 +240,16 @@ func (s *Session) Stop() {
 		s.synth.Stop()
 		<-s.done
 		if s.discard || stoppedBeforeSinging(s.song, s.stoppedAtMS) {
+			s.sound.Cancel()
 			if s.mic != nil {
 				s.mic.Stop() // não há canto que valha guardar
 			}
 			return
 		}
-		s.recording = finishRecording(s.mic, s.recordStart, s.recordingOffsetMS(), s.stoppedAtMS, s.song, s.pcm, s.opts)
+		if s.stoppedAtMS > 0 {
+			s.sound.Cancel() // o que tocou já está pronto
+		}
+		s.recording = finishRecording(s.mic, s.recordStart, s.recordingOffsetMS(), s.stoppedAtMS, s.song, s.sound.Rendered(), s.opts)
 	})
 }
 
@@ -273,17 +280,16 @@ func (s *Session) HasSinging() bool {
 	return Scorable(s.song) && !stoppedBeforeSinging(s.song, s.stoppedAtMS)
 }
 
-// Start inicia a reprodução de pcm (ver Render) + motor de sincronização (e, opcionalmente, a
+// Start inicia a reprodução de sound (ver Stream) + motor de sincronização (e, opcionalmente, a
 // captura do microfone) sem bloquear: os eventos do motor são encaminhados para
 // renderer.RenderTick em uma goroutine própria, então chamadas concorrentes ao renderer (ex: uma
 // tela de GUI redesenhando a ~60fps) veem o estado mais recente sem precisar rodar sua própria
 // máquina de estados.
 //
-// A reprodução ao vivo toca o mesmo buffer PCM pré-renderizado que é gravado no WAV, em vez de
-// sintetizar nota a nota em tempo real: assim ela soa exatamente igual ao arquivo exportado, sem
-// depender de um agendador em tempo real (sujeito a atraso de GC, troca de goroutine, jitter do SO)
-// para acertar cada troca de nota.
-func Start(s *model.Karaoke, renderer ui.Renderer, pcm []byte, opts Options) *Session {
+// O som é gerado adiantado, e não nota a nota em tempo real: assim ele soa exatamente igual ao arquivo
+// exportado, sem depender de um agendador em tempo real (sujeito a atraso de GC, troca de goroutine, jitter do
+// SO) para acertar cada troca de nota.
+func Start(s *model.Karaoke, renderer ui.Renderer, sound *synth.Stream, opts Options) *Session {
 	// A captura do microfone começa antes da reprodução: o offset real entre os dois instantes
 	// (que pode variar por causa da inicialização do dispositivo de captura) é medido e salvo,
 	// em vez de assumir que os dois começam exatamente juntos.
@@ -302,16 +308,16 @@ func Start(s *model.Karaoke, renderer ui.Renderer, pcm []byte, opts Options) *Se
 			micRecorder.SetPaused(true)
 			playbackStart = recordStart.Add(time.Duration(micRecorder.PositionMS()) * time.Millisecond)
 		}
-		audioSynth.Prepare(pcm)
+		audioSynth.Prepare(sound.NewReader())
 		eng.Prepare()
 	} else {
 		playbackStart = time.Now()
-		audioSynth.Play(pcm)
+		audioSynth.Play(sound.NewReader())
 		eng.Play()
 	}
 
 	session := &Session{
-		song: s, pcm: pcm, opts: opts, eng: eng, synth: audioSynth, mic: micRecorder,
+		song: s, sound: sound, opts: opts, eng: eng, synth: audioSynth, mic: micRecorder,
 		done: make(chan struct{}), countdownTicks: make(chan int), countdownStep: countdownStep, recordStart: recordStart, playbackStart: playbackStart,
 	}
 	go session.forwardEvents(eng.Events(), renderer)
@@ -332,8 +338,9 @@ func Run(s *model.Karaoke, termUI *tui.TerminalUI, opts Options) (*Recording, er
 		return nil, fmt.Errorf("erro ao inicializar TUI: %w", err)
 	}
 
-	pcm := Render(s, opts)
-	session = Start(s, termUI, pcm, opts)
+	sound := Stream(s, opts)
+	sound.WaitPlayable()
+	session = Start(s, termUI, sound, opts)
 
 	go func() {
 		<-session.Done()
