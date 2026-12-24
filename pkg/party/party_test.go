@@ -10,6 +10,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -119,10 +120,10 @@ func TestReactions(t *testing.T) {
 
 func TestSearch(t *testing.T) {
 	p := testParty()
-	if page, total := p.search("mache JOAO", 0, 10); total != 1 || page[0].id != 1 {
+	if page, total := p.search("mache JOAO", anyArtist, 0, 10); total != 1 || page[0].id != 1 {
 		t.Errorf("%+v", page)
 	}
-	if page, total := p.search("", 1, 2); total != 4 || len(page) != 2 || page[0].id != 1 {
+	if page, total := p.search("", anyArtist, 1, 2); total != 4 || len(page) != 2 || page[0].id != 1 {
 		t.Errorf("%d: %+v", total, page)
 	}
 }
@@ -317,5 +318,29 @@ func TestVotes(t *testing.T) {
 	p.CloseVoting()
 	if p.state(bia).Voting != nil || p.Audience() != (Audience{}) {
 		t.Error("a votação deveria ter fechado")
+	}
+}
+
+func TestArtists(t *testing.T) {
+	p := New([]song.SongMetadata{
+		{Title: "Sem nome"}, {Title: "Yesterday", Artist: "The  Beatles"}, {Title: "Águas de Março", Artist: "Elis Regina"},
+		{Title: "Help!", Artist: "the beatles"}, {Title: "Madalena", Artist: "Élis Regina"},
+	})
+	page, total := p.searchArtists("", 0, 10)
+	want := []foundArtist{{0, "Elis Regina", 2}, {1, "The Beatles", 2}, {2, "", 1}}
+	if total != 3 || !slices.Equal(page, want) {
+		t.Errorf("artistas: %+v", page)
+	}
+	if page, total := p.searchArtists("", 1, 1); total != 3 || len(page) != 1 || page[0].ID != 1 {
+		t.Errorf("segunda página: %+v", page)
+	}
+	if page, _ := p.searchArtists("help", 0, 10); len(page) != 1 || page[0] != (foundArtist{1, "The Beatles", 1}) {
+		t.Errorf("busca pelo título: %+v", page)
+	}
+	if songs, total := p.search("", 1, 0, 10); total != 2 || songs[0].song.Title != "Yesterday" || songs[1].song.Title != "Help!" {
+		t.Errorf("músicas do artista: %+v", songs)
+	}
+	if songs, total := p.search("", 99, 5, 10); total != 0 || songs != nil {
+		t.Errorf("artista que não existe: %+v", songs)
 	}
 }

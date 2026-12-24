@@ -2,6 +2,11 @@
 
 O que mudou em cada versão do PioKe. O histórico completo está nos [commits](https://github.com/paulomontori/pioke/commits/main).
 
+## Próxima versão
+
+- Pular a música e ir direto para a próxima da fila: tecla N no computador ou botão Pular no celular de quem está cantando.
+- Lista por artista também na página dos celulares.
+
 ## v0.1.0-beta.4 (2026-12-24)
 
 A voz ganha efeitos, e a plateia dá nota.
