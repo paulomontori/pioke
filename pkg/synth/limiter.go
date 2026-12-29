@@ -67,10 +67,11 @@ func (st *Stream) renderReal(s *model.Karaoke, guideGain float64) error {
 	if err != nil {
 		return err
 	}
-	gain := 1.0 // os trechos estimados podem ser mudos, e aí o limitador cuida do resto
-	if peak > 0 {
-		gain = realPeak * peakEstimateBias / peak
+	loudness, err := p.estimateLoudness()
+	if err != nil {
+		return err
 	}
+	gain := songGain(peak, loudness)
 
 	total := sampleAt(p.endMS + tailMS)
 	fade := min(sampleAt(tailMS/2), total)

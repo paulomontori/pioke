@@ -22,19 +22,28 @@ const (
 func (p *realPlan) estimatePeak() (float64, error) {
 	peak := 0.0
 	for _, at := range p.loudestWindows() {
-		from := max(at-peakWarmUpMS, 0)
-		w := p.window(from, at+peakWindowMS)
-		r, err := w.renderer()
+		left, right, err := p.excerpt(at, peakWindowMS)
 		if err != nil {
 			return 0, err
 		}
-		left, right := make([]float32, sampleAt(at+peakWindowMS-from)), make([]float32, sampleAt(at+peakWindowMS-from))
-		r.next(left, right)
 		for i := range left {
 			peak = max(peak, math.Abs(float64(left[i])), math.Abs(float64(right[i])))
 		}
 	}
 	return peak, nil
+}
+
+// excerpt gera só um trecho da música, com um pouco do que vem antes dele.
+func (p *realPlan) excerpt(at, durationMS int64) (left, right []float32, err error) {
+	from := max(at-peakWarmUpMS, 0)
+	r, err := p.window(from, at+durationMS).renderer()
+	if err != nil {
+		return nil, nil, err
+	}
+	size := sampleAt(at + durationMS - from)
+	left, right = make([]float32, size), make([]float32, size)
+	r.next(left, right)
+	return left, right, nil
 }
 
 // loudestWindows retorna o início dos trechos com mais som, do mais cheio para o menos.
