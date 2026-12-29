@@ -107,6 +107,7 @@ func (p *Party) handler() http.Handler {
 	mux.Handle("GET /", http.FileServerFS(web))
 	mux.HandleFunc("GET /api/emojis", func(w http.ResponseWriter, r *http.Request) { reply(w, Emojis) })
 	mux.HandleFunc("GET /api/songs", p.serveSongs)
+	mux.HandleFunc("GET /api/artists", p.serveArtists)
 	mux.HandleFunc("GET /api/state", func(w http.ResponseWriter, r *http.Request) { reply(w, p.state(guestOf(r))) })
 	mux.HandleFunc("POST /api/queue", func(w http.ResponseWriter, r *http.Request) {
 		var in struct {
@@ -185,10 +186,32 @@ func isLocalHost(host string) bool {
 
 func guestOf(r *http.Request) guest { return sha256.Sum256([]byte(r.Header.Get(guestHeader))) }
 
+// searchOf retorna o que buscar e a partir de qual resultado.
+func searchOf(r *http.Request) (query string, offset int) {
+	q := []rune(r.URL.Query().Get("q"))
+	offset, _ = strconv.Atoi(r.URL.Query().Get("offset"))
+	return string(q[:min(len(q), 60)]), min(max(offset, 0), 1<<20)
+}
+
+func (p *Party) serveArtists(w http.ResponseWriter, r *http.Request) {
+	query, offset := searchOf(r)
+	page, total := p.searchArtists(query, offset, pageSize)
+	if page == nil {
+		page = []foundArtist{}
+	}
+	reply(w, struct {
+		Total   int           `json:"total"`
+		Artists []foundArtist `json:"artists"`
+	}{total, page})
+}
+
 func (p *Party) serveSongs(w http.ResponseWriter, r *http.Request) {
-	query := []rune(r.URL.Query().Get("q"))
-	offset, _ := strconv.Atoi(r.URL.Query().Get("offset"))
-	page, total := p.search(string(query[:min(len(query), 60)]), max(offset, 0), pageSize)
+	artist, err := strconv.Atoi(r.URL.Query().Get("artist"))
+	if err != nil {
+		artist = anyArtist
+	}
+	query, offset := searchOf(r)
+	page, total := p.search(query, artist, offset, pageSize)
 	type item struct {
 		ID     int    `json:"id"`
 		Title  string `json:"title"`

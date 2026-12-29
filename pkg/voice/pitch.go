@@ -1,6 +1,9 @@
 package voice
 
-import "math"
+import (
+	"math"
+	"slices"
+)
 
 const (
 	lowestHz  = 70
@@ -9,7 +12,10 @@ const (
 	// A afinação é procurada numa versão com 1/decimation das amostras, e só acertada na original.
 	decimation = 4
 	// voicedBelow é a diferença entre um período e o seguinte, de 0 a 1, até a qual o som é uma nota.
-	voicedBelow = 0.18
+	voicedBelow = 0.15
+	// stillVoicedBelow vale para quem já estava cantando: uma nota soprosa não pode ficar entrando e saindo da
+	// afinação.
+	stillVoicedBelow = 0.35
 )
 
 // pitchTracker mede o período da voz pelo método YIN.
@@ -68,6 +74,10 @@ func (t *pitchTracker) detect() bool {
 
 	// Compara o fim do sinal com ele mesmo atrasado, e divide pela média até ali.
 	end := len(t.low)
+	limit := voicedBelow
+	if t.silent == 0 {
+		limit = stillVoicedBelow
+	}
 	sum, lag := 0.0, -1
 	t.diff[0] = 1
 	for d := 1; d <= t.maxLag; d++ {
@@ -81,9 +91,13 @@ func (t *pitchTracker) detect() bool {
 		if sum > 0 {
 			t.diff[d] = s * float64(d) / sum
 		}
-		// O primeiro vale fundo é o período; os seguintes são múltiplos dele.
-		if lag < 0 && d-1 > t.minLag && t.diff[d-1] < voicedBelow && t.diff[d] >= t.diff[d-1] {
-			lag = d - 1
+	}
+	// O primeiro vale quase tão fundo quanto o mais fundo é o período: os seguintes são múltiplos dele, e um
+	// bem mais raso antes é uma ressonância.
+	deepest := slices.Min(t.diff[t.minLag:])
+	for d := t.minLag + 1; d < t.maxLag && deepest < limit; d++ {
+		if t.diff[d] <= deepest+0.1 && t.diff[d] <= t.diff[d-1] && t.diff[d] <= t.diff[d+1] {
+			lag = d
 			break
 		}
 	}
@@ -132,55 +146,110 @@ func (t *pitchTracker) refine(near int) float64 {
 	return period
 }
 
-// shifter muda a altura da voz lendo um atraso que encolhe ou cresce. Quando o atraso chega ao limite, pula
-// exatamente um período da voz, onde a onda se repete, e a emenda não se ouve.
+// shifter muda a altura da voz sem mudar o timbre, pelo método PSOLA: recorta a voz em grãos de dois períodos,
+// que se cruzam suavemente, e os repete mais juntos (mais agudo) ou mais afastados (mais grave). Cada grão sai
+// como entrou, então as ressonâncias da boca, que fazem a voz parecer a da própria pessoa, ficam no lugar. Para
+// não faltar nem sobrar som, um período é repetido ou pulado de vez em quando.
+//
+// Um grão começa a tocar enquanto ainda está chegando, então o atraso fica entre zero e pouco mais de um período.
 type shifter struct {
-	buf   []float64
-	mask  int
-	pos   int
-	delay float64
-	old   float64 // atraso de antes do pulo
-	fade  int     // amostras que faltam da emenda
+	buf  []float64
+	mask int
+	now  float64 // amostras recebidas
+
+	grains []grain
+	mark   float64 // centro, na entrada, do último grão
+	center float64 // centro, na saída, do último grão
+	// nudge desloca o próximo grão, na entrada e na saída por igual, para ele se centrar no pulso da voz.
+	nudge float64
 }
 
-const (
-	fadeLen  = 160
-	minDelay = 80 // cobre o que o atraso encolhe durante a emenda
-)
+type grain struct {
+	offset      float64 // quanto a saída está atrasada em relação à entrada
+	center      float64 // na saída
+	left, right float64 // duração de cada metade
+	gain        float64
+}
+
+const shifterMargin = 3 // amostras de que hermite precisa à frente
 
 func newShifter(rate float64) *shifter {
 	size := 1
-	for size < int(rate/lowestHz)*3+fadeLen+minDelay {
+	for size < int(rate/lowestHz)*5 {
 		size *= 2
 	}
-	return &shifter{buf: make([]float64, size), mask: size - 1, delay: minDelay}
+	return &shifter{buf: make([]float64, size), mask: size - 1, grains: make([]grain, 0, 16)}
 }
 
 func (s *shifter) next(x, ratio, period float64) float64 {
-	s.buf[s.pos&s.mask] = x
-	s.pos++
-	step := 1 - ratio
-	s.delay += step
-	out := s.read(s.delay)
-	if s.fade > 0 {
-		s.old += step
-		mix := float64(s.fade) / fadeLen
-		out = out*(1-mix) + s.read(s.old)*mix
-		s.fade--
-		return out
+	s.buf[int(s.now)&s.mask] = x
+	s.now++
+	at := s.now - 1
+
+	for center := s.center + period/ratio + s.nudge; at >= center-period; center = s.center + period/ratio + s.nudge {
+		s.launch(max(center, at), ratio, period)
 	}
-	switch {
-	case s.delay < minDelay:
-		s.old, s.delay, s.fade = s.delay, s.delay+period, fadeLen
-	case s.delay > minDelay+period+1:
-		s.old, s.delay, s.fade = s.delay, s.delay-period, fadeLen
+
+	out, alive := 0.0, s.grains[:0]
+	for _, g := range s.grains {
+		d := at - g.center
+		if d >= g.right {
+			continue
+		}
+		alive = append(alive, g)
+		half := g.right
+		if d < 0 {
+			half = g.left
+		}
+		if d > -half {
+			out += g.gain * (0.5 + 0.5*math.Cos(math.Pi*d/half)) * hermite(s.buf, s.mask, at-g.offset)
+		}
 	}
+	s.grains = alive
 	return out
 }
 
-// read interpola a amostra de delay amostras atrás.
-func (s *shifter) read(delay float64) float64 {
-	return hermite(s.buf, s.mask, float64(s.pos-1)-delay)
+// launch cria o grão com centro em center na saída.
+func (s *shifter) launch(center, ratio, period float64) {
+	mark := s.mark + period + s.nudge
+	for center-mark < shifterMargin {
+		mark -= period
+	}
+	for center-mark > shifterMargin+1.3*period { // a folga evita pular e repetir sem parar na mesma altura
+		mark += period
+	}
+	if n := len(s.grains); n > 0 {
+		// O grão anterior some no mesmo tempo em que este aparece: na altura original, a soma é a própria voz.
+		if last := &s.grains[n-1]; s.now-1 <= last.center+1 {
+			last.right = period
+		}
+	}
+	s.grains = append(s.grains, grain{offset: center - mark, center: center, left: period, right: period, gain: math.Sqrt(1 / ratio)})
+	s.mark, s.center = mark, center
+	s.nudge = 0
+	if ratio != 1 {
+		s.nudge = min(max(s.pulseAfter(mark+period, period), -0.2*period), 0.2*period)
+	}
+}
+
+// pulseAfter diz a que distância de mark está o pulso mais próximo da voz, pelo centro da energia do último
+// período. Um grão precisa ter o pulso no meio: com um em cada ponta, ao afastar os grãos eles sairiam em dobro.
+func (s *shifter) pulseAfter(mark, period float64) float64 {
+	n := int(period)
+	var re, im float64
+	last := int(s.now) - 1
+	for i := range n {
+		x := s.buf[(last-i)&s.mask]
+		sin, cos := math.Sincos(2 * math.Pi * float64(i) / period)
+		re += x * x * cos
+		im += x * x * sin
+	}
+	if re == 0 && im == 0 {
+		return 0
+	}
+	pulse := float64(last) - math.Atan2(im, re)/(2*math.Pi)*period
+	d := pulse - mark
+	return d - period*math.Round(d/period)
 }
 
 func hermite(buf []float64, mask int, at float64) float64 {

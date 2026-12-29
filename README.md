@@ -181,6 +181,7 @@ Num `.kar` ou `.mid`, o arquivo não diz qual faixa é a cantada. O PioKe escolh
 * **← →** na janela gráfica: tom, até 6 semitons para cada lado. **- +**: velocidade, de 10 em 10%. A música recomeça do início com a mudança.
 * **↑ ↓** na janela gráfica: volume.
 * **F11** na janela gráfica: tela cheia.
+* **N** na janela gráfica: pula a música, sem nota, e começa a próxima da fila dos celulares.
 * **q** no terminal ou **Esc** na janela gráfica: encerra a música. Com "Dar nota" ligada, mostra a nota do que foi cantado até ali.
 
 ### Pedidos pelo celular
@@ -188,8 +189,9 @@ Num `.kar` ou `.mid`, o arquivo não diz qual faixa é a cantada. O PioKe escolh
 Com a janela gráfica aberta, há um QR code no canto da tela. Quem está no mesmo Wi-Fi aponta a câmera e, sem instalar nada, busca músicas, entra na fila com o próprio nome e manda emojis, que sobem na tela com o nome de quem mandou.
 
 * O primeiro pedido abre a tela da fila, com o código grande. A próxima música começa sozinha depois de 15 segundos: **Enter** começa já, **Espaço** segura, **Delete** tira a música escolhida e **Esc** vai para a lista. Da lista, **Esc** ou um clique no código volta para a fila.
+* A lista pode ser vista por música ou por artista.
 * Cada celular pode ter até 3 músicas esperando e só tira da fila as suas.
-* Quem está cantando um pedido seu pode começar, pausar, e mudar o tom e a velocidade pelo celular. Cada pedido começa no tom original.
+* Quem está cantando um pedido seu pode começar, pausar, pular e mudar o tom e a velocidade pelo celular. Cada pedido começa no tom original.
 * A plateia dá notas de 1 a 10, durante a música e no resultado. A nota do público é a média delas, de 0 a 100, e aparece ao lado da do PioKe, ou sozinha com "Dar nota" desligada. Quem canta não vota em si mesmo.
 * O botão 🎬 manda um vídeo de até 4 segundos, sem som, que passa duas vezes na tela. O próprio celular corta e converte. **Delete** no computador tira o vídeo da tela, e "Vídeos da plateia" os desliga.
 * Na primeira vez, o Windows pergunta se o PioKe pode usar a rede: permita em **redes privadas**. Se o celular não abrir a página, confira se ele está no mesmo Wi-Fi: redes de visitante costumam separar os aparelhos.

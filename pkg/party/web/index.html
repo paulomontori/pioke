@@ -14,6 +14,7 @@
   <p id="turn" hidden></p>
   <div id="controls" role="group" aria-label="Comandos da sua música" hidden>
     <button id="play" class="primary">Pausar</button>
+    <button id="skip">Pular</button>
     <div class="step"><button data-command="tone-down" aria-label="Baixar o tom">−</button><span>Tom<b id="tone">0</b></span><button data-command="tone-up" aria-label="Subir o tom">+</button></div>
     <div class="step"><button data-command="slower" aria-label="Mais devagar">−</button><span>Velocidade<b id="speed">100%</b></span><button data-command="faster" aria-label="Mais rápido">+</button></div>
   </div>
@@ -30,6 +31,10 @@
 <main>
   <section id="songs" role="tabpanel" aria-labelledby="tab-songs">
     <input id="search" type="search" placeholder="Buscar por música ou artista" aria-label="Buscar por música ou artista" autocomplete="off" enterkeyhint="search">
+    <div class="views" role="group" aria-label="Ver por">
+      <button id="view-songs" aria-pressed="true">Por música</button>
+      <button id="view-artists" aria-pressed="false">Por artista</button>
+    </div>
     <p id="total"></p>
     <ul id="results"></ul>
     <button id="more" hidden>Mostrar mais</button>

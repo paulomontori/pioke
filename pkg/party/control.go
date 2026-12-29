@@ -16,9 +16,10 @@ const (
 	ToneDown Command = "tone-down"
 	Faster   Command = "faster"
 	Slower   Command = "slower"
+	Skip     Command = "skip" // desistir da música e passar para a próxima da fila
 )
 
-var songCommands = []Command{Pause, Resume, ToneUp, ToneDown, Faster, Slower}
+var songCommands = []Command{Pause, Resume, ToneUp, ToneDown, Faster, Slower, Skip}
 
 const maxCommands = 8 // esperando a tela atender
 

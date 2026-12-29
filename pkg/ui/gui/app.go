@@ -510,6 +510,7 @@ func (a *App) updateLoading() {
 // phoneControls são os comandos do celular de quem canta, iguais aos do teclado.
 var phoneControls = map[party.Command]control{
 	party.ToneUp: controlToneUp, party.ToneDown: controlToneDown, party.Faster: controlFaster, party.Slower: controlSlower,
+	party.Skip: controlSkip,
 }
 
 // playbackControls retorna o que foi pedido neste quadro, no computador ou pelo celular.
@@ -535,6 +536,9 @@ func (a *App) playbackControls() []control {
 func (a *App) updatePlayback() {
 	for _, c := range a.playbackControls() {
 		switch c {
+		case controlSkip:
+			a.skipSong()
+			return
 		case controlMenu:
 			a.openMenu()
 		case controlEffect:
@@ -606,6 +610,21 @@ func (a *App) changeVolume(delta int) {
 	a.volume = min(max(a.volume+delta, 0), 100)
 	a.session.SetVolume(a.volume)
 	a.player.ShowMessage(fmt.Sprintf("Volume %d%%", a.volume))
+}
+
+// skipSong desiste da música, sem nota, e começa a próxima da fila ou, sem ninguém nela, volta para a lista.
+func (a *App) skipSong() {
+	a.menu.open = false
+	a.session.Discard()
+	a.session = nil
+	a.backToSelect()
+	a.crowd.party.CloseVoting()
+	if !a.crowd.on() {
+		return
+	}
+	if r, ok := a.crowd.party.Next(); ok {
+		a.play(r)
+	}
 }
 
 // finishSong encerra a música, que tocou até o fim ou foi interrompida, e, se o canto foi gravado,
