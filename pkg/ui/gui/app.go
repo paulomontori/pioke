@@ -516,6 +516,7 @@ func (a *App) updateLoading() {
 // phoneControls are the commands from the singer's phone, the same as the keyboard's.
 var phoneControls = map[party.Command]control{
 	party.ToneUp: controlToneUp, party.ToneDown: controlToneDown, party.Faster: controlFaster, party.Slower: controlSlower,
+	party.Skip: controlSkip,
 }
 
 // playbackControls returns what was asked for in this frame, on the computer or from the phone.
@@ -542,6 +543,9 @@ func (a *App) playbackControls() []control {
 func (a *App) updatePlayback() {
 	for _, c := range a.playbackControls() {
 		switch c {
+		case controlSkip:
+			a.skipSong()
+			return
 		case controlMenu:
 			a.openMenu()
 		case controlEffect:
@@ -614,6 +618,22 @@ func (a *App) changeVolume(delta int) {
 	a.volume = min(max(a.volume+delta, 0), 100)
 	a.session.SetVolume(a.volume)
 	a.player.ShowMessage(i18n.Sprintf("Volume %d%%", a.volume))
+}
+
+// skipSong gives up the song, without a score, and starts the next one in the queue or, with nobody in it,
+// goes back to the list.
+func (a *App) skipSong() {
+	a.menu.open = false
+	a.session.Discard()
+	a.session = nil
+	a.backToSelect()
+	a.crowd.party.CloseVoting()
+	if !a.crowd.on() {
+		return
+	}
+	if r, ok := a.crowd.party.Next(); ok {
+		a.play(r)
+	}
 }
 
 // finishSong ends the song, which played to the end or was interrupted, and, if the singing was

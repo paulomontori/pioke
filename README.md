@@ -190,6 +190,7 @@ In a `.kar` or `.mid`, the file does not say which track is the sung one. PioKe 
 * **← →** in the graphical window: key, up to 6 semitones each way. **- +**: speed, in steps of 10%. The song restarts from the beginning with the change.
 * **↑ ↓** in the graphical window: volume.
 * **F11** in the graphical window: full screen.
+* **N** in the graphical window: skips the song, without a score, and starts the next one in the phones' queue.
 * **q** in the terminal or **Esc** in the graphical window: ends the song. With "Score my singing" on, it shows the score of what was sung up to that point.
 
 ### Requests from phones
@@ -197,8 +198,9 @@ In a `.kar` or `.mid`, the file does not say which track is the sung one. PioKe 
 With the graphical window open, there is a QR code in the corner of the screen. Anyone on the same Wi-Fi points the camera at it and, without installing anything, searches for songs, joins the queue under their own name and sends emojis, which rise on the screen with the name of who sent them.
 
 * The first request opens the queue screen, with a large code. The next song starts by itself after 15 seconds: **Enter** starts it now, **Space** holds it, **Delete** removes the selected song and **Esc** goes to the list. From the list, **Esc** or a click on the code goes back to the queue.
+* The list can be viewed by song or by artist.
 * Each phone can have up to 3 songs waiting and can only remove its own from the queue.
-* Whoever is singing their own request can start, pause, and change the key and speed from their phone. Each request starts in the original key.
+* Whoever is singing their own request can start, pause, skip, and change the key and speed from their phone. Each request starts in the original key.
 * The audience gives scores from 1 to 10, during the song and on the result. The audience's score is their average, from 0 to 100, and appears next to PioKe's, or by itself with "Score my singing" off. Singers can't vote for themselves.
 * The 🎬 button sends a video of up to 4 seconds, without sound, which plays twice on the screen. The phone itself cuts and converts it. **Delete** on the computer removes the video from the screen, and "Audience videos" turns them off.
 * The first time, Windows asks whether PioKe may use the network: allow it on **private networks**. If the phone does not open the page, check that it is on the same Wi-Fi: guest networks usually keep devices apart.

@@ -4,10 +4,13 @@ What changed in each version of PioKe. The full history is in the [commits](http
 
 ## Unreleased
 
-PioKe in English and Portuguese.
+PioKe in English and Portuguese, and more natural voice effects.
 
 - The window, the terminal, the phones' page and the messages are available in English and Portuguese. Choose in Settings, under "Language (Idioma)", or with the `-lang en|pt` flag. It starts in English until you choose.
 - The code and the documentation are now in English. In the packages, `LEIA-ME.txt` became `README.txt` and the `licencas` folder became `licenses`.
+- Skip the song and go straight to the next one in the queue: the N key on the computer, or the Skip button on the phone of whoever is singing.
+- The list by artist, on the phones' page too.
+- More natural voice effects: pitch correction neither clicks nor makes the voice nasal, Reverb and Chorus are softer, and a loud voice no longer sounds harsh.
 
 ## v0.1.0-beta.4 (2026-12-24)
 

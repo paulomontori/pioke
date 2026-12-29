@@ -38,6 +38,7 @@ HOW TO USE IT
     Left, right        key (the song restarts)
     - and +            speed (the song restarts)
     V                  voice effect
+    N                  skip to the next one in the queue
   Esc            stop or go back
   F11            full screen
 
@@ -62,8 +63,9 @@ REQUESTS FROM PHONES
 
   Point the phone's camera at the code in the corner of the screen. Anyone on
   the same Wi-Fi can search for songs, join the queue, send emojis and videos of
-  up to 4 seconds and score whoever is singing. The singer can pause and change
-  the key and speed from their own phone. Delete removes a video from the screen.
+  up to 4 seconds and score whoever is singing. The singer can pause, skip
+  and change the key and speed from their own phone. Delete removes a video from
+  the screen.
   The first time, Windows asks whether PioKe may use the network: allow it on
   private networks. To turn this off, change "Phones" to "No".
 

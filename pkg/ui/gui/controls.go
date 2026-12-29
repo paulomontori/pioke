@@ -23,6 +23,7 @@ const (
 	controlStop
 	controlMenu
 	controlEffect
+	controlSkip
 )
 
 var controlKeys = map[ebiten.Key]control{
@@ -42,6 +43,7 @@ var controlKeys = map[ebiten.Key]control{
 	ebiten.KeyM:              controlMenu,
 	ebiten.KeyF1:             controlMenu,
 	ebiten.KeyV:              controlEffect,
+	ebiten.KeyN:              controlSkip,
 }
 
 const (
@@ -76,6 +78,7 @@ func controlBoxes(fonts *Fonts, paused bool, countdown int) []controlBox {
 		{control: controlVolumeDown, label: i18n.T("↓ volume")},
 		{control: controlEffect, label: i18n.T("V voice")},
 		{control: controlMenu, label: i18n.T("M menu")},
+		{control: controlSkip, label: i18n.T("N skip")},
 		{control: controlStop, label: i18n.T("Esc stop")},
 	}
 	x := float64(screenWidth - sidePadding + controlPadX)

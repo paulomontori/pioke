@@ -42,6 +42,7 @@ function setLang(to) {
   saved.set('pioke-lang', lang);
   showFixed();
   showEmojis();
+  askSkip(false);
   search(false);
 }
 
@@ -92,28 +93,73 @@ function askName() {
 }
 
 // Songs
-let query = '', shown = 0, searchID = 0;
+let query = '', shown = 0, searchID = 0, byArtist = saved.get('pioke-view') === 'artists';
+const countSongs = n => n === 1 ? t('1 song') : t('{n} songs', { n });
+const countArtists = n => n === 1 ? t('1 artist') : t('{n} artists', { n });
 async function search(more) {
-  const id = ++searchID;
+  const id = ++searchID, artists = byArtist;
   if (!more) shown = 0;
   let r;
   try {
-    r = await call('GET', `api/songs?q=${encodeURIComponent(query)}&offset=${shown}`);
+    r = await call('GET', `api/${artists ? 'artists' : 'songs'}?q=${encodeURIComponent(query)}&offset=${shown}`);
   } catch (e) { toast(e.message); return; }
   if (id !== searchID) return; // something else has been typed
   if (!more) $('results').replaceChildren();
-  for (const s of r.songs) {
-    const li = el('li'), text = el('div'), add = el('button', t('Sing'));
-    text.append(el('b', s.title), el('small', s.artist));
-    add.setAttribute('aria-label', t('Add {title} to the queue', { title: s.title }));
-    add.onclick = () => request(s, add);
-    li.append(text, add);
-    $('results').append(li);
-  }
-  shown += r.songs.length;
-  $('total').textContent = r.total === 0 ? t('No songs found.') : r.total === 1 ? t('1 song') : t('{n} songs', { n: r.total });
+  const found = artists ? r.artists : r.songs;
+  $('results').append(...found.map(artists ? artistRow : s => songRow(s, true)));
+  shown += found.length;
+  $('total').textContent = r.total === 0 ? t('No songs found.') : artists ? countArtists(r.total) : countSongs(r.total);
   $('more').hidden = shown >= r.total;
 }
+
+function songRow(s, withArtist) {
+  const li = el('li'), text = el('div'), add = el('button', t('Sing'));
+  text.append(el('b', s.title));
+  if (withArtist) text.append(el('small', s.artist));
+  add.setAttribute('aria-label', t('Add {title} to the queue', { title: s.title }));
+  add.onclick = () => request(s, add);
+  li.append(text, add);
+  return li;
+}
+
+// artistRow shows an artist, whose songs are only fetched when the person opens it.
+function artistRow(a) {
+  const li = el('li', '', 'artist'), head = el('button'), songs = el('ul'), q = query;
+  head.append(el('b', a.name || t('No artist')), el('span', countSongs(a.songs)));
+  head.setAttribute('aria-expanded', false);
+  songs.hidden = true;
+  let loading = false;
+  head.onclick = async () => {
+    if (loading) return;
+    if (songs.hidden && !songs.children.length) {
+      loading = true;
+      try {
+        const rows = [];
+        for (let total = 1; rows.length < total;) {
+          const r = await call('GET', `api/songs?artist=${a.id}&q=${encodeURIComponent(q)}&offset=${rows.length}`);
+          if (!r.songs.length) break;
+          total = r.total;
+          rows.push(...r.songs.map(s => songRow(s, false)));
+        }
+        songs.append(...rows);
+      } catch (e) { toast(e.message); return; } finally { loading = false; }
+    }
+    songs.hidden = !songs.hidden;
+    head.setAttribute('aria-expanded', !songs.hidden);
+  };
+  li.append(head, songs);
+  return li;
+}
+
+function setView(artists) {
+  byArtist = artists;
+  saved.set('pioke-view', artists ? 'artists' : 'songs');
+  $('view-songs').setAttribute('aria-pressed', !artists);
+  $('view-artists').setAttribute('aria-pressed', artists);
+  search(false);
+}
+$('view-songs').onclick = () => setView(false);
+$('view-artists').onclick = () => setView(true);
 
 async function request(song, button) {
   if (!saved.get('pioke-name') && !await askName()) return;
@@ -194,6 +240,19 @@ async function control(command) {
 }
 $('play').onclick = () => control(paused ? 'resume' : 'pause');
 $('start').onclick = () => control('start');
+// Skipping can't be undone: it asks for a second tap.
+let sure;
+function askSkip(on) {
+  clearTimeout(sure);
+  $('skip').textContent = on ? t('Really skip?') : t('Skip');
+  $('skip').classList.toggle('sure', on);
+  if (on) sure = setTimeout(askSkip, 3000, false);
+}
+$('skip').onclick = () => {
+  const again = $('skip').classList.contains('sure');
+  askSkip(!again);
+  if (again) control('skip');
+};
 for (const b of document.querySelectorAll('[data-command]')) b.onclick = () => control(b.dataset.command);
 
 // The audience's score
@@ -333,7 +392,7 @@ async function convert(progress) {
 }
 
 showFixed();
-search(false);
+setView(byArtist);
 refresh();
 setInterval(() => { if (!document.hidden) refresh(); }, 1500);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });

@@ -17,9 +17,10 @@ const (
 	ToneDown Command = "tone-down"
 	Faster   Command = "faster"
 	Slower   Command = "slower"
+	Skip     Command = "skip" // give up the song and go to the next one in the queue
 )
 
-var songCommands = []Command{Pause, Resume, ToneUp, ToneDown, Faster, Slower}
+var songCommands = []Command{Pause, Resume, ToneUp, ToneDown, Faster, Slower, Skip}
 
 const maxCommands = 8 // waiting for the screen to handle them
 

@@ -104,6 +104,7 @@ var ptTexts = map[string]string{
 	"Lyrics: ":                              "Letra: ",
 	"Lyrics[%d]: no text":                   "Lyrics[%d]: sem texto",
 	"M menu":                                "M menu",
+	"N skip":                                "N pular",
 	"MIDI file without any notes or lyrics": "arquivo MIDI sem nenhuma nota ou letra",
 	"MIDI file without any tracks":          "arquivo MIDI sem nenhuma faixa",
 	"MIDI files of format 2 (independent sequences) are not supported": "arquivo MIDI de formato 2 (sequências independentes) não é suportado",

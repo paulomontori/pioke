@@ -19,6 +19,15 @@ func highPass(rate, hz float64) biquad {
 	return biquad{b0: (1 + cos) / 2 / a0, b1: -(1 + cos) / a0, b2: (1 + cos) / 2 / a0, a1: -2 * cos / a0, a2: (1 - alpha) / a0}
 }
 
+// peak boosts or cuts, in db, the frequencies around hz.
+func peak(rate, hz, q, db float64) biquad {
+	a := math.Pow(10, db/40)
+	sin, cos := math.Sincos(2 * math.Pi * hz / rate)
+	alpha := sin / (2 * q)
+	a0 := 1 + alpha/a
+	return biquad{b0: (1 + alpha*a) / a0, b1: -2 * cos / a0, b2: (1 - alpha*a) / a0, a1: -2 * cos / a0, a2: (1 - alpha/a) / a0}
+}
+
 func highShelf(rate, hz, db float64) biquad {
 	a := math.Pow(10, db/40)
 	sin, cos := math.Sincos(2 * math.Pi * hz / rate)
@@ -36,22 +45,23 @@ func highShelf(rate, hz, db float64) biquad {
 // leveler keeps the voice volume similar between those who sing loudly and softly, and silences an
 // idle microphone.
 type leveler struct {
-	attack, release, slow float64
-	env                   float64 // recent volume
-	hold, holdLen         int
-	gate, gain            float64
+	attack, release float64
+	slow            float64 // of the gain: slowly, to follow the person and not each syllable, which would bring out the "s" sounds
+	env             float64 // recent volume
+	hold, holdLen   int
+	gate, gain      float64
 }
 
 const (
 	targetLevel = 0.16  // -16 dB
 	gateOpen    = 0.006 // -44 dB; below half of that, after a while, silence
-	maxBoost    = 5.0   // +14 dB: more than that brings feedback
+	maxBoost    = 2.5   // +8 dB: more than that brings feedback
 	minBoost    = 0.35
 )
 
 func newLeveler(rate float64) leveler {
 	per := func(ms float64) float64 { return 1 - math.Exp(-1000/(ms*rate)) }
-	return leveler{attack: per(5), release: per(150), slow: per(60), holdLen: int(rate * 0.25), gain: 1}
+	return leveler{attack: per(5), release: per(250), slow: per(400), holdLen: int(rate * 0.25), gain: 1}
 }
 
 func (l *leveler) next(x float64) float64 {
@@ -74,7 +84,7 @@ func (l *leveler) next(x float64) float64 {
 		want := min(max(math.Sqrt(targetLevel/max(l.env, 1e-4)), minBoost), maxBoost)
 		l.gain += (want - l.gain) * l.slow
 	}
-	rate := l.slow
+	rate := l.release
 	if open > l.gate {
 		rate = l.attack
 	}
@@ -90,21 +100,23 @@ type chorus struct {
 	step   [2]float64
 	depth  float64
 	center [2]float64
+	tone   biquad
 }
 
 func newChorus(rate float64) *chorus {
 	return &chorus{
+		tone:   highPass(rate, 250), // without low frequencies, which would cancel out with those of the voice
 		buf:    make([]float64, 1<<13),
 		step:   [2]float64{2 * math.Pi * 0.7 / rate, 2 * math.Pi * 1.1 / rate},
 		phase:  [2]float64{0, 2},
-		depth:  0.0022 * rate,
-		center: [2]float64{0.014 * rate, 0.021 * rate},
+		depth:  0.0018 * rate,
+		center: [2]float64{0.021 * rate, 0.029 * rate},
 	}
 }
 
 func (c *chorus) next(x float64) (l, r float64) {
 	mask := len(c.buf) - 1
-	c.buf[c.pos&mask] = x
+	c.buf[c.pos&mask] = c.tone.next(x)
 	c.pos++
 	var out [2]float64
 	for i := range out {
@@ -116,19 +128,41 @@ func (c *chorus) next(x float64) (l, r float64) {
 	return out[0], out[1]
 }
 
-// reverb is a room in the Freeverb design: comb filters in parallel and all-pass filters in series.
+// reverb is a room: a few all-pass filters spread the sound, and eight delays that feed one another make
+// the tail. The delays sway slightly, so that the room has no note of its own, which would sound metallic.
 type reverb struct {
-	pre       []float64
-	prePos    int
-	tone      biquad
-	combs     [2][8]comb
-	allpasses [2][4]allpass
+	pre             delayLine
+	preDelay        float64
+	lowCut, highCut biquad
+	spread          [4]allpass
+	lines           [8]delayLine
+	length          [8]float64
+	feedback        [8]float64
+	damp            [8]float64
+	phase, step     float64
 }
 
-type comb struct {
-	buf  []float64
-	pos  int
-	damp float64
+type delayLine struct {
+	buf []float64
+	pos int
+}
+
+func newDelayLine(size int) delayLine {
+	n := 1
+	for n < size+4 {
+		n *= 2
+	}
+	return delayLine{buf: make([]float64, n)}
+}
+
+func (d *delayLine) write(x float64) {
+	d.buf[d.pos&(len(d.buf)-1)] = x
+	d.pos++
+}
+
+// read returns what was written delay samples ago.
+func (d *delayLine) read(delay float64) float64 {
+	return hermite(d.buf, len(d.buf)-1, float64(d.pos-1)-delay)
 }
 
 type allpass struct {
@@ -136,53 +170,81 @@ type allpass struct {
 	pos int
 }
 
+func (a *allpass) next(x float64) float64 {
+	const g = 0.6
+	y := a.buf[a.pos]
+	v := x - g*y
+	a.buf[a.pos] = v
+	if a.pos++; a.pos == len(a.buf) {
+		a.pos = 0
+	}
+	return y + g*v
+}
+
 func newReverb(rate float64) *reverb {
-	r := &reverb{pre: make([]float64, int(0.018*rate)), tone: highPass(rate, 220)}
-	size := func(n, side int) int { return int(float64(n+side*23) * rate / 44100) }
-	for side := range 2 {
-		for i, n := range []int{1116, 1188, 1277, 1356, 1422, 1491, 1557, 1617} {
-			r.combs[side][i].buf = make([]float64, size(n, side))
-		}
-		for i, n := range []int{556, 441, 341, 225} {
-			r.allpasses[side][i].buf = make([]float64, size(n, side))
-		}
+	const (
+		preMS   = 25
+		decayMS = 1500 // until it falls by 60 dB
+	)
+	r := &reverb{
+		pre: newDelayLine(int(preMS*rate/1000) + 1), preDelay: preMS * rate / 1000,
+		lowCut: highPass(rate, 250), highCut: highShelf(rate, 5000, -9),
+		step: 2 * math.Pi * 0.6 / rate,
+	}
+	for i, ms := range []float64{4.77, 3.59, 12.73, 9.31} {
+		r.spread[i].buf = make([]float64, int(ms*rate/1000))
+	}
+	for i, ms := range []float64{31.7, 37.1, 41.3, 47.9, 53.3, 59.9, 67.1, 73.7} {
+		r.length[i] = ms * rate / 1000
+		r.lines[i] = newDelayLine(int(r.length[i]) + 64)
+		r.feedback[i] = math.Pow(10, -3*ms/decayMS)
 	}
 	return r
 }
 
 func (r *reverb) next(x float64) (left, right float64) {
-	const (
-		feedback = 0.82
-		damping  = 0.35
-	)
-	x, r.pre[r.prePos] = r.pre[r.prePos], x
-	if r.prePos++; r.prePos == len(r.pre) {
-		r.prePos = 0
+	const damping = 0.3
+	r.pre.write(x)
+	x = r.highCut.next(r.lowCut.next(r.pre.read(r.preDelay)))
+	for i := range r.spread {
+		x = r.spread[i].next(x)
 	}
-	x = r.tone.next(x) * 0.12
-	var out [2]float64
-	for side := range out {
-		sum := 0.0
-		for i := range r.combs[side] {
-			c := &r.combs[side][i]
-			y := c.buf[c.pos]
-			c.damp = y*(1-damping) + c.damp*damping + 1e-20
-			c.buf[c.pos] = x + c.damp*feedback
-			if c.pos++; c.pos == len(c.buf) {
-				c.pos = 0
-			}
-			sum += y
-		}
-		for i := range r.allpasses[side] {
-			a := &r.allpasses[side][i]
-			y := a.buf[a.pos]
-			a.buf[a.pos] = sum + y*0.5
-			if a.pos++; a.pos == len(a.buf) {
-				a.pos = 0
-			}
-			sum = y - sum
-		}
-		out[side] = sum
+	if r.phase += r.step; r.phase > 2*math.Pi {
+		r.phase -= 2 * math.Pi
 	}
-	return out[0], out[1]
+	sin, cos := math.Sincos(r.phase)
+	swing := [4]float64{sin, cos, -sin, -cos}
+	var out [8]float64
+	sum := 0.0
+	for i := range r.lines {
+		y := r.lines[i].read(r.length[i] + 8*swing[i%4])
+		r.damp[i] = y*(1-damping) + r.damp[i]*damping + 1e-20
+		out[i] = r.damp[i] * r.feedback[i]
+		sum += out[i]
+	}
+	for i := range r.lines {
+		r.lines[i].write(x + out[i] - sum/4)
+	}
+	return 0.4 * (out[0] - out[2] + out[4] - out[6]), 0.4 * (out[1] - out[3] + out[5] - out[7])
+}
+
+// limiter holds the peaks by lowering the volume for an instant, instead of flattening the wave, which
+// would make a loud voice sound harsh.
+type limiter struct {
+	reach, release float64
+	peak           float64
+	gain           float64
+}
+
+const ceiling = 0.85
+
+func newLimiter(rate float64) limiter {
+	return limiter{reach: 1 - math.Exp(-1/(0.0007*rate)), release: math.Exp(-1 / (0.15 * rate)), gain: 1}
+}
+
+// next returns the gain for the samples l and r, one from each side.
+func (m *limiter) next(l, r float64) float64 {
+	m.peak = max(math.Abs(l), math.Abs(r), m.peak*m.release)
+	m.gain += (min(1, ceiling/max(m.peak, 1e-6)) - m.gain) * m.reach
+	return m.gain
 }

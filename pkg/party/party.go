@@ -78,11 +78,13 @@ type guest [sha256.Size]byte
 type entry struct {
 	song   song.SongMetadata
 	search string
+	artist int // position in Party.artists
 }
 
 // Party is the queue and the reactions of an evening. Several goroutines can use it.
 type Party struct {
 	catalog []entry
+	artists []artist
 
 	mu        sync.Mutex
 	queue     []Request
@@ -105,8 +107,9 @@ func New(songs []song.SongMetadata) *Party {
 	p := &Party{credit: map[guest]time.Time{}, lastVideo: map[guest]time.Time{}, seen: map[guest]time.Time{}, videosOn: true, now: time.Now}
 	for _, s := range songs {
 		s.Title, s.Artist = oneLine(s.Title), oneLine(s.Artist)
-		p.catalog = append(p.catalog, entry{s, song.Normalize(s.Title + " " + s.Artist)})
+		p.catalog = append(p.catalog, entry{song: s, search: song.Normalize(s.Title + " " + s.Artist)})
 	}
+	p.artists = groupArtists(p.catalog)
 	return p
 }
 
@@ -132,20 +135,31 @@ type found struct {
 	song song.SongMetadata
 }
 
-// search returns up to limit songs that have every word of query, starting from number offset, and
-// how many there are in all.
-func (p *Party) search(query string, offset, limit int) (page []found, total int) {
+const anyArtist = -1
+
+// matches returns the numbers of the songs by artist, or by anyArtist, that have every word of query.
+func (p *Party) matches(query string, artist int) []int {
 	words := strings.Fields(song.Normalize(query))
+	var out []int
 	for i, e := range p.catalog {
-		if slices.ContainsFunc(words, func(w string) bool { return !strings.Contains(e.search, w) }) {
+		if artist != anyArtist && e.artist != artist {
 			continue
 		}
-		if total >= offset && len(page) < limit {
-			page = append(page, found{i, e.song})
+		if !slices.ContainsFunc(words, func(w string) bool { return !strings.Contains(e.search, w) }) {
+			out = append(out, i)
 		}
-		total++
 	}
-	return page, total
+	return out
+}
+
+// search returns up to limit songs found by matches, starting from number offset, and how many there
+// are in all.
+func (p *Party) search(query string, artist, offset, limit int) (page []found, total int) {
+	all := p.matches(query, artist)
+	for _, i := range all[min(offset, len(all)):min(offset+limit, len(all))] {
+		page = append(page, found{i, p.catalog[i].song})
+	}
+	return page, len(all)
 }
 
 func (p *Party) add(owner guest, songID int, singer string) error {
