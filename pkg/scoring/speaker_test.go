@@ -21,7 +21,8 @@ func guideSong() *model.Karaoke {
 	return parser.FromSong(&songfile.Song{Timeline: []songfile.TimelineEvent{{DurationMS: 3200, ChordStr: "C", Syllables: syl}}})
 }
 
-// micCapture simula o microfone captando o áudio estéreo da caixa: volume menor, ruído e um eco.
+// micCapture simulates the microphone picking up the stereo audio from the speakers: lower volume,
+// noise and an echo.
 func micCapture(stereo []byte) []float64 {
 	in := DecodePCM16Mono(stereo)
 	out := make([]float64, len(in)/2)
@@ -36,7 +37,8 @@ func micCapture(stereo []byte) []float64 {
 	return out
 }
 
-// sing simula uma voz afinada: vibrato de 40 cents e um pequeno desvio próprio de cada nota.
+// sing simulates a voice in tune: a vibrato of 40 cents and a small deviation of its own on each
+// note.
 func sing(s *model.Karaoke) []float64 {
 	rng := rand.New(rand.NewSource(2))
 	var out []float64
@@ -52,7 +54,7 @@ func sing(s *model.Karaoke) []float64 {
 	return out
 }
 
-// addVoice soma uma voz, com o ganho informado em relação ao volume da gravação.
+// addVoice adds a voice, with the given gain relative to the volume of the recording.
 func addVoice(recording, voice []float64, gain float64) []float64 {
 	g := gain * rmsOf(recording) / rmsOf(voice)
 	out := make([]float64, max(len(recording), len(voice)))
@@ -64,7 +66,7 @@ func addVoice(recording, voice []float64, gain float64) []float64 {
 }
 
 func TestSpeakerOnlyRecordingIsFlagged(t *testing.T) {
-	delay := make([]float64, 80*testSampleRate/1000) // o som leva um tempo para sair e voltar
+	delay := make([]float64, 80*testSampleRate/1000) // the sound takes a while to go out and come back
 	for _, file := range []string{"parabens.yaml", "peixe-vivo.musicxml"} {
 		s, err := song.LoadSong("../../songs/" + file)
 		if err != nil {
@@ -73,8 +75,8 @@ func TestSpeakerOnlyRecordingIsFlagged(t *testing.T) {
 		voice := append(slices.Clone(delay), sing(s)...)
 		for _, timbre := range []synth.Timbre{synth.TimbreReal, synth.TimbreAdditive} {
 			for name, played := range map[string][]byte{
-				"com guia": synth.RenderSongWithTimbre(s, timbre),
-				"sem guia": synth.RenderBackingWithTimbre(s, timbre),
+				"with guide":    synth.RenderSongWithTimbre(s, timbre),
+				"without guide": synth.RenderBackingWithTimbre(s, timbre),
 			} {
 				speaker := append(slices.Clone(delay), micCapture(played)...)
 				check := func(what string, recording []float64, want bool) {
@@ -83,10 +85,10 @@ func TestSpeakerOnlyRecordingIsFlagged(t *testing.T) {
 						t.Errorf("%s, %s, %s, %s: SpeakerOnly = %v", file, timbre, name, what, r.SpeakerOnly)
 					}
 				}
-				check("só a caixa", speaker, true)
-				check("voz mais baixa que a caixa", addVoice(speaker, voice, 0.5), false)
-				check("voz junto com a caixa", addVoice(speaker, voice, 1), false)
-				check("só a voz, com fone", voice, false)
+				check("speakers only", speaker, true)
+				check("voice softer than the speakers", addVoice(speaker, voice, 0.5), false)
+				check("voice along with the speakers", addVoice(speaker, voice, 1), false)
+				check("voice only, with headphones", voice, false)
 			}
 		}
 	}
@@ -96,14 +98,14 @@ func TestSpeakerOnlyNeedsThePlayedAudio(t *testing.T) {
 	s := guideSong()
 	recording := micCapture(synth.RenderSongWithTimbre(s, synth.TimbreAdditive))
 	if r := Score(s, encodePCM16Mono(recording), testSampleRate, 0, PresetMedium, nil); r.SpeakerOnly {
-		t.Error("sem o áudio tocado não dá para concluir que só havia a caixa")
+		t.Error("without the audio played it can't be concluded that there were only the speakers")
 	}
 }
 
 func TestSingingInTuneScoresWell(t *testing.T) {
 	s := guideSong()
 	if r := Score(s, encodePCM16Mono(sing(s)), testSampleRate, 0, PresetMedium, nil); r.FinalScore < 80 {
-		t.Errorf("canto afinado tirou %.0f", r.FinalScore)
+		t.Errorf("singing in tune got %.0f", r.FinalScore)
 	}
 }
 
@@ -111,7 +113,7 @@ func TestBackingLastsTheWholeSong(t *testing.T) {
 	s := guideSong()
 	for _, timbre := range synth.Timbres {
 		if pcm := synth.RenderBackingWithTimbre(s, timbre); len(pcm) < 3200*testSampleRate/1000*4 {
-			t.Errorf("%s: acompanhamento com %d bytes, menor que a música", timbre, len(pcm))
+			t.Errorf("%s: accompaniment of %d bytes, shorter than the song", timbre, len(pcm))
 		}
 	}
 }

@@ -1,32 +1,32 @@
 package synth
 
 import (
-	"fmt"
 	"slices"
 
+	"pioke/pkg/i18n"
 	"pioke/pkg/model"
 )
 
-// Timbre seleciona qual motor de síntese RenderSongWithTimbre usa pra uma música.
+// Timbre selects which synthesis engine RenderSongWithTimbre uses for a song.
 type Timbre string
 
 const (
-	// TimbreReal toca amostras de instrumentos gravados (ver pkg/soundfont), com percussão e a
-	// dinâmica da partitura. É o timbre padrão.
+	// TimbreReal plays samples of recorded instruments (see pkg/soundfont), with percussion and the
+	// dynamics of the score. It is the default timbre.
 	TimbreReal Timbre = "real"
-	// TimbreAdditive é a síntese aditiva (fundamental + harmônicos, ver HarmonicAmplitudes): mais leve
-	// para aparelhos modestos.
+	// TimbreAdditive is additive synthesis (fundamental + harmonics, see HarmonicAmplitudes):
+	// lighter, for modest devices.
 	TimbreAdditive Timbre = "additive"
-	// TimbreKarplus é Karplus-Strong (corda dedilhada) — cada nota dedilha sua própria corda do
-	// zero, sem herdar fase da nota anterior.
+	// TimbreKarplus is Karplus-Strong (plucked string): each note plucks its own string from
+	// scratch, without inheriting the phase of the previous note.
 	TimbreKarplus Timbre = "karplus"
 )
 
-// Timbres lista os valores válidos de Timbre, na ordem em que devem aparecer em UI/ajuda de CLI.
+// Timbres lists the valid values of Timbre, in the order they should appear in the UI/CLI help.
 var Timbres = []Timbre{TimbreReal, TimbreAdditive, TimbreKarplus}
 
-// ParseTimbre converte uma string (ex: vinda de flag de linha de comando) em Timbre, com
-// TimbreReal como padrão quando vazia. Retorna erro se o valor não for reconhecido.
+// ParseTimbre converts a string (e.g. from a command line flag) to a Timbre, with TimbreReal as the
+// default when empty. It returns an error if the value is not recognized.
 func ParseTimbre(s string) (Timbre, error) {
 	if s == "" {
 		return TimbreReal, nil
@@ -35,33 +35,33 @@ func ParseTimbre(s string) (Timbre, error) {
 	if slices.Contains(Timbres, t) {
 		return t, nil
 	}
-	return "", fmt.Errorf("timbre desconhecido: %q (opções: %v)", s, Timbres)
+	return "", i18n.Errorf("unknown timbre: %q (options: %v)", s, Timbres)
 }
 
-// RenderSongWithTimbre sintetiza a música inteira (melodia + acompanhamento) com o timbre escolhido.
+// RenderSongWithTimbre synthesizes the whole song (melody + accompaniment) with the chosen timbre.
 func RenderSongWithTimbre(s *model.Karaoke, timbre Timbre) []byte { return RenderSongMix(s, timbre, 1) }
 
-// RenderSongMix é RenderSongWithTimbre com o volume da melodia guia, de 0 (sem guia) a 1; o acompanhamento não
-// muda.
+// RenderSongMix is RenderSongWithTimbre with the volume of the guide melody, from 0 (no guide) to
+// 1; the accompaniment does not change.
 func RenderSongMix(s *model.Karaoke, timbre Timbre, guideGain float64) []byte {
 	return StreamSong(s, timbre, guideGain).Bytes()
 }
 
-// HarmonicAmplitudes define o timbre aditivo usado por RenderSequence: cada elemento é o peso
-// (amplitude relativa) do harmônico correspondente à sua posição — índice 0 é a fundamental
-// (1×f), índice 1 é o 2º harmônico (2×f), índice 2 o 3º (3×f), e assim por diante. O número de
-// harmônicos é simplesmente o tamanho do slice.
+// HarmonicAmplitudes defines the additive timbre used by RenderSequence: each element is the weight
+// (relative amplitude) of the harmonic at its position. Index 0 is the fundamental (1×f), index 1
+// is the 2nd harmonic (2×f), index 2 the 3rd (3×f), and so on. The number of harmonics is simply
+// the length of the slice.
 //
-// Os valores abaixo aproximam o timbre de uma corda dedilhada (violão/cavaco): harmônicos graves
-// fortes e decaindo progressivamente, em vez da fundamental pura (que soa como um bipe
-// eletrônico). Não precisam somar 1 nem seguir nenhuma fórmula em particular — RenderSequence
-// normaliza cada nota pela soma dos pesos realmente audíveis, então a amplitude final nunca
-// estoura, seja qual for a combinação escolhida aqui.
+// The values below approximate the timbre of a plucked string (guitar/cavaquinho): strong low
+// harmonics that decay progressively, instead of the pure fundamental (which sounds like an
+// electronic beep). They do not have to add up to 1 or follow any particular formula:
+// RenderSequence normalizes each note by the sum of the weights that are actually audible, so the
+// final amplitude never clips, whatever combination is chosen here.
 //
-// Pra ajustar o timbre, edite este slice diretamente:
-//   - Menos harmônicos (ex: só 2-3) ou decaimento mais rápido => som mais "redondo"/apagado,
-//     mais perto de uma fundamental pura.
-//   - Mais harmônicos ou decaimento mais lento => som mais brilhante/metálico.
-//   - Zerar harmônicos pares/ímpares específicos muda o caráter do timbre (ex: só ímpares lembra
-//     mais um clarinete; a série completa lembra mais uma corda).
+// To adjust the timbre, edit this slice directly:
+//   - Fewer harmonics (e.g. only 2-3) or a faster decay => a "rounder"/duller sound,
+//     closer to a pure fundamental.
+//   - More harmonics or a slower decay => a brighter/more metallic sound.
+//   - Zeroing specific even/odd harmonics changes the character of the timbre (e.g. only the odd
+//     ones are more like a clarinet; the full series is more like a string).
 var HarmonicAmplitudes = []float64{1.0, 0.55, 0.3, 0.18, 0.1, 0.05}

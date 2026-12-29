@@ -14,11 +14,12 @@ const (
 	defaultAccompanimentVelocity = 80
 )
 
-// FromSong traduz uma música em JSON ou YAML, já validada por ParseSong, para model.Karaoke. Não altera s.
+// FromSong translates a JSON or YAML song, already validated by ParseSong, into model.Karaoke. It
+// does not change s.
 //
-// O que um arquivo escrito à mão pode trazer fora das regras de Karaoke é acertado aqui: itens fora de
-// ordem são ordenados, notas sem duração ou sem altura conhecida ficam de fora, e uma nota da melodia
-// acaba onde a seguinte começa.
+// What a hand-written file may bring against the rules of Karaoke is fixed here: items out of order
+// are sorted, notes without a duration or a known pitch are left out, and a melody note ends where
+// the next one starts.
 func FromSong(s *songfile.Song) *model.Karaoke {
 	k := &model.Karaoke{Title: s.Title, Artist: s.Artist, Key: s.Key, TimeSig: s.TimeSig}
 	if s.BPM > 0 {
@@ -43,7 +44,7 @@ type trackKey struct {
 
 type songTranslator struct {
 	k      *model.Karaoke
-	tracks map[trackKey]int // índice em k.Tracks
+	tracks map[trackKey]int // index in k.Tracks
 }
 
 func (t *songTranslator) add(ev *songfile.TimelineEvent) {
@@ -79,13 +80,13 @@ func (t *songTranslator) add(ev *songfile.TimelineEvent) {
 		chord = ev.Chord.Name
 	}
 	if chord != "" {
-		// A cifra soa se nada mais preenche o trecho, ou no lugar de uma melodia sem altura.
+		// The chord sounds if nothing else fills the part, or in place of a melody without pitch.
 		sounds := !hasPitch && (len(ev.Syllables) > 0 || len(ev.Accompaniment) == 0)
 		k.Chords = append(k.Chords, model.Chord{StartMS: start, DurationMS: dur, Name: chord, Sounds: sounds})
 	}
 }
 
-// addSyllable acrescenta a letra e a nota de uma sílaba, e informa se ela tem altura.
+// addSyllable adds the lyrics and the note of a syllable, and tells whether it has a pitch.
 func (t *songTranslator) addSyllable(startMS int64, syl songfile.Syllable) (hasPitch bool) {
 	k := t.k
 	index := -1
@@ -106,7 +107,7 @@ func (t *songTranslator) addSyllable(startMS int64, syl songfile.Syllable) (hasP
 	if k.MelodyProgram == 0 {
 		k.MelodyProgram = min(max(syl.Program, 0), 128)
 	}
-	// Continuação de uma nota ligada: é a mesma nota, sem novo ataque.
+	// Continuation of a tied note: it is the same note, without a new attack.
 	if n := len(k.Melody); syl.Tied && n > 0 && k.Melody[n-1].Key == key && k.Melody[n-1].StartMS+k.Melody[n-1].DurationMS == start {
 		k.Melody[n-1].DurationMS += dur
 		return true
@@ -148,7 +149,7 @@ func (t *songTranslator) addAccompaniment(startMS int64, src songfile.Syllable) 
 	t.k.Tracks[i].Notes = append(notes, model.Note{StartMS: start, DurationMS: dur, Key: key, Velocity: velocityOr(src.Velocity, defaultAccompanimentVelocity), Syllable: -1})
 }
 
-// addSection une repetições seguidas do mesmo marcador: arquivos de cifra o repetem a cada acorde.
+// addSection joins consecutive repeats of the same marker: chord files repeat it at every chord.
 func (t *songTranslator) addSection(start, dur int64, name string) {
 	k := t.k
 	if n := len(k.Sections); n > 0 && k.Sections[n-1].Name == name {

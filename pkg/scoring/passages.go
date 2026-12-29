@@ -3,28 +3,28 @@ package scoring
 import "strings"
 
 const (
-	// Um trecho junta algumas notas vizinhas, para a pessoa reconhecer pela letra onde foi bem ou
-	// mal. Termina no fim de uma palavra depois de passageMinNotes, numa pausa do canto, ou em
-	// passageMaxNotes de qualquer jeito.
+	// A passage joins some neighboring notes, for the person to recognize by the lyrics where they
+	// did well or badly. It ends at the end of a word after passageMinNotes, at a rest in the
+	// singing, or at passageMaxNotes in any case.
 	passageMinNotes = 5
 	passageMaxNotes = 10
 	passageGapMS    = 700
-	passageLeftover = 3 // menos notas que isto não formam um trecho
+	passageLeftover = 3 // fewer notes than this do not make a passage
 )
 
-// Passage é um trecho cantado da música, com a pontuação média das suas notas (0-100; as não
-// cantadas valem 0).
+// Passage is a sung passage of the song, with the average score of its notes (0-100; those not sung
+// count as 0).
 type Passage struct {
 	StartMS int64
 	Lyric   string
 	Score   float64
 }
 
-// Passages divide as notas do resultado em trechos, na ordem da música.
+// Passages splits the notes of the result into passages, in the order of the song.
 func (r Result) Passages() []Passage {
 	var groups [][]NoteBreakdown
 	first := 0
-	afterPause := false // o trecho atual começou depois de uma pausa do canto
+	afterPause := false // the current passage started after a rest in the singing
 	for i, nb := range r.Notes {
 		count := i - first + 1
 		last := i == len(r.Notes)-1
@@ -33,7 +33,8 @@ func (r Result) Passages() []Passage {
 		if !last && !pause && !wordEnd && count < passageMaxNotes {
 			continue
 		}
-		// Uma ou duas notas que sobraram não dizem muito sozinhas: ficam no trecho anterior.
+		// One or two leftover notes do not say much by themselves: they stay in the previous
+		// passage.
 		if n := len(groups); count < passageLeftover && n > 0 && !afterPause {
 			groups[n-1] = r.Notes[first-len(groups[n-1]) : i+1]
 		} else {
@@ -60,8 +61,8 @@ func (r Result) Passages() []Passage {
 	return passages
 }
 
-// BestAndWorst retorna o melhor e o pior trecho. ok é false quando não há dois trechos com
-// pontuações diferentes para comparar.
+// BestAndWorst returns the best and the worst passage. ok is false when there are no two passages
+// with different scores to compare.
 func (r Result) BestAndWorst() (best, worst Passage, ok bool) {
 	passages := r.Passages()
 	if len(passages) == 0 {
@@ -79,22 +80,21 @@ func (r Result) BestAndWorst() (best, worst Passage, ok bool) {
 	return best, worst, best.Score > worst.Score
 }
 
-// Verdict diz o que dá para concluir de uma avaliação.
+// Verdict says what can be concluded from a rating.
 type Verdict int
 
 const (
-	// VerdictOK: a pontuação vale.
+	// VerdictOK: the score is valid.
 	VerdictOK Verdict = iota
-	// VerdictNoMelody: a música não tem notas de melodia para comparar.
+	// VerdictNoMelody: the song has no melody notes to compare with.
 	VerdictNoMelody
-	// VerdictNoVoice: nenhuma voz foi captada.
+	// VerdictNoVoice: no voice was picked up.
 	VerdictNoVoice
-	// VerdictSpeakerOnly: o microfone captou só a caixa de som (ver Result.SpeakerOnly).
+	// VerdictSpeakerOnly: the microphone only picked up the speakers (see Result.SpeakerOnly).
 	VerdictSpeakerOnly
 )
 
-// Verdict classifica o resultado. Só com VerdictOK a pontuação deve ser mostrada como nota de quem
-// cantou.
+// Verdict classifies the result. Only with VerdictOK should the score be shown as the singer's.
 func (r Result) Verdict() Verdict {
 	switch {
 	case len(r.Notes) == 0:

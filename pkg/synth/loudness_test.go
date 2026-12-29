@@ -7,7 +7,7 @@ import (
 	"pioke/pkg/model"
 )
 
-// Um ataque forte e isolado não pode deixar o resto da música baixo.
+// A loud, isolated hit must not make the rest of the song quiet.
 func TestVolumeIgnoresIsolatedPeak(t *testing.T) {
 	song := func(withHit bool) *model.Karaoke {
 		k := &model.Karaoke{Title: "T", DurationMS: 30000}
@@ -25,7 +25,7 @@ func TestVolumeIgnoresIsolatedPeak(t *testing.T) {
 		}
 		return k
 	}
-	// Só os 15 primeiros segundos, antes do ataque.
+	// Only the first 15 seconds, before the hit.
 	begin := func(k *model.Karaoke) float64 {
 		samples := samplesOf(RenderSongMix(k, TimbreReal, 1))[:2*sampleAt(15000)]
 		sum := 0.0
@@ -36,7 +36,7 @@ func TestVolumeIgnoresIsolatedPeak(t *testing.T) {
 	}
 	without, with := begin(song(false)), begin(song(true))
 	if diff := 20 * math.Log10(with/without); diff < -3 {
-		t.Errorf("o ataque abaixou o resto da música em %.1f dB", -diff)
+		t.Errorf("the hit lowered the rest of the song by %.1f dB", -diff)
 	}
 }
 
@@ -46,23 +46,23 @@ func TestSongGain(t *testing.T) {
 		name                 string
 		peak, loudness, want float64
 	}{
-		{"muda", 0, 0, 1},
-		{"sem volume médio", 1, 0, byPeak},
-		{"segue o volume médio", 1, 0.1, targetLoudness / 0.1},
-		{"já alta, abaixa", 1, 0.4, targetLoudness / 0.4},
-		{"dinâmica grande, limita o aumento", 1, 0.01, byPeak * maxBoost},
+		{"silent", 0, 0, 1},
+		{"no average volume", 1, 0, byPeak},
+		{"follows the average volume", 1, 0.1, targetLoudness / 0.1},
+		{"already loud, goes down", 1, 0.4, targetLoudness / 0.4},
+		{"wide dynamics, limits the boost", 1, 0.01, byPeak * maxBoost},
 	} {
 		if got := songGain(tc.peak, tc.loudness); math.Abs(got-tc.want) > 1e-9 {
-			t.Errorf("%s: %.3f, esperado %.3f", tc.name, got, tc.want)
+			t.Errorf("%s: %.3f, want %.3f", tc.name, got, tc.want)
 		}
 	}
 }
 
 func TestGatedLoudnessIgnoresSilence(t *testing.T) {
 	if got := gatedLoudness([]float64{0.04, 0, 0.04, 0.0001, 0}); math.Abs(got-0.2) > 1e-9 {
-		t.Errorf("%.3f, esperado 0.2", got)
+		t.Errorf("%.3f, want 0.2", got)
 	}
 	if got := gatedLoudness([]float64{0, 0}); got != 0 {
-		t.Errorf("silêncio em %.3f", got)
+		t.Errorf("silence at %.3f", got)
 	}
 }

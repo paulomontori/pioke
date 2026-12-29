@@ -8,26 +8,27 @@ import (
 	"pioke/pkg/model"
 )
 
-// DescribeSound lista o que vai para o sintetizador: as notas do timbre real e as linhas dos outros
-// dois, com e sem a melodia guia. Fica aqui para o teste externo alcançar as funções internas.
+// DescribeSound lists what goes to the synthesizer: the notes of the real timbre and the lines of
+// the other two, with and without the guide melody. It is here so that the external test can reach
+// the internal functions.
 func DescribeSound(s *model.Karaoke) string {
 	var b strings.Builder
 
 	describeNotes := func(title string, notes []realNote) {
 		lines := make([]string, len(notes))
 		for i, n := range notes {
-			kind := fmt.Sprintf("programa %d", n.program)
+			kind := fmt.Sprintf("program %d", n.program)
 			if n.drum {
-				kind = "percussão"
+				kind = "percussion"
 			}
-			lines[i] = fmt.Sprintf("%7d %7d tecla %d vel %d %s", n.startMS, n.endMS, n.key, n.velocity, kind)
+			lines[i] = fmt.Sprintf("%7d %7d key %d vel %d %s", n.startMS, n.endMS, n.key, n.velocity, kind)
 		}
-		slices.Sort(lines) // a ordem entre notas simultâneas não importa
+		slices.Sort(lines) // the order of simultaneous notes does not matter
 		fmt.Fprintf(&b, "# %s\n%s\n", title, strings.Join(lines, "\n"))
 	}
-	describeNotes("real: melodia", melodyNotes(s))
-	describeNotes("real: acompanhamento", accompanimentNotes(s))
-	describeNotes("real: acordes", segmentNotes(chordSegments(s.Chords), chordProgram))
+	describeNotes("real: melody", melodyNotes(s))
+	describeNotes("real: accompaniment", accompanimentNotes(s))
+	describeNotes("real: chords", segmentNotes(chordSegments(s.Chords), chordProgram))
 
 	describeTracks := func(title string, tracks ...[]Segment) {
 		var lines []string
@@ -43,7 +44,7 @@ func DescribeSound(s *model.Karaoke) string {
 		slices.Sort(lines)
 		fmt.Fprintf(&b, "# %s\n%s\n", title, strings.Join(lines, "\n"))
 	}
-	describeTracks("leves: melodia", BuildSegments(s))
-	describeTracks("leves: acompanhamento", buildAccompanimentTracks(s)...)
+	describeTracks("light: melody", BuildSegments(s))
+	describeTracks("light: accompaniment", buildAccompanimentTracks(s)...)
 	return b.String()
 }

@@ -2,7 +2,6 @@ package parser
 
 import (
 	"cmp"
-	"errors"
 	"fmt"
 	"math"
 	"os"
@@ -13,62 +12,64 @@ import (
 
 	"golang.org/x/text/encoding/charmap"
 
+	"pioke/pkg/i18n"
 	"pioke/pkg/model"
 	"pioke/pkg/smf"
 )
 
 const (
-	midiDrumChannel = 9 // o canal 10, contando a partir de 0
-	// maxKarMS recusa arquivos com tempos absurdos, que esgotariam a memória na hora de gerar o som.
+	midiDrumChannel = 9 // channel 10, counting from 0
+	// maxKarMS rejects files with absurd times, which would run out of memory when generating the
+	// sound.
 	maxKarMS = 60 * 60 * 1000
-	// maxLoneSyllableMS limita quanto uma sílaba sem nota fica acesa, para não atravessar um trecho
-	// instrumental.
+	// maxLoneSyllableMS limits how long a syllable without a note stays lit, so that it does not go
+	// across an instrumental part.
 	maxLoneSyllableMS = 3000
-	// minTextEvents é quantos instantes com texto um arquivo sem marcas de karaokê precisa ter para os
-	// textos contarem como letra: poucos são só créditos e comentários.
+	// minTextEvents is how many moments with text a file without karaoke marks must have for the
+	// texts to count as lyrics: a few are just credits and comments.
 	minTextEvents = 10
-	// lateSetupMS é até quando, depois da primeira nota, a escolha do instrumento ainda conta como
-	// configuração inicial.
+	// lateSetupMS is until when, after the first note, the choice of instrument still counts as
+	// initial setup.
 	lateSetupMS = 1000
 )
 
-// ParseKar lê um arquivo .kar ou .mid: um arquivo MIDI, com a letra em eventos de texto, e o traduz para
-// model.Karaoke. A melodia cantada é escolhida por findMelody; se nenhuma faixa convence, a música toca e
-// mostra a letra, mas Melody fica vazia.
+// ParseKar reads a .kar or .mid file: a MIDI file, with the lyrics in text events, and translates
+// it into model.Karaoke. The sung melody is chosen by findMelody; if no track is convincing, the
+// song plays and shows the lyrics, but Melody is left empty.
 func ParseKar(filePath string) (*model.Karaoke, error) {
 	data, err := os.ReadFile(filePath)
 	if err != nil {
-		return nil, fmt.Errorf("erro ao ler arquivo MIDI: %w", err)
+		return nil, i18n.Errorf("error reading the MIDI file: %w", err)
 	}
 	k, err := parseKarBytes(data, filePath)
 	if err != nil {
-		return nil, fmt.Errorf("erro ao ler %s: %w", filePath, err)
+		return nil, i18n.Errorf("error reading %s: %w", filePath, err)
 	}
 	return k, nil
 }
 
-// ParseKarHeader lê só o que aparece na lista de músicas: título, artista, tom, andamento e letra. Não
-// monta as notas, a parte demorada.
+// ParseKarHeader reads only what appears in the song list: title, artist, key, tempo and lyrics. It
+// does not build the notes, the slow part.
 func ParseKarHeader(filePath string) (*model.Karaoke, error) {
 	data, err := os.ReadFile(filePath)
 	if err != nil {
-		return nil, fmt.Errorf("erro ao ler arquivo MIDI: %w", err)
+		return nil, i18n.Errorf("error reading the MIDI file: %w", err)
 	}
 	f, err := smf.ParseMeta(data)
 	if err != nil {
-		return nil, fmt.Errorf("erro ao ler %s: %w", filePath, err)
+		return nil, i18n.Errorf("error reading %s: %w", filePath, err)
 	}
 	k, _ := readKarHeader(f, filePath)
 	return k, nil
 }
 
-// karSource é o arquivo já lido, para a parte da tradução que cuida das notas.
+// karSource is the file already read, for the part of the translation that deals with the notes.
 type karSource struct {
 	file   *smf.File
 	clock  midiClock
 	decode func([]byte) string
 
-	unusable bool // a maioria dos eventos tem tempos impossíveis
+	unusable bool // most of the events have impossible times
 }
 
 func readKarHeader(f *smf.File, path string) (*model.Karaoke, karSource) {
@@ -82,8 +83,8 @@ func readKarHeader(f *smf.File, path string) (*model.Karaoke, karSource) {
 	return k, karSource{f, clock, texts.decode, unusable}
 }
 
-// dropAbsurdTimes descarta os eventos com tempo impossível, de um defeito no arquivo, e informa se eles são a
-// maioria.
+// dropAbsurdTimes discards the events with an impossible time, from a defect in the file, and tells
+// whether they are the majority.
 func dropAbsurdTimes(f *smf.File, clock midiClock) bool {
 	total, dropped := 0, 0
 	for i := range f.Tracks {
@@ -111,7 +112,7 @@ func parseKarBytes(data []byte, path string) (*model.Karaoke, error) {
 	}
 	k, src := readKarHeader(f, path)
 	if src.unusable {
-		return nil, errors.New("música longa demais: os tempos do arquivo devem estar errados")
+		return nil, i18n.Error("the song is too long: the times in the file must be wrong")
 	}
 	tracks := readMidiTracks(src.file, src.clock, src.decode)
 	extractMelody(k, tracks)
@@ -123,12 +124,12 @@ func parseKarBytes(data []byte, path string) (*model.Karaoke, error) {
 	setLyricDurations(k)
 	tidy(k)
 	if k.DurationMS == 0 {
-		return nil, errors.New("arquivo MIDI sem nenhuma nota ou letra")
+		return nil, i18n.Error("MIDI file without any notes or lyrics")
 	}
 	return k, nil
 }
 
-// midiClock converte ticks em ms, seguindo as mudanças de andamento de todas as faixas.
+// midiClock converts ticks to ms, following the tempo changes of every track.
 type midiClock struct {
 	marks []clockMark
 }
@@ -137,7 +138,7 @@ type clockMark struct {
 	tick      int64
 	ms        float64
 	msPerTick float64
-	bpm       float64 // 0 em arquivos SMPTE, que não têm andamento
+	bpm       float64 // 0 in SMPTE files, which have no tempo
 }
 
 func newMidiClock(f *smf.File) midiClock {
@@ -169,7 +170,8 @@ func newMidiClock(f *smf.File) midiClock {
 
 func (c midiClock) ms(tick int64) int64 {
 	i, _ := slices.BinarySearchFunc(c.marks, tick+1, func(m clockMark, t int64) int { return cmp.Compare(m.tick, t) })
-	// Entre marcas no mesmo tick vale a última, que é a anterior à primeira depois de tick.
+	// Among marks at the same tick the last one is valid, which is the one before the first after
+	// tick.
 	m := c.marks[max(i-1, 0)]
 	return int64(math.Round(m.ms + float64(tick-m.tick)*m.msPerTick))
 }
@@ -205,10 +207,10 @@ func readSignatures(k *model.Karaoke, f *smf.File) {
 	}
 }
 
-// karTexts é o que o arquivo traz em texto.
+// karTexts is what the file brings as text.
 type karTexts struct {
 	title, artist string
-	lyrics        []model.Syllable // ainda sem duração
+	lyrics        []model.Syllable // without a duration yet
 	decode        func([]byte) string
 }
 
@@ -217,9 +219,9 @@ type karText struct {
 	text string
 }
 
-// readKarTexts separa a letra dos dados da música. A letra pode estar em eventos de texto (.kar) ou de
-// letra (.mid), às vezes nos dois ou em várias faixas: vale a sequência com mais sílabas, para nada
-// aparecer duplicado.
+// readKarTexts separates the lyrics from the song data. The lyrics can be in text events (.kar) or
+// lyric events (.mid), sometimes in both or in several tracks: the sequence with the most syllables
+// is used, so that nothing appears twice.
 func readKarTexts(f *smf.File, clock midiClock) karTexts {
 	out := karTexts{decode: textDecoder(f)}
 	isKar := false
@@ -255,7 +257,7 @@ func readKarTexts(f *smf.File, clock midiClock) karTexts {
 			if kind == smf.MetaText && !isKar && len(ticks) < minTextEvents {
 				continue
 			}
-			// Quase do mesmo tamanho, vale a que traz as quebras de linha.
+			// When they are almost the same size, the one with line breaks is used.
 			if len(texts) > len(best) && (hasBreaks(texts) || !hasBreaks(best) || len(texts)*4 > len(best)*5) ||
 				len(texts)*5 > len(best)*4 && hasBreaks(texts) && !hasBreaks(best) {
 				best = texts
@@ -266,8 +268,8 @@ func readKarTexts(f *smf.File, clock midiClock) karTexts {
 	return out
 }
 
-// textDecoder escolhe a codificação dos textos, que o arquivo não informa: UTF-8 se todos forem válidos,
-// senão Windows-1252, a mais comum em arquivos antigos.
+// textDecoder picks the encoding of the texts, which the file does not tell: UTF-8 if they are all
+// valid, otherwise Windows-1252, the most common in old files.
 func textDecoder(f *smf.File) func([]byte) string {
 	decode := func(b []byte) string { return string(b) }
 	for _, t := range f.Tracks {
@@ -303,15 +305,15 @@ func hasBreaks(texts []karText) bool {
 	})
 }
 
-// cleanSyllable tira as marcas de canto que alguns autores põem na letra: "~" prolonga a sílaba, "que_é" são
-// duas palavras cantadas juntas, e um ">" sozinho marca uma entrada.
+// cleanSyllable removes the singing marks some authors put in the lyrics: "~" prolongs the
+// syllable, "que_é" are two words sung together, and a ">" by itself marks an entry.
 func cleanSyllable(text string) string {
 	core := strings.TrimSpace(text)
 	if core != "" && strings.Trim(core, "~<>_") == "" {
 		return strings.Repeat(" ", min(len(text)-len(core), 1))
 	}
 	text = strings.ReplaceAll(text, "~", "")
-	// Um "_" ou "\" entre letras separa palavras.
+	// A "_" or "\" between letters separates words.
 	runes := []rune(text)
 	for i := 1; i+1 < len(runes); i++ {
 		if (runes[i] == '_' || runes[i] == '\\') && unicode.IsLetter(runes[i-1]) && unicode.IsLetter(runes[i+1]) {
@@ -321,9 +323,10 @@ func cleanSyllable(text string) string {
 	return string(runes)
 }
 
-// joinSyllables converte os textos em sílabas. Num .kar, "\" começa uma tela e "/" uma linha, e o espaço
-// entre palavras pode vir no começo da sílaba seguinte; nos eventos de letra a linha acaba com CR ou LF. Em
-// model.Karaoke a quebra fica na sílaba que começa a linha e o espaço no fim da palavra.
+// joinSyllables converts the texts into syllables. In a .kar, "\" starts a screen and "/" a line,
+// and the space between words may come at the start of the next syllable; in lyric events the line
+// ends with CR or LF. In model.Karaoke the break is on the syllable that starts the line and the
+// space at the end of the word.
 func joinSyllables(texts []karText, clock midiClock) []model.Syllable {
 	var out []model.Syllable
 	pending := model.NoBreak
@@ -353,8 +356,8 @@ func joinSyllables(texts []karText, clock midiClock) []model.Syllable {
 		pending = model.NoBreak
 		out = append(out, s)
 	}
-	spaced := false // há espaços separando as palavras
-	phrases := 0    // textos com mais de uma palavra
+	spaced := false // there are spaces separating the words
+	phrases := 0    // texts with more than one word
 	for _, t := range texts {
 		text := cleanSyllable(strings.ReplaceAll(t.text, "\t", " "))
 		if marked := strings.TrimLeft(text, " "); strings.HasPrefix(marked, "/") || strings.HasPrefix(marked, "\\") {
@@ -386,7 +389,7 @@ func joinSyllables(texts []karText, clock midiClock) []model.Syllable {
 	switch {
 	case !spaced:
 		splitWordsByHyphen(out)
-	case !broken && phrases > len(out)/2: // cada texto é uma linha inteira
+	case !broken && phrases > len(out)/2: // each text is a whole line
 		for i := range out {
 			out[i].Text = strings.TrimRight(out[i].Text, " ") + " "
 			if i > 0 {
@@ -397,8 +400,8 @@ func joinSyllables(texts []karText, clock midiClock) []model.Syllable {
 	return out
 }
 
-// splitWordsByHyphen separa as palavras de arquivos que não usam espaços: neles, o hífen no fim de uma
-// sílaba diz que a palavra continua.
+// splitWordsByHyphen separates the words of files that do not use spaces: in them, the hyphen at
+// the end of a syllable says that the word goes on.
 func splitWordsByHyphen(syllables []model.Syllable) {
 	if len(syllables) < 2 {
 		return
@@ -414,17 +417,17 @@ func splitWordsByHyphen(syllables []model.Syllable) {
 	}
 }
 
-// midiTrack é uma faixa do acompanhamento com o canal de onde veio.
+// midiTrack is an accompaniment track with the channel it came from.
 type midiTrack struct {
 	model.Track
 	channel int
 }
 
-// controlKinds são os controles que passam para o som, pelo número MIDI.
+// controlKinds are the controls that are passed on to the sound, by MIDI number.
 var controlKinds = map[byte]model.ControlKind{7: model.Volume, 10: model.Pan, 11: model.Expression, 64: model.Sustain}
 
-// readMidiTracks separa as notas por faixa e canal. Instrumento e controles valem para o canal inteiro, mesmo
-// quando estão em outra faixa do arquivo.
+// readMidiTracks separates the notes by track and channel. Instrument and controls apply to the
+// whole channel, even when they are in another track of the file.
 func readMidiTracks(f *smf.File, clock midiClock, decode func([]byte) string) []midiTrack {
 	type trackEvent struct {
 		smf.Event
@@ -443,7 +446,7 @@ func readMidiTracks(f *smf.File, clock midiClock, decode func([]byte) string) []
 			events = append(events, trackEvent{e, i})
 		}
 	}
-	// No mesmo instante: soltar, configurar e só então tocar, seja qual for a faixa.
+	// At the same moment: release, set up and only then play, whatever the track.
 	order := func(e smf.Event) int {
 		switch {
 		case e.Status == smf.NoteOff || e.Status == smf.NoteOn && e.Data[1] == 0:
@@ -465,7 +468,7 @@ func readMidiTracks(f *smf.File, clock midiClock, decode func([]byte) string) []
 	var (
 		tracks   []midiTrack
 		index    = map[source]int{}
-		sounding = map[voice]int{} // índice da nota em tracks[...].Notes
+		sounding = map[voice]int{} // index of the note in tracks[...].Notes
 		controls [16][]model.Control
 		rpn      = [16][2]byte{}
 	)
@@ -479,8 +482,8 @@ func readMidiTracks(f *smf.File, clock midiClock, decode func([]byte) string) []
 			delete(sounding, v)
 		}
 	}
-	// letGo solta uma tecla. Se ela não soava, a nota pode começar e acabar neste mesmo tick, comum na
-	// percussão: a ordenação põe o fim antes do começo.
+	// letGo releases a key. If it was not sounding, the note may start and end at this same tick,
+	// common in percussion: the sorting puts the end before the start.
 	instant := map[voice]int64{}
 	letGo := func(v voice, tick, ms int64) {
 		if _, ok := sounding[v]; !ok {
@@ -514,7 +517,7 @@ func readMidiTracks(f *smf.File, clock midiClock, decode func([]byte) string) []
 				letGo(v, e.Tick, ms)
 				continue
 			}
-			release(v, ms) // a mesma tecla de novo solta a anterior
+			release(v, ms) // the same key again releases the previous one
 			i, ok := index[src]
 			if !ok {
 				i = len(tracks)
@@ -569,9 +572,9 @@ func readMidiTracks(f *smf.File, clock midiClock, decode func([]byte) string) []
 	return tracks
 }
 
-// startProgram retorna o instrumento de uma faixa que começa em firstMS: o que o canal já tinha ou, sem
-// nenhum, o primeiro que vier logo depois. Alguns arquivos só configuram o canal com o primeiro acorde já
-// soando, e ele sairia em piano.
+// startProgram returns the instrument of a track that starts at firstMS: the one the channel
+// already had or, without any, the first that comes right after. Some files only set up the channel
+// with the first chord already sounding, and it would come out as a piano.
 func startProgram(controls []model.Control, firstMS int64) int {
 	program := 0
 	for _, c := range controls {
@@ -585,8 +588,9 @@ func startProgram(controls []model.Control, firstMS int64) int {
 	return max(program, 1)
 }
 
-// trackControls escolhe, dos controles do canal, os que afetam a faixa: as trocas de instrumento anteriores
-// à primeira nota já estão em Track.Program, e a percussão não troca de instrumento.
+// trackControls picks, among the channel's controls, those that affect the track: instrument
+// changes before the first note are already in Track.Program, and percussion does not change
+// instrument.
 func trackControls(all []model.Control, t midiTrack) []model.Control {
 	first, last := t.Notes[0].StartMS, t.Notes[len(t.Notes)-1].StartMS+t.Notes[len(t.Notes)-1].DurationMS
 	var out []model.Control

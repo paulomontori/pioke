@@ -4,9 +4,11 @@ import (
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/inpututil"
 	"github.com/hajimehoshi/ebiten/v2/text/v2"
+
+	"pioke/pkg/i18n"
 )
 
-// control é um comando disponível durante a música, pelo teclado ou clicando no rodapé.
+// control is a command available during the song, by keyboard or by clicking the footer.
 type control int
 
 const (
@@ -27,7 +29,7 @@ const (
 var controlKeys = map[ebiten.Key]control{
 	ebiten.KeySpace: controlPause,
 	ebiten.KeyP:     controlPause,
-	// Enter também vale: é o "OK" dos controles remotos de TV, que não têm barra de espaço.
+	// Enter works too: it is the "OK" of TV remotes, which have no space bar.
 	ebiten.KeyEnter:          controlPause,
 	ebiten.KeyLeft:           controlToneDown,
 	ebiten.KeyRight:          controlToneUp,
@@ -47,37 +49,37 @@ var controlKeys = map[ebiten.Key]control{
 const (
 	controlsY   = progressBarY + 12
 	controlsH   = 32
-	controlPadX = 9 // folga de cada lado do texto, que também recebe o clique
+	controlPadX = 9 // room on each side of the text, which also takes the click
 )
 
-// controlBox é um comando desenhado no rodapé.
+// controlBox is a command drawn in the footer.
 type controlBox struct {
 	control control
 	label   string
 	x, w    float64
 }
 
-// controlBoxes posiciona os comandos no rodapé, alinhados à direita.
+// controlBoxes places the commands in the footer, aligned to the right.
 func controlBoxes(fonts *Fonts, paused bool, countdown int) []controlBox {
-	pause := "Espaço pausar"
+	pause := i18n.T("Space pause")
 	switch {
 	case countdown > 0:
-		pause = "Espaço cancelar"
+		pause = i18n.T("Space cancel")
 	case paused:
-		pause = "Espaço continuar"
+		pause = i18n.T("Space resume")
 	}
 	boxes := []controlBox{
 		{control: controlPause, label: pause},
 		{control: controlToneDown, label: "←"},
-		{control: controlToneUp, label: "→ tom"},
+		{control: controlToneUp, label: i18n.T("→ key")},
 		{control: controlSlower, label: "-"},
-		{control: controlFaster, label: "+ velocidade"},
+		{control: controlFaster, label: i18n.T("+ speed")},
 		{control: controlVolumeUp, label: "↑"},
-		{control: controlVolumeDown, label: "↓ volume"},
-		{control: controlEffect, label: "V voz"},
-		{control: controlMenu, label: "M menu"},
-		{control: controlSkip, label: "N pular"},
-		{control: controlStop, label: "Esc parar"},
+		{control: controlVolumeDown, label: i18n.T("↓ volume")},
+		{control: controlEffect, label: i18n.T("V voice")},
+		{control: controlMenu, label: i18n.T("M menu")},
+		{control: controlSkip, label: i18n.T("N skip")},
+		{control: controlStop, label: i18n.T("Esc stop")},
 	}
 	x := float64(screenWidth - sidePadding + controlPadX)
 	for i := len(boxes) - 1; i >= 0; i-- {
@@ -88,7 +90,7 @@ func controlBoxes(fonts *Fonts, paused bool, countdown int) []controlBox {
 	return boxes
 }
 
-// controlAt retorna o comando do rodapé em (x, y).
+// controlAt returns the footer command at (x, y).
 func controlAt(boxes []controlBox, x, y int) control {
 	if y < controlsY || y >= controlsY+controlsH {
 		return controlNone
@@ -111,7 +113,7 @@ func drawControlBoxes(screen *ebiten.Image, fonts *Fonts, boxes []controlBox, ho
 	}
 }
 
-// pressedControls retorna os comandos pedidos neste quadro, por teclado ou mouse.
+// pressedControls returns the commands asked for in this frame, by keyboard or mouse.
 func (g *GUIRenderer) pressedControls() []control {
 	var out []control
 	for _, key := range inpututil.AppendJustPressedKeys(nil) {
@@ -129,7 +131,7 @@ func (g *GUIRenderer) pressedControls() []control {
 		}
 	}
 	_, dy := ebiten.Wheel()
-	g.wheelRest += dy // touchpads mandam frações
+	g.wheelRest += dy // touchpads send fractions
 	switch {
 	case g.wheelRest >= 1:
 		g.wheelRest = 0

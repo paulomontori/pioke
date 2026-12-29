@@ -1,7 +1,7 @@
-// Package scoring avalia a qualidade de uma gravação de voz (microfone) contra a melodia de
-// referência de uma música do PioKe — pontuação de afinação, ritmo e cobertura. Não depende do
-// pacote playback nem altera o pipeline de reprodução do guia vocal; consome apenas model.Karaoke
-// (já carregado por pkg/parser/pkg/song) e o PCM gravado.
+// Package scoring rates the quality of a voice recording (microphone) against the reference melody
+// of a PioKe song: pitch, rhythm and coverage. It does not depend on the playback package or change
+// the playback of the vocal guide; it only consumes model.Karaoke (already loaded by
+// pkg/parser/pkg/song) and the recorded PCM.
 package scoring
 
 import (
@@ -9,20 +9,20 @@ import (
 	"pioke/pkg/synth"
 )
 
-// ReferenceNote é uma nota da melodia vocal de referência, com tempo absoluto (relativo ao início
-// da música, não ao evento da timeline que a contém).
+// ReferenceNote is a note of the reference vocal melody, with an absolute time (relative to the
+// start of the song, not to the timeline event that contains it).
 type ReferenceNote struct {
 	StartMS    int64
 	DurationMS int64
-	Pitch      string // nome da nota, ex: "C4"
+	Pitch      string // note name, e.g. "C4"
 	FreqHz     float64
-	Lyric      string // sílaba cantada nesta nota, útil pra UI mostrar qual trecho é este
+	Lyric      string // syllable sung on this note, useful for the UI to show which part this is
 }
 
 func (n ReferenceNote) EndMS() int64 { return n.StartMS + n.DurationMS }
 
-// ExtractReferenceNotes retorna as notas da melodia, as mesmas que tocam como guia, com a sílaba de cada
-// uma.
+// ExtractReferenceNotes returns the notes of the melody, the same ones that play as the guide, with
+// the syllable of each.
 func ExtractReferenceNotes(s *model.Karaoke) []ReferenceNote {
 	notes := make([]ReferenceNote, len(s.Melody))
 	for i, n := range s.Melody {

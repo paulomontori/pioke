@@ -8,60 +8,60 @@ import (
 )
 
 const (
-	// warmupMS é a duração do começo mais tolerante, contada da primeira nota cantada da música
-	// (uma introdução instrumental não gasta esse tempo).
+	// warmupMS is the length of the more forgiving start, counted from the first sung note of the
+	// song (an instrumental introduction does not use up this time).
 	warmupMS = 3000
-	// warmupPenaltyFactor multiplica os pontos perdidos em afinação e ritmo nesse trecho: 20% menos
-	// crítico.
+	// warmupPenaltyFactor multiplies the points lost in pitch and rhythm in that stretch: 20% less
+	// strict.
 	warmupPenaltyFactor = 0.8
 )
 
-// NoteBreakdown é o resultado da comparação de uma ReferenceNote com a gravação — o suficiente
-// pra UI destacar quais trechos foram bem ou mal cantados.
+// NoteBreakdown is the result of comparing a ReferenceNote with the recording: enough for the UI to
+// highlight which parts were sung well or badly.
 type NoteBreakdown struct {
 	ReferenceNote
 
-	Covered         bool    // houve voz detectada na janela de tempo desta nota
-	CentsDeviation  float64 // desvio médio em cents (já com correção de oitava aplicada, se o preset corrigir); só significativo quando Covered
-	OctaveCorrected bool    // a correção de oitava mudou o resultado (só relevante fora de OctaveStrict)
+	Covered         bool    // a voice was detected in this note's time window
+	CentsDeviation  float64 // average deviation in cents (with the octave correction already applied, if the preset corrects it); only meaningful when Covered
+	OctaveCorrected bool    // the octave correction changed the result (only relevant outside OctaveStrict)
 	PitchScore      float64 // 0-100
 
-	OnsetDeviationMS int64   // onset detectado - start_ms de referência (ms; negativo = adiantado); só significativo quando Covered
+	OnsetDeviationMS int64   // detected onset - reference start_ms (ms; negative = early); only meaningful when Covered
 	RhythmScore      float64 // 0-100
 
-	Warmup bool // nota no começo mais tolerante da música (ver warmupMS); PitchScore e RhythmScore já têm o desconto
+	Warmup bool // note in the more forgiving start of the song (see warmupMS); PitchScore and RhythmScore already have the discount
 
-	Score float64 // combinação de PitchScore e RhythmScore para esta nota (pesos do preset, renormalizados)
+	Score float64 // combination of PitchScore and RhythmScore for this note (preset weights, renormalized)
 }
 
-// Result é o resultado completo da avaliação de uma gravação contra a melodia de referência de
-// uma música, sob um ScoringPreset.
+// Result is the full result of rating a recording against a song's reference melody, under a
+// ScoringPreset.
 type Result struct {
 	Preset ScoringPreset
 
 	FinalScore    float64 // 0-100
-	PitchScore    float64 // 0-100, média entre todas as notas
-	RhythmScore   float64 // 0-100, média entre todas as notas
-	CoverageScore float64 // 0-100, % de notas com voz detectada
+	PitchScore    float64 // 0-100, average over all the notes
+	RhythmScore   float64 // 0-100, average over all the notes
+	CoverageScore float64 // 0-100, % of notes with a voice detected
 
 	Notes []NoteBreakdown
 
-	// SpeakerOnly indica que a gravação só tem o que a caixa de som tocou, sem ninguém cantando (ver
-	// isSpeakerOnly). A pontuação não é confiável nesse caso.
+	// SpeakerOnly says that the recording only has what the speakers played, with nobody singing
+	// (see isSpeakerOnly). The score is not reliable in that case.
 	SpeakerOnly bool
 }
 
-// Score compara a gravação (recordingPCM: PCM mono 16-bit little-endian, o mesmo formato salvo por
-// audio.MicRecorder/audio.WriteWAV) contra a melodia vocal de referência extraída de song, sob o
-// preset de dificuldade informado.
+// Score compares the recording (recordingPCM: 16-bit little-endian mono PCM, the same format saved
+// by audio.MicRecorder/audio.WriteWAV) with the reference vocal melody extracted from song, under
+// the given difficulty preset.
 //
-// playbackOffsetMS é o RecordingMeta.PlaybackOffsetMS salvo junto da gravação (ver
-// pkg/playback.RecordingMeta): quantos ms depois do início da gravação a reprodução da música
-// realmente começou — usado para converter o tempo da timeline (relativo ao início da música) em
-// tempo da gravação (relativo ao início do WAV captado).
+// playbackOffsetMS is the RecordingMeta.PlaybackOffsetMS saved with the recording (see
+// pkg/playback.RecordingMeta): how many ms after the start of the recording the song actually began
+// to play. It is used to convert the time of the timeline (relative to the start of the song) into
+// the time of the recording (relative to the start of the captured WAV).
 //
-// playbackPCM é o áudio que tocou durante a gravação (PCM estéreo 16-bit), usado para perceber quando
-// o microfone captou só a caixa de som. Pode ser nil, se não for conhecido.
+// playbackPCM is the audio that played during the recording (16-bit stereo PCM), used to notice
+// when the microphone only picked up the speakers. It may be nil, if not known.
 func Score(song *model.Karaoke, recordingPCM []byte, sampleRate int, playbackOffsetMS int64, preset ScoringPreset, playbackPCM []byte) Result {
 	notes := ExtractReferenceNotes(song)
 	cfg := DefaultAnalysisConfig(sampleRate)
@@ -76,15 +76,16 @@ func Score(song *model.Karaoke, recordingPCM []byte, sampleRate int, playbackOff
 const (
 	maxSoundDelayMS  = 320
 	soundDelayStepMS = 40
-	// minDelayGain é quantos pontos o atraso precisa explicar para valer: diferenças pequenas são acaso.
+	// minDelayGain is how many points the delay has to explain to be valid: small differences are
+	// chance.
 	minDelayGain = 3
 )
 
-// soundDelay estima quanto a voz chega atrasada na gravação. O som leva um tempo para sair pela caixa ou
-// pelo fone (os sem fio chegam a 200ms) e para voltar pelo microfone, e esse atraso, igual na música toda,
-// não é culpa de quem canta.
+// soundDelay estimates how late the voice arrives in the recording. The sound takes a while to come
+// out of the speakers or headphones (wireless ones take up to 200ms) and to come back through the
+// microphone, and that delay, the same throughout the song, is not the singer's fault.
 func soundDelay(notes []ReferenceNote, frames []Frame, playbackOffsetMS int64, preset ScoringPreset) int64 {
-	preset.PitchFloor, preset.RhythmFloor, preset.Generosity = 0, 0, 0 // a comparação precisa ser exigente
+	preset.PitchFloor, preset.RhythmFloor, preset.Generosity = 0, 0, 0 // the comparison has to be strict
 	var delay int64
 	best := scoreFrames(notes, frames, playbackOffsetMS, preset).FinalScore + minDelayGain
 	for d := int64(soundDelayStepMS); d <= maxSoundDelayMS; d += soundDelayStepMS {
@@ -95,7 +96,8 @@ func soundDelay(notes []ReferenceNote, frames []Frame, playbackOffsetMS int64, p
 	return delay
 }
 
-// scoreFrames compara as notas com os frames da gravação, em que a música começa em playbackOffsetMS.
+// scoreFrames compares the notes with the frames of the recording, in which the song starts at
+// playbackOffsetMS.
 func scoreFrames(notes []ReferenceNote, frames []Frame, playbackOffsetMS int64, preset ScoringPreset) Result {
 	breakdown := make([]NoteBreakdown, len(notes))
 	var sumPitch, sumRhythm float64
@@ -140,16 +142,15 @@ func scoreFrames(notes []ReferenceNote, frames []Frame, playbackOffsetMS int64, 
 	return result
 }
 
-// scoreNote avalia uma única nota de referência contra os frames vozados da gravação.
+// scoreNote rates a single reference note against the voiced frames of the recording.
 //
-// startRec/endRec delimitam a janela exata da nota (tempo da gravação) usada para a comparação de
-// afinação e para decidir se a nota está "coberta" (teve voz detectada), conforme pedido: "pega os
-// frames vozados da gravação na janela de tempo daquela nota". prevEndRec/nextStartRec (fim da
-// nota anterior / início da próxima, também em tempo da gravação) limitam uma busca mais ampla de
-// onset para a pontuação de ritmo — deliberadamente mais larga que a janela de afinação, já que um
-// desvio de tempo grande é exatamente o que essa pontuação existe para capturar; se a busca de
-// onset usasse a mesma janela estrita, cantar adiantado ou atrasado o bastante para escapar da
-// janela zeraria o ritmo por "cobertura" em vez de por desvio, escondendo o motivo real.
+// startRec/endRec delimit the exact window of the note (in recording time) used for the pitch
+// comparison and to decide whether the note is "covered" (had a voice detected).
+// prevEndRec/nextStartRec (end of the previous note / start of the next, also in recording time)
+// limit a wider search for the onset, for the rhythm score. It is wider than the pitch window on
+// purpose, since a large time deviation is exactly what this score exists to capture: if the onset
+// search used the same strict window, singing early or late enough to miss the window would zero
+// the rhythm because of "coverage" instead of deviation, hiding the real reason.
 func scoreNote(note ReferenceNote, frames []Frame, startRec, endRec, prevEndRec, nextStartRec int64, preset ScoringPreset, warmup bool) NoteBreakdown {
 	nb := NoteBreakdown{ReferenceNote: note, Warmup: warmup}
 
@@ -185,29 +186,29 @@ func scoreNote(note ReferenceNote, frames []Frame, startRec, endRec, prevEndRec,
 	return nb
 }
 
-// ease transforma a pontuação crua de uma nota cantada (0-100) na que a pessoa vê: nunca abaixo de floor, e
-// puxada para cima conforme generosity (0 = nada, 1 = o máximo). O topo quase não muda: até 92 a nota sobe
-// fácil, e dali a 100 só cantando bem.
+// ease turns the raw score of a sung note (0-100) into the one the person sees: never below floor,
+// and pulled up according to generosity (0 = not at all, 1 = the maximum). The top hardly changes:
+// up to 92 the score rises easily, and from there to 100 only by singing well.
 func ease(score, floor, generosity float64) float64 {
 	const (
 		generousUpTo = 92
-		goodRaw      = 85 // pontuação crua que já vale generousUpTo com a generosidade máxima
+		goodRaw      = 85 // raw score that is already worth generousUpTo with maximum generosity
 	)
-	knee := goodRaw + (generousUpTo-goodRaw)*(1-generosity) // a crua que vale generousUpTo neste nível
+	knee := goodRaw + (generousUpTo-goodRaw)*(1-generosity) // the raw score worth generousUpTo at this level
 	if score >= knee {
 		return generousUpTo + (100-generousUpTo)*(score-knee)/(100-knee)
 	}
 	return floor + (generousUpTo-floor)*math.Pow(score/knee, 1-generosity/2)
 }
 
-// easeWarmup devolve parte dos pontos perdidos numa nota do começo da música. Só vale para notas em
-// que houve canto: quem fica em silêncio não ganha pontos.
+// easeWarmup gives back part of the points lost on a note at the start of the song. It only applies
+// to notes that were sung: staying silent earns no points.
 func easeWarmup(score float64) float64 {
 	return 100 - (100-score)*warmupPenaltyFactor
 }
 
-// framesInWindow retorna os frames vozados cujo TimeMS cai em [startMS, endMS). frames é assumido
-// ordenado por TimeMS (garantido por AnalyzePCM).
+// framesInWindow returns the voiced frames whose TimeMS falls in [startMS, endMS). frames is
+// assumed to be sorted by TimeMS (guaranteed by AnalyzePCM).
 func framesInWindow(frames []Frame, startMS, endMS int64) []Frame {
 	lo := sort.Search(len(frames), func(i int) bool { return frames[i].TimeMS >= startMS })
 	hi := sort.Search(len(frames), func(i int) bool { return frames[i].TimeMS >= endMS })
@@ -224,8 +225,8 @@ func framesInWindow(frames []Frame, startMS, endMS int64) []Frame {
 	return out
 }
 
-// firstVoicedOnset retorna o TimeMS do primeiro frame vozado (a lista já vem filtrada por
-// framesInWindow, então basta pegar o primeiro elemento).
+// firstVoicedOnset returns the TimeMS of the first voiced frame (the list has already been filtered
+// by framesInWindow, so it is just the first element).
 func firstVoicedOnset(voiced []Frame) (int64, bool) {
 	if len(voiced) == 0 {
 		return 0, false
@@ -233,8 +234,9 @@ func firstVoicedOnset(voiced []Frame) (int64, bool) {
 	return voiced[0].TimeMS, true
 }
 
-// scorePitch calcula o desvio em cents (com correção de oitava conforme preset.OctaveErrorMode) e
-// a pontuação de afinação para uma nota, a partir dos frames vozados na janela dessa nota.
+// scorePitch computes the deviation in cents (with octave correction according to
+// preset.OctaveErrorMode) and the pitch score of a note, from the voiced frames in that note's
+// window.
 func scorePitch(voiced []Frame, targetFreq float64, preset ScoringPreset) (avgCents float64, octaveCorrected bool, pitchScore float64) {
 	if len(voiced) == 0 || targetFreq <= 0 {
 		return 0, false, 0
@@ -270,8 +272,8 @@ func scorePitch(voiced []Frame, targetFreq float64, preset ScoringPreset) (avgCe
 	return sumCents / n, anyShift, sumScore / n
 }
 
-// scoreFromCents mapeia um desvio de afinação (cents, valor absoluto) para uma pontuação 0-100:
-// máxima até fullScoreAbs, zero a partir de zeroScoreAbs, linear entre os dois.
+// scoreFromCents maps a pitch deviation (cents, absolute value) to a score of 0-100: maximum up to
+// fullScoreAbs, zero from zeroScoreAbs on, linear in between.
 func scoreFromCents(absCents, fullScoreAbs, zeroScoreAbs float64) float64 {
 	switch {
 	case absCents <= fullScoreAbs:
@@ -283,8 +285,8 @@ func scoreFromCents(absCents, fullScoreAbs, zeroScoreAbs float64) float64 {
 	}
 }
 
-// scoreFromDeviation mapeia um desvio absoluto (ex: ms de onset) para uma pontuação 0-100: 100 em
-// desvio 0, caindo linearmente até 0 em desvio == tolerance.
+// scoreFromDeviation maps an absolute deviation (e.g. ms of onset) to a score of 0-100: 100 at
+// deviation 0, falling linearly to 0 at deviation == tolerance.
 func scoreFromDeviation(absDeviation, tolerance float64) float64 {
 	if tolerance <= 0 {
 		if absDeviation <= 0 {

@@ -7,25 +7,26 @@ import (
 )
 
 const (
-	limiterBlock = 512 // amostras
-	// limiterCeiling é o máximo que sai: acima de realPeak, para uma pequena diferença na estimativa do pico
-	// passar sem mudar nada.
+	limiterBlock = 512 // samples
+	// limiterCeiling is the maximum that comes out: above realPeak, so that a small difference in
+	// the estimate of the peak goes through without changing anything.
 	limiterCeiling = 0.98
-	// limiterRelease é quanto o volume pode subir de um bloco para o outro depois de um pico: volta ao normal
-	// em cerca de meio segundo, sem se ouvir.
+	// limiterRelease is how much the volume can rise from one block to the next after a peak: it is
+	// back to normal in about half a second, without being heard.
 	limiterRelease = 1.02
 )
 
-// limiter aplica um volume fixo e o reduz por um instante só onde o som passaria do máximo. Dentro de cada
-// bloco o volume varia em linha reta, para a mudança não estalar.
+// limiter applies a fixed volume and lowers it for a moment only where the sound would go past the
+// maximum. Within each block the volume changes in a straight line, so that the change does not
+// click.
 type limiter struct {
-	gain float64 // volume normal
-	last float64 // volume no fim do bloco anterior
+	gain float64 // normal volume
+	last float64 // volume at the end of the previous block
 }
 
 func newLimiter(gain float64) *limiter { return &limiter{gain: gain, last: gain} }
 
-// allowed retorna o maior volume em que o bloco cabe.
+// allowed returns the highest volume at which the block fits.
 func (l *limiter) allowed(left, right []float32) float64 {
 	var peak float32
 	for i := range left {
@@ -37,7 +38,7 @@ func (l *limiter) allowed(left, right []float32) float64 {
 	return limiterCeiling / float64(peak)
 }
 
-// apply ajusta um bloco, sabendo quanto cabe nele e no seguinte.
+// apply adjusts a block, knowing how much fits in it and in the next one.
 func (l *limiter) apply(left, right []float32, allowed, next float64) {
 	from := min(l.last, allowed)
 	to := min(allowed, next, from*limiterRelease)
@@ -50,10 +51,11 @@ func (l *limiter) apply(left, right []float32, allowed, next float64) {
 	l.last = to
 }
 
-// peakEstimateBias corrige a estimativa do pico, que costuma sair um pouco abaixo do real.
+// peakEstimateBias corrects the estimate of the peak, which tends to come out a little below the
+// real one.
 const peakEstimateBias = 0.92
 
-// renderReal gera a música com o timbre real, do começo ao fim.
+// renderReal generates the song with the real timbre, from start to finish.
 func (st *Stream) renderReal(s *model.Karaoke, guideGain float64) error {
 	p, err := planReal(s, guideGain)
 	if err != nil {
@@ -91,7 +93,7 @@ func (st *Stream) renderReal(s *model.Karaoke, guideGain float64) error {
 	now := &block{left: make([]float32, limiterBlock), right: make([]float32, limiterBlock)}
 	next := &block{left: make([]float32, limiterBlock), right: make([]float32, limiterBlock)}
 	generate(now, min(limiterBlock, total))
-	pending := 0 // bytes prontos ainda não informados
+	pending := 0 // bytes ready but not yet reported
 	for pos := 0; pos < total; {
 		size := len(now.left)
 		after := math.Inf(1)

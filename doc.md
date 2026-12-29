@@ -2,7 +2,7 @@
 
 > **A lightweight, cross-platform karaoke engine and chord synthesizer built in Go.** Designed for low-spec PCs and single-board computers such as the Raspberry Pi.
 
-This document explains how PioKe works inside. For installation, controls and flags, see the [README](README.md) (in Portuguese).
+This document explains how PioKe works inside. For installation, controls and flags, see the [README](README.md).
 
 ---
 
@@ -65,6 +65,7 @@ PioKe reads a song file, either a MusicXML score (`.musicxml`, `.xml`, `.mxl`), 
 | `pkg/scoring` | Pitch detection (YIN) and note-by-note scoring. |
 | `pkg/golden` | Test helper: snapshots of what each bundled song produces. |
 | `pkg/profile` | Preferences and best scores, stored in `pioke.json`. |
+| `pkg/i18n` | Interface language: English texts in the code, with the Portuguese catalog in `pt.go`. |
 | `pkg/ui` | The `Renderer` interface, with `tui` (Bubble Tea) and `gui` (Ebitengine) implementations. |
 
 ---
@@ -73,7 +74,7 @@ PioKe reads a song file, either a MusicXML score (`.musicxml`, `.xml`, `.mxl`), 
 
 ### One internal format
 
-Each file format has a translator into `model.Karaoke`: melody, lyrics, chords and accompaniment in separate lists, with absolute times. Sound, screens and scoring only know that type, so a new format only needs a translator. `Validate` states the rules a translator must follow. Details are in the [plan](docs/plano-formato-interno.md) (in Portuguese).
+Each file format has a translator into `model.Karaoke`: melody, lyrics, chords and accompaniment in separate lists, with absolute times. Sound, screens and scoring only know that type, so a new format only needs a translator. `Validate` states the rules a translator must follow. Details are in the [plan](docs/internal-format-plan.md).
 
 ### The song is rendered ahead of playback
 
@@ -94,6 +95,12 @@ The engine ticks every 10 ms and corrects its position against what the audio de
 `pkg/party` serves a static page and a JSON API from the PioKe process, with no external service. Phones poll the state every few seconds, which is enough for a queue and survives phones that sleep. The GUI asks `Party` for the queue and reactions on every frame, so the package knows nothing about the UI. Videos are cut and converted to a sequence of JPEGs by the phone itself, so PioKe needs no video codec.
 
 The server listens on every interface but only answers private addresses, and only when the page was opened by IP, which stops DNS rebinding. Changes need a custom header, which stops other sites from sending requests. Each phone identifies itself with a random code; there are no accounts, so anyone on the network can take part. File paths are never sent to the phones.
+
+### English in the code, translations in catalogs
+
+Interface texts are written in English where they are used and go through `pkg/i18n`, which looks up the Portuguese version when that language is chosen. A missing translation shows the English text, and a test fails for any text without one. Texts in package-level tables are marked with `i18n.N` and translated when shown, and `i18n.Error` translates its message only when it is displayed, so changing the language takes effect at once. The phones' page has its own catalog (`pkg/party/web/pt.js`) and gets the language along with the state.
+
+Values stored on disk or given in flags are never translated.
 
 ### Timbres
 
@@ -117,11 +124,11 @@ Each melody note is compared with the voice recorded in its time window:
 
 | | `easy` | `medium` | `hard` |
 | :--- | :--- | :--- | :--- |
-| Full pitch score up to | ±40 cents | ±30 cents | ±15 cents |
-| Zero pitch score from | ±220 cents | ±200 cents | ±120 cents |
-| Timing tolerance | ±500 ms | ±400 ms | ±200 ms |
-| Minimum pitch / rhythm for a sung note | 18 / 20 | 12 / 15 | 0 / 0 |
-| Generosity | 0.6 | 0.5 | 0.15 |
+| Full pitch score up to | ±40 cents | ±25 cents | ±15 cents |
+| Zero pitch score from | ±220 cents | ±160 cents | ±120 cents |
+| Timing tolerance | ±500 ms | ±300 ms | ±200 ms |
+| Minimum pitch / rhythm for a sung note | 18 / 20 | 6 / 8 | 0 / 0 |
+| Generosity | 0.6 | 0.35 | 0.15 |
 | Weights (pitch / rhythm / coverage) | 70 / 15 / 15 | 70 / 15 / 15 | 80 / 10 / 10 |
 
 `pkg/scoring/preset.go` is the source of truth for these values.
@@ -141,7 +148,7 @@ Scores are generous on purpose: singing badly should not be discouraging, while 
 
 **MIDI karaoke** (`.kar`, `.mid`) carries lyrics as text events but does not say which track is sung. PioKe picks the track whose notes best match the syllables (`pkg/parser/kar_melody.go`). If none is convincing, the song plays and shows its lyrics but is not scored.
 
-**JSON/YAML** is meant for songs written by hand. The fields are described in the [song creation guide](docs/song_creation_guide.md) (in Portuguese).
+**JSON/YAML** is meant for songs written by hand. The fields are described in the [song creation guide](docs/song_creation_guide.md).
 
 ---
 

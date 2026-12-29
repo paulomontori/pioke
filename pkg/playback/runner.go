@@ -1,15 +1,15 @@
-// Package playback conduz a reprodução ao vivo de uma música (TUI + áudio) e a exportação dela para um
-// arquivo MP3 ou WAV. É a lógica compartilhada usada por todos os
-// entrypoints de CLI do PioKe, para que não haja duas cópias divergentes do mesmo comportamento.
+// Package playback runs the live playback of a song (TUI + audio) and its export to an MP3 or WAV
+// file. It is the shared logic used by every PioKe CLI entry point, so that there are no two
+// diverging copies of the same behavior.
 package playback
 
 import (
-	"fmt"
 	"sync"
 	"time"
 
 	"pioke/pkg/audio"
 	"pioke/pkg/engine"
+	"pioke/pkg/i18n"
 	"pioke/pkg/model"
 	"pioke/pkg/scoring"
 	"pioke/pkg/synth"
@@ -17,34 +17,36 @@ import (
 	"pioke/pkg/ui/tui"
 )
 
-// Options reúne as escolhas de quem toca uma música.
+// Options gathers the choices of whoever plays a song.
 type Options struct {
-	// Timbre é o motor de síntese usado (ver synth.Timbre).
+	// Timbre is the synthesis engine used (see synth.Timbre).
 	Timbre synth.Timbre
-	// Record captura o microfone durante a reprodução e salva em recordings/ (ver RecordingMeta),
-	// para avaliar o canto depois.
+	// Record captures the microphone during the playback and saves it in recordings/ (see
+	// RecordingMeta), to score the singing afterwards.
 	Record bool
-	// NoGuide toca só o acompanhamento, sem a melodia guia (ver synth.RenderBackingWithTimbre).
+	// NoGuide plays only the accompaniment, without the guide melody (see
+	// synth.RenderBackingWithTimbre).
 	NoGuide bool
-	// GuideVolume é o volume da melodia guia em relação ao normal, de 1 a 100; 0 = 100.
+	// GuideVolume is the volume of the guide melody relative to normal, from 1 to 100; 0 = 100.
 	GuideVolume int
-	// Transpose muda o tom, em semitons, e Speed a velocidade, em porcentagem da original (0 = 100);
-	// ver Arrange.
+	// Transpose changes the key, in semitones, and Speed the speed, as a percentage of the original
+	// (0 = 100); see Arrange.
 	Transpose int
 	Speed     int
-	// LeadIn faz uma música cuja letra começa logo no início esperar uma contagem, com a letra na tela.
+	// LeadIn makes a song whose lyrics start right at the beginning wait for a countdown, with the
+	// lyrics on screen.
 	LeadIn bool
-	// SongFile é o caminho original da música, guardado nos metadados da gravação.
+	// SongFile is the original path of the song, kept in the recording's metadata.
 	SongFile string
 }
 
-// Render sintetiza o áudio completo da música. Pode levar alguns segundos em aparelhos modestos
-// (ex: Raspberry Pi): não chame no loop de uma interface gráfica. Para tocar, use Stream.
+// Render synthesizes the song's full audio. It may take a few seconds on modest devices (e.g.
+// Raspberry Pi): do not call it in the loop of a graphical interface. To play it, use Stream.
 func Render(s *model.Karaoke, opts Options) []byte { return Stream(s, opts).Bytes() }
 
-// Stream começa a gerar o áudio da música em segundo plano. Espere WaitPlayable antes de Start.
+// Stream starts generating the song's audio in the background. Wait for WaitPlayable before Start.
 func Stream(s *model.Karaoke, opts Options) *synth.Stream {
-	synth.CountClick() // já deixa pronta a batida das contagens, para a primeira não atrasar
+	synth.CountClick() // get the countdown click ready now, so that the first one is not late
 	if opts.NoGuide {
 		return synth.StreamSong(s, opts.Timbre, 0)
 	}
@@ -55,55 +57,56 @@ func Stream(s *model.Karaoke, opts Options) *synth.Stream {
 	return synth.StreamSong(s, opts.Timbre, gain)
 }
 
-// Session é uma música em reprodução, iniciada por Start.
+// Session is a song being played, started by Start.
 type Session struct {
 	song    *model.Karaoke
 	sound   *synth.Stream
 	opts    Options
 	eng     *engine.Engine
 	synth   *audio.Synth
-	mic     *audio.MicRecorder // nil quando não está gravando
+	mic     *audio.MicRecorder // nil when not recording
 	done    chan struct{}
 	stopped sync.Once
-	discard bool // ver Discard
+	discard bool // see Discard
 
-	// Preenchidos por Stop.
-	stoppedAtMS int64 // onde a música foi interrompida, ou 0 se tocou até o fim
+	// Filled in by Stop.
+	stoppedAtMS int64 // where the song was interrupted, or 0 if it played to the end
 	recording   *Recording
 
 	recordStart, playbackStart time.Time
 
-	// lateStart percebe se o som demorou a começar. Só forwardEvents mexe nele, e só se lê depois
-	// que done fecha.
+	// lateStart notices whether the sound took a while to start. Only forwardEvents touches it, and
+	// it is only read after done closes.
 	lateStart lateStart
 
-	countdownStep time.Duration // cópia de countdownStep feita em Start
+	countdownStep time.Duration // copy of countdownStep made in Start
 
 	pauseMu   sync.Mutex
-	countdown chan struct{} // fechado para cancelar a contagem em andamento; nil fora dela
+	countdown chan struct{} // closed to cancel the countdown in progress; nil outside it
 
-	voice scoring.VoiceMeter // ver VoicePitch
+	voice scoring.VoiceMeter // see VoicePitch
 
-	countdownTicks chan int // leva a contagem à goroutine que alimenta o renderer
+	countdownTicks chan int // takes the countdown to the goroutine that feeds the renderer
 }
 
-// resumeCountdown é a contagem mostrada antes de a música voltar da pausa ou começar (ver Options.LeadIn), um número a cada
-// countdownStep, para quem canta se preparar.
+// resumeCountdown is the countdown shown before the song resumes from a pause or starts (see
+// Options.LeadIn), one number every countdownStep, for the singer to get ready.
 const resumeCountdown = 3
 
-var countdownStep = time.Second // variável só para os testes não esperarem
+var countdownStep = time.Second // a variable only so that the tests do not have to wait
 
-// Song retorna a música em reprodução.
+// Song returns the song being played.
 func (s *Session) Song() *model.Karaoke { return s.song }
 
-// SetVolume muda o volume de tudo o que toca, de 0 a 100, inclusive no meio da música.
+// SetVolume changes the volume of everything that plays, from 0 to 100, even in the middle of the
+// song.
 func (s *Session) SetVolume(percent int) { s.synth.SetVolume(float64(percent) / 100) }
 
-// HasMic informa se o microfone está gravando.
+// HasMic tells whether the microphone is recording.
 func (s *Session) HasMic() bool { return s.mic != nil }
 
-// VoicePitch retorna a frequência que está sendo cantada agora; ok é false se não há voz ou microfone. Deve
-// ser chamada de uma goroutine só.
+// VoicePitch returns the frequency being sung right now; ok is false if there is no voice or
+// microphone. It must be called from a single goroutine.
 func (s *Session) VoicePitch() (freqHz float64, ok bool) {
 	if s.mic == nil {
 		return 0, false
@@ -112,13 +115,14 @@ func (s *Session) VoicePitch() (freqHz float64, ok bool) {
 	return s.voice.Hear(scoring.DecodePCM16Mono(pcm), synth.SampleRate)
 }
 
-// Done retorna um canal fechado quando a reprodução termina, por ter chegado ao fim da música ou
-// por Stop.
+// Done returns a channel that is closed when the playback ends, because the song reached its end or
+// because of Stop.
 func (s *Session) Done() <-chan struct{} { return s.done }
 
-// TogglePause pausa a música ou, se ela já está pausada, a retoma do mesmo ponto depois de uma
-// contagem regressiva. Som, letra e gravação do microfone param e voltam juntos. Chamada durante a
-// contagem, cancela a volta e mantém a pausa. Não faz nada se a música já terminou.
+// TogglePause pauses the song or, if it is already paused, resumes it from the same point after a
+// countdown. Sound, lyrics and microphone recording stop and resume together. Called during the
+// countdown, it cancels the resume and keeps the pause. It does nothing if the song has already
+// ended.
 func (s *Session) TogglePause() {
 	s.pauseMu.Lock()
 	defer s.pauseMu.Unlock()
@@ -186,7 +190,7 @@ func (s *Session) showCountdownLocked(n int) {
 	}
 }
 
-// recordingOffsetMS retorna o ponto da gravação que corresponde ao início da música.
+// recordingOffsetMS returns the point of the recording that corresponds to the start of the song.
 func (s *Session) recordingOffsetMS() int64 {
 	if s.lateStart.found {
 		return s.lateStart.offsetMS
@@ -194,8 +198,8 @@ func (s *Session) recordingOffsetMS() int64 {
 	return s.playbackStart.Sub(s.recordStart).Milliseconds()
 }
 
-// forwardEvents repassa ao renderer os eventos do motor e a contagem da volta da pausa, até o motor
-// encerrar. Tudo passa por aqui para o renderer nunca receber os dois fora de ordem.
+// forwardEvents passes the engine's events and the resume countdown on to the renderer, until the
+// engine ends. Everything goes through here so that the renderer never gets the two out of order.
 func (s *Session) forwardEvents(events <-chan model.PlaybackEvent, renderer ui.Renderer) {
 	defer close(s.done)
 	last := ui.PlaybackEvent{Song: s.song}
@@ -225,15 +229,15 @@ func (s *Session) forwardEvents(events <-chan model.PlaybackEvent, renderer ui.R
 	}
 }
 
-// Stop encerra motor, áudio e gravação, e deve ser chamada mesmo se a música já terminou sozinha,
-// para garantir que a gravação (se houver) seja salva. Depois que retorna, o renderer não recebe
-// mais eventos desta música. Chamadas repetidas não têm efeito.
+// Stop ends the engine, the audio and the recording, and must be called even if the song already
+// ended by itself, to make sure that the recording (if any) is saved. After it returns, the
+// renderer gets no more events from this song. Repeated calls have no effect.
 func (s *Session) Stop() {
 	s.stopped.Do(func() {
 		s.pauseMu.Lock()
 		defer s.pauseMu.Unlock()
 		s.cancelCountdownLocked()
-		if s.eng.State() != model.STOPPED { // o motor para sozinho no fim da música
+		if s.eng.State() != model.STOPPED { // the engine stops by itself at the end of the song
 			s.stoppedAtMS = max(s.eng.Position(), 1)
 		}
 		s.eng.Stop()
@@ -242,25 +246,26 @@ func (s *Session) Stop() {
 		if s.discard || stoppedBeforeSinging(s.song, s.stoppedAtMS) {
 			s.sound.Cancel()
 			if s.mic != nil {
-				s.mic.Stop() // não há canto que valha guardar
+				s.mic.Stop() // there is no singing worth keeping
 			}
 			return
 		}
 		if s.stoppedAtMS > 0 {
-			s.sound.Cancel() // o que tocou já está pronto
+			s.sound.Cancel() // what played is already done
 		}
 		s.recording = finishRecording(s.mic, s.recordStart, s.recordingOffsetMS(), s.stoppedAtMS, s.song, s.sound.Rendered(), s.opts)
 	})
 }
 
-// Discard é Stop sem guardar a gravação, para uma música que vai recomeçar.
+// Discard is Stop without keeping the recording, for a song that is going to restart.
 func (s *Session) Discard() {
 	s.discard = true
 	s.Stop()
 }
 
-// Recording retorna o canto a avaliar, ou nil se não houve gravação ou se não há o que avaliar (ver
-// HasSinging; o arquivo de uma música sem letra é salvo mesmo assim). Numa música interrompida, vale o que foi cantado até ali. Só vale depois de Stop.
+// Recording returns the singing to score, or nil if there was no recording or there is nothing to
+// score (see HasSinging; the file of a song without lyrics is saved anyway). For an interrupted
+// song, what was sung up to that point counts. Only valid after Stop.
 func (s *Session) Recording() *Recording {
 	if !s.HasSinging() {
 		return nil
@@ -268,38 +273,39 @@ func (s *Session) Recording() *Recording {
 	return s.recording
 }
 
-// Scorable informa se a música vale nota: só as que têm letra para cantar e melodia para comparar.
+// Scorable tells whether the song can be scored: only those with lyrics to sing and a melody to
+// compare with.
 func Scorable(s *model.Karaoke) bool {
 	_, ok := s.FirstLyricMS()
 	return ok && len(s.Melody) > 0
 }
 
-// HasSinging informa se a música vale nota (ver Scorable) e chegou a passar por alguma nota da melodia antes de ser interrompida.
-// Só vale depois de Stop.
+// HasSinging tells whether the song can be scored (see Scorable) and got past some note of the
+// melody before being interrupted. Only valid after Stop.
 func (s *Session) HasSinging() bool {
 	return Scorable(s.song) && !stoppedBeforeSinging(s.song, s.stoppedAtMS)
 }
 
-// Start inicia a reprodução de sound (ver Stream) + motor de sincronização (e, opcionalmente, a
-// captura do microfone) sem bloquear: os eventos do motor são encaminhados para
-// renderer.RenderTick em uma goroutine própria, então chamadas concorrentes ao renderer (ex: uma
-// tela de GUI redesenhando a ~60fps) veem o estado mais recente sem precisar rodar sua própria
-// máquina de estados.
+// Start starts playing sound (see Stream) + the synchronization engine (and, optionally, the
+// microphone capture) without blocking: the engine's events are forwarded to renderer.RenderTick in
+// a goroutine of its own, so concurrent calls to the renderer (e.g. a GUI screen redrawing at
+// ~60fps) see the latest state without having to run a state machine of their own.
 //
-// O som é gerado adiantado, e não nota a nota em tempo real: assim ele soa exatamente igual ao arquivo
-// exportado, sem depender de um agendador em tempo real (sujeito a atraso de GC, troca de goroutine, jitter do
-// SO) para acertar cada troca de nota.
+// The sound is generated ahead of time, not note by note in real time: this way it sounds exactly
+// like the exported file, without depending on a real-time scheduler (subject to GC delays,
+// goroutine switches and OS jitter) to hit every note change.
 func Start(s *model.Karaoke, renderer ui.Renderer, sound *synth.Stream, opts Options) *Session {
-	// A captura do microfone começa antes da reprodução: o offset real entre os dois instantes
-	// (que pode variar por causa da inicialização do dispositivo de captura) é medido e salvo,
-	// em vez de assumir que os dois começam exatamente juntos.
+	// The microphone capture starts before the playback: the actual offset between the two moments
+	// (which can vary with the initialization of the capture device) is measured and saved, instead
+	// of assuming that both start exactly together.
 	micRecorder, recordStart := startRecording(opts.Record)
 
 	audioSynth := audio.NewSynth()
 	eng := engine.NewEngine(s.DurationMS)
-	eng.SetClock(audioSynth.PositionMS) // a letra segue o áudio, não um relógio à parte
+	eng.SetClock(audioSynth.PositionMS) // the lyrics follow the audio, not a separate clock
 
-	// Com a contagem inicial, a música nasce pausada: microfone, som e letra partem juntos no fim dela.
+	// With the initial countdown, the song is born paused: microphone, sound and lyrics start
+	// together at the end of it.
 	leadIn := opts.LeadIn && needsLeadIn(s)
 	var playbackStart time.Time
 	if leadIn {
@@ -322,20 +328,20 @@ func Start(s *model.Karaoke, renderer ui.Renderer, sound *synth.Stream, opts Opt
 	}
 	go session.forwardEvents(eng.Events(), renderer)
 	if leadIn {
-		session.TogglePause() // começa a contagem
+		session.TogglePause() // starts the countdown
 	}
 	return session
 }
 
-// Run inicializa a TUI e a reprodução (ver Start) para a música informada. Bloqueia até o
-// encerramento da TUI. Retorna o canto gravado, se houver (ver Session.Recording).
+// Run starts the TUI and the playback (see Start) of the given song. It blocks until the TUI ends.
+// It returns the recorded singing, if any (see Session.Recording).
 func Run(s *model.Karaoke, termUI *tui.TerminalUI, opts Options) (*Recording, error) {
 	opts.LeadIn = true
-	var session *Session // definida antes de termUI.Run, que é quando teclas começam a chegar
+	var session *Session // set before termUI.Run, which is when keys start to arrive
 	termUI.OnTogglePause(func() { session.TogglePause() })
 	termUI.DisplayHeader(s)
 	if err := termUI.Init(); err != nil {
-		return nil, fmt.Errorf("erro ao inicializar TUI: %w", err)
+		return nil, i18n.Errorf("error starting the TUI: %w", err)
 	}
 
 	sound := Stream(s, opts)
@@ -352,7 +358,7 @@ func Run(s *model.Karaoke, termUI *tui.TerminalUI, opts Options) (*Recording, er
 	session.Stop()
 
 	if runErr != nil {
-		return nil, fmt.Errorf("erro na interface de terminal: %w", runErr)
+		return nil, i18n.Errorf("error in the terminal interface: %w", runErr)
 	}
 	return session.Recording(), nil
 }

@@ -1,15 +1,16 @@
 package song
 
 import (
-	"fmt"
 	"path/filepath"
 	"strings"
 
+	"pioke/pkg/i18n"
 	"pioke/pkg/model"
 	"pioke/pkg/parser"
 )
 
-// readers associa cada extensão reconhecida ao leitor que a traduz para o formato interno.
+// readers associates each recognized extension with the reader that translates it to the internal
+// format.
 var readers = map[string]func(path string) (*model.Karaoke, error){
 	".json":     parseSongFile,
 	".yaml":     parseSongFile,
@@ -22,8 +23,8 @@ var readers = map[string]func(path string) (*model.Karaoke, error){
 	".midi":     parser.ParseKar,
 }
 
-// headerReaders são os formatos em que dá para ler os dados da lista sem traduzir a música toda. Coleções de
-// karaokê em MIDI têm milhares de arquivos.
+// headerReaders are the formats in which the list data can be read without translating the whole
+// song. MIDI karaoke collections have thousands of files.
 var headerReaders = map[string]func(path string) (*model.Karaoke, error){
 	".kar":  parser.ParseKarHeader,
 	".mid":  parser.ParseKarHeader,
@@ -43,16 +44,16 @@ func readerFor(path string) (read func(string) (*model.Karaoke, error), ok bool)
 	return read, ok
 }
 
-// LoadSong lê uma música em qualquer formato reconhecido.
+// LoadSong reads a song in any recognized format.
 func LoadSong(filePath string) (*model.Karaoke, error) {
 	read, ok := readerFor(filePath)
 	if !ok {
-		return nil, fmt.Errorf("formato de arquivo não suportado: %s", filepath.Ext(filePath))
+		return nil, i18n.Errorf("unsupported file format: %s", filepath.Ext(filePath))
 	}
 	return read(filePath)
 }
 
-// LoadMetadata lê os dados de uma música que aparecem na lista.
+// LoadMetadata reads the song data that appears in the list.
 func LoadMetadata(filePath string) (*SongMetadata, error) {
 	read, ok := headerReaders[strings.ToLower(filepath.Ext(filePath))]
 	if !ok {
@@ -63,7 +64,7 @@ func LoadMetadata(filePath string) (*SongMetadata, error) {
 		return nil, err
 	}
 	if s.Title == "" {
-		return nil, fmt.Errorf("música sem título: %s", filePath)
+		return nil, i18n.Errorf("song without a title: %s", filePath)
 	}
 	_, hasLyrics := s.FirstLyricMS()
 	return &SongMetadata{FilePath: filePath, Title: s.Title, Artist: s.Artist, BPM: s.BPM(), Key: s.Key, HasLyrics: hasLyrics}, nil

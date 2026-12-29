@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"slices"
 
+	"pioke/pkg/i18n"
 	"pioke/pkg/playback"
 	"pioke/pkg/scoring"
 	"pioke/pkg/synth"
@@ -13,36 +14,38 @@ import (
 const (
 	optionPadding = 12
 
-	// Os ajustes de tom e velocidade da tela, mais estreitos que os da linha de comando (ver
-	// playback.MaxTranspose) para dar a volta em poucos toques.
+	// The screen's key and speed settings, narrower than the command line's (see
+	// playback.MaxTranspose) so that a few taps go all the way around.
 	maxTranspose = 6
 	speedStep    = 10
 )
 
-// Settings são as escolhas de quem canta, ajustáveis na tela de seleção.
+// Settings are the singer's choices, adjustable on the selection screen.
 type Settings struct {
 	Timbre synth.Timbre
 	Record bool
-	Guide  int // volume da melodia guia, de 0 (desligada) a 100
+	Guide  int // guide melody volume, from 0 (off) to 100
 	Preset scoring.ScoringPreset
 
-	Transpose int // em semitons
-	Speed     int // em porcentagem da original
+	Transpose int // in semitones
+	Speed     int // as a percentage of the original
 
-	LyricsOnly bool // a lista só mostra músicas com letra
-	ByArtist   bool // a lista agrupa as músicas por artista
-	Party      bool // a plateia pede músicas e manda emojis pelo celular
-	Videos     bool // e vídeos curtos
+	LyricsOnly bool // the list only shows songs with lyrics
+	ByArtist   bool // the list groups the songs by artist
+	Party      bool // the audience requests songs and sends emojis from their phones
+	Videos     bool // and short videos
 
-	Waves bool // a melodia aparece na tela em ondas, e não em barras
+	Language i18n.Lang
 
-	Effect      voice.Effect // na voz que volta pela caixa de som
-	VoiceVolume int          // em porcentagem
-	VoiceOutput string       // nome da saída de som da voz; vazio = a padrão
-	Outputs     []string     // as que o computador tem
+	Waves bool // the melody appears on screen as waves, not bars
+
+	Effect      voice.Effect // on the voice played back through the speakers
+	VoiceVolume int          // as a percentage
+	VoiceOutput string       // name of the voice's sound output; empty = the default
+	Outputs     []string     // the ones the computer has
 }
 
-// apply copia as escolhas para as opções de reprodução.
+// apply copies the choices to the playback options.
 func (s Settings) apply(opts playback.Options) playback.Options {
 	opts.Timbre = s.Timbre
 	opts.Record = s.Record
@@ -53,32 +56,33 @@ func (s Settings) apply(opts playback.Options) playback.Options {
 	return opts
 }
 
-// needsRestart informa se passar de before para s só vale recomeçando a música que está tocando.
+// needsRestart tells whether going from before to s only takes effect by restarting the song that
+// is playing.
 func (s Settings) needsRestart(before Settings) bool {
 	return s.apply(playback.Options{}) != before.apply(playback.Options{})
 }
 
-// levels são os níveis de dificuldade, na ordem em que a tela os alterna.
+// levels are the difficulty levels, in the order the screen goes through them.
 var levels = []struct {
 	preset scoring.ScoringPreset
 	label  string
 }{
-	{scoring.PresetEasy, "Fácil"},
-	{scoring.PresetMedium, "Médio"},
-	{scoring.PresetHard, "Difícil"},
+	{scoring.PresetEasy, i18n.N("Easy")},
+	{scoring.PresetMedium, i18n.N("Medium")},
+	{scoring.PresetHard, i18n.N("Hard")},
 }
 
-// guideLevels são os volumes da melodia guia que a tela alterna.
+// guideLevels are the guide melody volumes the screen goes through.
 var guideLevels = []struct {
 	volume int
 	label  string
 }{
-	{0, "Desligada"},
-	{35, "Baixa"},
-	{100, "Alta"},
+	{0, i18n.N("Off")},
+	{35, i18n.N("Low")},
+	{100, i18n.N("High")},
 }
 
-// guideIndex retorna o nível mais próximo de volume; só 0 é desligada.
+// guideIndex returns the level closest to volume; only 0 is off.
 func guideIndex(volume int) int {
 	switch {
 	case volume <= 0:
@@ -90,17 +94,17 @@ func guideIndex(volume int) int {
 	}
 }
 
-// effects são os efeitos na voz, na ordem em que a tela os alterna.
+// effects are the voice effects, in the order the screen goes through them.
 var effects = []struct {
 	effect voice.Effect
 	label  string
 	hint   string
 }{
-	{voice.Off, "Sem retorno", "A sua voz não sai pela caixa de som."},
-	{voice.Reverb, "Reverb", "A voz sai pela caixa de som com eco de palco."},
-	{voice.Chorus, "Chorus", "A voz sai encorpada, como se fossem várias."},
-	{voice.Tuned, "Afinada", "Puxa a voz para a nota certa da música, sem dar na cara."},
-	{voice.Autotune, "Autotune", "Gruda a voz na nota, com aquele som robótico."},
+	{voice.Off, i18n.N("Not played"), i18n.N("Your voice does not come out of the speakers.")},
+	{voice.Reverb, i18n.N("Reverb"), i18n.N("Your voice comes out of the speakers with a stage echo.")},
+	{voice.Chorus, i18n.N("Chorus"), i18n.N("Your voice comes out fuller, as if it were several.")},
+	{voice.Tuned, i18n.N("In tune"), i18n.N("Gently pulls your voice to the right note of the song.")},
+	{voice.Autotune, i18n.N("Autotune"), i18n.N("Snaps your voice to the note, with that robotic sound.")},
 }
 
 func effectIndex(e voice.Effect) int {
@@ -118,34 +122,37 @@ const (
 	voiceVolumeStep = 20
 )
 
-// Opções que também mudam por atalho com a música tocando.
-const (
-	optionTone   = "Tom"
-	optionSpeed  = "Velocidade"
-	optionEffect = "Efeito na voz"
+// Options that can also be changed by a shortcut while the song plays.
+var (
+	optionTone   = i18n.N("Key")
+	optionSpeed  = i18n.N("Speed")
+	optionEffect = i18n.N("Voice effect")
 )
 
-// option é uma linha do menu: como mostrar o valor atual e mudar para o próximo (step 1) ou o anterior
-// (step -1), dando a volta nas pontas.
+// option is a menu row: how to show the current value and change to the next (step 1) or the
+// previous one (step -1), wrapping around at the ends. The texts are in English and are translated
+// when shown.
 type option struct {
-	section string // título acima da linha, quando começa um grupo
+	section string // title above the row, when it starts a group
 	label   string
 	value   func(Settings) string
 	change  func(s *Settings, step int)
 	hint    func(Settings) string
-	// active diz se o ajuste faz diferença com as outras escolhas; nil = sempre.
+	// active tells whether the setting makes a difference given the other choices; nil = always.
 	active func(Settings) bool
 }
 
-func always(hint string) func(Settings) string { return func(Settings) string { return hint } }
+func always(hint string) func(Settings) string {
+	return func(Settings) string { return i18n.T(hint) }
+}
 
 var options = []option{
 	{
-		section: "Música",
+		section: i18n.N("Song"),
 		label:   optionTone,
 		value: func(s Settings) string {
 			if s.Transpose == 0 {
-				return "Original"
+				return i18n.T("Original")
 			}
 			return fmt.Sprintf("%+d", s.Transpose)
 		},
@@ -157,37 +164,37 @@ var options = []option{
 				s.Transpose = maxTranspose
 			}
 		},
-		hint: always("Mais baixo ou mais alto, para caber na voz de quem canta."),
+		hint: always(i18n.N("Lower or higher, to suit the singer's voice.")),
 	},
 	{
 		label:  optionSpeed,
 		value:  func(s Settings) string { return fmt.Sprintf("%d%%", s.Speed) },
 		change: func(s *Settings, step int) { s.Speed = nextSpeed(s.Speed, step) },
-		hint:   always("Abaixo de 100%, a nota não conta como recorde."),
+		hint:   always(i18n.N("Below 100%, the score does not count as a record.")),
 	},
 	{
-		label: "Timbre",
+		label: i18n.N("Timbre"),
 		value: func(s Settings) string { return timbreLabel(s.Timbre) },
 		change: func(s *Settings, step int) {
 			s.Timbre = cycle(synth.Timbres, slices.Index(synth.Timbres, s.Timbre), step)
 		},
-		hint: always("Como a música soa."),
+		hint: always(i18n.N("How the song sounds.")),
 	},
 	{
-		label:  "Melodia guia",
-		value:  func(s Settings) string { return guideLevels[guideIndex(s.Guide)].label },
+		label:  i18n.N("Guide melody"),
+		value:  func(s Settings) string { return i18n.T(guideLevels[guideIndex(s.Guide)].label) },
 		change: func(s *Settings, step int) { s.Guide = cycle(guideLevels, guideIndex(s.Guide), step).volume },
-		hint:   always("O instrumento que toca a melodia junto com quem canta."),
+		hint:   always(i18n.N("The instrument that plays the melody along with the singer.")),
 	},
 	{
-		section: "Voz",
+		section: i18n.N("Voice"),
 		label:   optionEffect,
-		value:   func(s Settings) string { return effects[effectIndex(s.Effect)].label },
+		value:   func(s Settings) string { return i18n.T(effects[effectIndex(s.Effect)].label) },
 		change:  func(s *Settings, step int) { s.Effect = cycle(effects, effectIndex(s.Effect), step).effect },
-		hint:    func(s Settings) string { return effects[effectIndex(s.Effect)].hint },
+		hint:    func(s Settings) string { return i18n.T(effects[effectIndex(s.Effect)].hint) },
 	},
 	{
-		label: "Volume da voz",
+		label: i18n.N("Voice volume"),
 		value: func(s Settings) string { return fmt.Sprintf("%d%%", s.VoiceVolume) },
 		change: func(s *Settings, step int) {
 			s.VoiceVolume += step * voiceVolumeStep
@@ -197,70 +204,78 @@ var options = []option{
 				s.VoiceVolume = maxVoiceVolume
 			}
 		},
-		hint:   always("Se apitar, abaixe ou afaste o microfone da caixa de som."),
+		hint:   always(i18n.N("If it squeals, turn it down or move the microphone away from the speakers.")),
 		active: func(s Settings) bool { return s.Effect != voice.Off },
 	},
 	{
-		label: "Saída da voz",
-		value: func(s Settings) string { return either(s.VoiceOutput == "", "Padrão", s.VoiceOutput) },
+		label: i18n.N("Voice output"),
+		value: func(s Settings) string { return either(s.VoiceOutput == "", i18n.T("Default"), s.VoiceOutput) },
 		change: func(s *Settings, step int) {
 			outputs := append([]string{""}, s.Outputs...)
 			s.VoiceOutput = cycle(outputs, max(slices.Index(outputs, s.VoiceOutput), 0), step)
 		},
-		hint:   always("Se a voz atrasa na TV, escolha a caixa do computador."),
+		hint:   always(i18n.N("If the voice lags on the TV, choose the computer's speakers.")),
 		active: func(s Settings) bool { return s.Effect != voice.Off },
 	},
 	{
-		section: "Nota",
-		label:   "Dar nota",
-		value:   func(s Settings) string { return either(s.Record, "Sim", "Não") },
+		section: i18n.N("Score"),
+		label:   i18n.N("Score my singing"),
+		value:   func(s Settings) string { return either(s.Record, i18n.T("Yes"), i18n.T("No")) },
 		change:  func(s *Settings, _ int) { s.Record = !s.Record },
-		hint:    always("Mostra as notas e a sua voz na tela, e avalia no fim."),
+		hint:    always(i18n.N("Shows the notes and your voice on screen, and rates you at the end.")),
 	},
 	{
-		label:  "Nível",
-		value:  func(s Settings) string { return levels[levelIndex(s.Preset)].label },
+		label:  i18n.N("Difficulty"),
+		value:  func(s Settings) string { return i18n.T(levels[levelIndex(s.Preset)].label) },
 		change: func(s *Settings, step int) { s.Preset = cycle(levels, levelIndex(s.Preset), step).preset },
 		hint: func(s Settings) string {
-			return [...]string{"Perdoa quase dois semitons de erro.", "Pede afinação, mas perdoa escorregões.", "Só vai bem quem acerta a nota e o tempo."}[levelIndex(s.Preset)]
+			return i18n.T([...]string{i18n.N("Forgives being almost two semitones off."), i18n.N("Asks for good pitch, but forgives slips."), i18n.N("Only those who hit both the note and the timing do well.")}[levelIndex(s.Preset)])
 		},
 		active: func(s Settings) bool { return s.Record },
 	},
 	{
-		label:  "Melodia na tela",
-		value:  func(s Settings) string { return either(s.Waves, "Ondas", "Barras") },
+		label:  i18n.N("On-screen melody"),
+		value:  func(s Settings) string { return either(s.Waves, i18n.T("Waves"), i18n.T("Bars")) },
 		change: func(s *Settings, _ int) { s.Waves = !s.Waves },
-		hint:   always("O desenho das notas que você precisa cantar."),
+		hint:   always(i18n.N("How the notes you have to sing are drawn.")),
 		active: func(s Settings) bool { return s.Record },
 	},
 	{
-		section: "Lista e plateia",
-		label:   "Músicas",
-		value:   func(s Settings) string { return either(s.LyricsOnly, "Com letra", "Todas") },
+		section: i18n.N("List, audience and language"),
+		label:   i18n.N("Songs"),
+		value:   func(s Settings) string { return either(s.LyricsOnly, i18n.T("With lyrics"), i18n.T("All")) },
 		change:  func(s *Settings, _ int) { s.LyricsOnly = !s.LyricsOnly },
-		hint:    always("Quais aparecem na lista."),
+		hint:    always(i18n.N("Which ones appear in the list.")),
 	},
 	{
-		label:  "Celulares",
-		value:  func(s Settings) string { return either(s.Party, "Sim", "Não") },
+		label:  i18n.N("Phones"),
+		value:  func(s Settings) string { return either(s.Party, i18n.T("Yes"), i18n.T("No")) },
 		change: func(s *Settings, _ int) { s.Party = !s.Party },
-		hint:   always("Pedidos de música, emojis e comandos pelo celular."),
+		hint:   always(i18n.N("Song requests, emojis and commands from phones.")),
 	},
 	{
-		label:  "Vídeos da plateia",
-		value:  func(s Settings) string { return either(s.Videos, "Sim", "Não") },
+		label:  i18n.N("Audience videos"),
+		value:  func(s Settings) string { return either(s.Videos, i18n.T("Yes"), i18n.T("No")) },
 		change: func(s *Settings, _ int) { s.Videos = !s.Videos },
-		hint:   always("Vídeos de até 4 segundos, sem som. Delete tira o que está na tela."),
+		hint:   always(i18n.N("Videos of up to 4 seconds, no sound. Delete removes the one on screen.")),
 		active: func(s Settings) bool { return s.Party },
+	},
+	{
+		label: i18n.N("Language (Idioma)"),
+		value: func(s Settings) string { return s.Language.Name() },
+		change: func(s *Settings, step int) {
+			s.Language = cycle(i18n.Langs, slices.Index(i18n.Langs, s.Language), step)
+		},
+		hint: always(i18n.N("Of this screen and of the phones' page.")),
 	},
 }
 
-// cycle retorna o item a step posições de i, dando a volta nas pontas.
+// cycle returns the item step positions from i, wrapping around at the ends.
 func cycle[T any](items []T, i, step int) T {
 	return items[((i+step)%len(items)+len(items))%len(items)]
 }
 
-// nextSpeed passa para o próximo múltiplo de speedStep: a linha de comando aceita qualquer valor.
+// nextSpeed goes to the next multiple of speedStep: the command line accepts any value.
 func nextSpeed(speed, step int) int {
 	switch {
 	case step > 0:
@@ -293,14 +308,14 @@ func either(v bool, yes, no string) string {
 	return no
 }
 
-// timbreLabel traduz um synth.Timbre pro nome exibido na tela.
+// timbreLabel turns a synth.Timbre into the name shown on screen.
 func timbreLabel(t synth.Timbre) string {
 	switch t {
 	case synth.TimbreReal:
-		return "Instrumentos"
+		return i18n.T("Instruments")
 	case synth.TimbreKarplus:
-		return "Corda simples"
+		return i18n.T("Simple string")
 	default:
-		return "Sintetizador"
+		return i18n.T("Synthesizer")
 	}
 }

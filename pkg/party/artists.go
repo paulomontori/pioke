@@ -8,14 +8,14 @@ import (
 	"pioke/pkg/song"
 )
 
-// artist é um artista do catálogo. Grafias que só mudam em acentos, maiúsculas ou espaços são o mesmo.
+// artist is an artist in the catalog. Spellings that differ only in accents, case or spaces are the same one.
 type artist struct {
-	name string // como aparece na primeira música; vazio reúne as músicas sem artista
+	name string // as it appears in the first song; empty gathers the songs without an artist
 	key  string
 }
 
-// groupArtists preenche o artista de cada música do catálogo e retorna a lista deles em ordem alfabética, com
-// os sem nome no fim.
+// groupArtists fills in the artist of each song in the catalog and returns the list of artists in
+// alphabetical order, with the nameless one at the end.
 func groupArtists(catalog []entry) []artist {
 	var artists []artist
 	seen := map[string]bool{}
@@ -47,11 +47,11 @@ func artistKey(s song.SongMetadata) string { return oneLine(song.Normalize(s.Art
 type foundArtist struct {
 	ID    int    `json:"id"`
 	Name  string `json:"name"`
-	Songs int    `json:"songs"` // quantas músicas dele combinam com a busca
+	Songs int    `json:"songs"` // how many of their songs match the search
 }
 
-// searchArtists é search agrupada por artista: até limit artistas com alguma música encontrada, a partir do de
-// número offset, e quantos são ao todo.
+// searchArtists is search grouped by artist: up to limit artists with some song found, starting from
+// number offset, and how many there are in all.
 func (p *Party) searchArtists(query string, offset, limit int) (page []foundArtist, total int) {
 	songs := make([]int, len(p.artists))
 	for _, i := range p.matches(query, anyArtist) {

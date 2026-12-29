@@ -1,5 +1,5 @@
-lista: "Canção de Ninar (Wiegenlied)", "Johannes Brahms", 75 BPM, tom "Eb", com letra: true
-música: "Canção de Ninar (Wiegenlied)", "Johannes Brahms", 75 BPM, tom "Eb", compasso "3/4"
-duração: 86400 ms
-letra: true, em 4400 ms
-# cifras
+list: "Canção de Ninar (Wiegenlied)", "Johannes Brahms", 75 BPM, key "Eb", with lyrics: true
+song: "Canção de Ninar (Wiegenlied)", "Johannes Brahms", 75 BPM, key "Eb", time signature "3/4"
+duration: 86400 ms
+lyrics: true, at 4400 ms
+# chords

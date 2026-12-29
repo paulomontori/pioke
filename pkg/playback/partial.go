@@ -6,9 +6,9 @@ import (
 	"pioke/pkg/model"
 )
 
-// Until retorna a parte de s que já tinha sido cantada no instante ms, para avaliar uma música
-// interrompida: a nota que estava no meio e as seguintes ficam de fora. ms <= 0 significa a música
-// inteira. Não altera s.
+// Until returns the part of s that had already been sung at the moment ms, to score an interrupted
+// song: the note that was halfway through and the following ones are left out. ms <= 0 means the
+// whole song. It does not change s.
 func Until(s *model.Karaoke, ms int64) *model.Karaoke {
 	if ms <= 0 {
 		return s
@@ -18,8 +18,8 @@ func Until(s *model.Karaoke, ms int64) *model.Karaoke {
 	return &out
 }
 
-// stoppedBeforeSinging informa se a música foi interrompida antes de passar a primeira nota da melodia,
-// quando não há o que avaliar.
+// stoppedBeforeSinging tells whether the song was interrupted before the first note of the melody
+// went by, when there is nothing to score.
 func stoppedBeforeSinging(s *model.Karaoke, stoppedAtMS int64) bool {
 	return len(Until(s, stoppedAtMS).Melody) == 0 && len(s.Melody) > 0
 }

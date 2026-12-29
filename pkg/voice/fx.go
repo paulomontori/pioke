@@ -2,12 +2,12 @@ package voice
 
 import "math"
 
-// biquad é um filtro de segunda ordem.
+// biquad is a second-order filter.
 type biquad struct{ b0, b1, b2, a1, a2, z1, z2 float64 }
 
 func (f *biquad) next(x float64) float64 {
 	y := f.b0*x + f.z1
-	f.z1 = f.b1*x - f.a1*y + f.z2 + 1e-20 // o resto evita números minúsculos, que são lentos
+	f.z1 = f.b1*x - f.a1*y + f.z2 + 1e-20 // the rest avoids tiny numbers, which are slow
 	f.z2 = f.b2*x - f.a2*y
 	return y
 }
@@ -19,7 +19,7 @@ func highPass(rate, hz float64) biquad {
 	return biquad{b0: (1 + cos) / 2 / a0, b1: -(1 + cos) / a0, b2: (1 + cos) / 2 / a0, a1: -2 * cos / a0, a2: (1 - alpha) / a0}
 }
 
-// peak reforça ou corta, em db, as frequências em torno de hz.
+// peak boosts or cuts, in db, the frequencies around hz.
 func peak(rate, hz, q, db float64) biquad {
 	a := math.Pow(10, db/40)
 	sin, cos := math.Sincos(2 * math.Pi * hz / rate)
@@ -42,19 +42,20 @@ func highShelf(rate, hz, db float64) biquad {
 	}
 }
 
-// leveler deixa o volume da voz parecido entre quem canta alto e baixo, e cala o microfone parado.
+// leveler keeps the voice volume similar between those who sing loudly and softly, and silences an
+// idle microphone.
 type leveler struct {
 	attack, release float64
-	slow            float64 // do ganho: devagar, para acompanhar a pessoa e não cada sílaba, o que realçaria os "s"
-	env             float64 // volume recente
+	slow            float64 // of the gain: slowly, to follow the person and not each syllable, which would bring out the "s" sounds
+	env             float64 // recent volume
 	hold, holdLen   int
 	gate, gain      float64
 }
 
 const (
 	targetLevel = 0.16  // -16 dB
-	gateOpen    = 0.006 // -44 dB; abaixo de metade disso, depois de um tempo, silêncio
-	maxBoost    = 2.5   // +8 dB: mais que isso traz a microfonia
+	gateOpen    = 0.006 // -44 dB; below half of that, after a while, silence
+	maxBoost    = 2.5   // +8 dB: more than that brings feedback
 	minBoost    = 0.35
 )
 
@@ -79,7 +80,7 @@ func (l *leveler) next(x float64) float64 {
 	open := 0.0
 	if l.hold > 0 {
 		open = 1
-		// Metade da diferença: a pessoa ainda pode cantar mais forte ou mais fraco.
+		// Half of the difference: the person can still sing louder or softer.
 		want := min(max(math.Sqrt(targetLevel/max(l.env, 1e-4)), minBoost), maxBoost)
 		l.gain += (want - l.gain) * l.slow
 	}
@@ -91,7 +92,7 @@ func (l *leveler) next(x float64) float64 {
 	return x * l.gain * l.gate
 }
 
-// chorus soma duas cópias da voz com um atraso que balança, uma de cada lado.
+// chorus adds two copies of the voice with a swaying delay, one on each side.
 type chorus struct {
 	buf    []float64
 	pos    int
@@ -104,7 +105,7 @@ type chorus struct {
 
 func newChorus(rate float64) *chorus {
 	return &chorus{
-		tone:   highPass(rate, 250), // sem graves, que se cancelariam com os da voz
+		tone:   highPass(rate, 250), // without low frequencies, which would cancel out with those of the voice
 		buf:    make([]float64, 1<<13),
 		step:   [2]float64{2 * math.Pi * 0.7 / rate, 2 * math.Pi * 1.1 / rate},
 		phase:  [2]float64{0, 2},
@@ -127,8 +128,8 @@ func (c *chorus) next(x float64) (l, r float64) {
 	return out[0], out[1]
 }
 
-// reverb é uma sala: alguns filtros passa-tudo espalham o som, e oito atrasos que se alimentam uns aos outros
-// fazem a cauda. Os atrasos balançam de leve, para a sala não ter uma nota própria, que soaria metálica.
+// reverb is a room: a few all-pass filters spread the sound, and eight delays that feed one another make
+// the tail. The delays sway slightly, so that the room has no note of its own, which would sound metallic.
 type reverb struct {
 	pre             delayLine
 	preDelay        float64
@@ -159,7 +160,7 @@ func (d *delayLine) write(x float64) {
 	d.pos++
 }
 
-// read retorna o que foi escrito delay amostras atrás.
+// read returns what was written delay samples ago.
 func (d *delayLine) read(delay float64) float64 {
 	return hermite(d.buf, len(d.buf)-1, float64(d.pos-1)-delay)
 }
@@ -183,7 +184,7 @@ func (a *allpass) next(x float64) float64 {
 func newReverb(rate float64) *reverb {
 	const (
 		preMS   = 25
-		decayMS = 1500 // até cair 60 dB
+		decayMS = 1500 // until it falls by 60 dB
 	)
 	r := &reverb{
 		pre: newDelayLine(int(preMS*rate/1000) + 1), preDelay: preMS * rate / 1000,
@@ -227,8 +228,8 @@ func (r *reverb) next(x float64) (left, right float64) {
 	return 0.4 * (out[0] - out[2] + out[4] - out[6]), 0.4 * (out[1] - out[3] + out[5] - out[7])
 }
 
-// limiter segura os picos abaixando o volume por um instante, em vez de achatar a onda, o que faria a voz
-// alta soar rasgada.
+// limiter holds the peaks by lowering the volume for an instant, instead of flattening the wave, which
+// would make a loud voice sound harsh.
 type limiter struct {
 	reach, release float64
 	peak           float64
@@ -241,7 +242,7 @@ func newLimiter(rate float64) limiter {
 	return limiter{reach: 1 - math.Exp(-1/(0.0007*rate)), release: math.Exp(-1 / (0.15 * rate)), gain: 1}
 }
 
-// next retorna o ganho para as amostras l e r, uma de cada lado.
+// next returns the gain for the samples l and r, one from each side.
 func (m *limiter) next(l, r float64) float64 {
 	m.peak = max(math.Abs(l), math.Abs(r), m.peak*m.release)
 	m.gain += (min(1, ceiling/max(m.peak, 1e-6)) - m.gain) * m.reach

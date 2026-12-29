@@ -1,5 +1,5 @@
-// Package lyrics organiza a letra de uma música para as telas: trechos com seus tempos, quebrados em
-// linhas que cabem na largura disponível.
+// Package lyrics arranges a song's lyrics for the screens: pieces with their times, broken into
+// lines that fit the available width.
 package lyrics
 
 import (
@@ -10,17 +10,17 @@ import (
 	"pioke/pkg/model"
 )
 
-// Span é um trecho de letra (uma sílaba, ou um texto maior quando a música não tem sílabas marcadas) ou
-// um marcador como "[INTRO]", com o intervalo em que é cantado.
+// Span is a piece of the lyrics (a syllable, or a longer text when the song has no marked
+// syllables) or a marker such as "[INTRO]", with the interval in which it is sung.
 type Span struct {
 	Text    string
 	StartMS int64
 	EndMS   int64
-	Break   model.Break // quebra pedida pela música antes deste trecho
+	Break   model.Break // break asked for by the song before this piece
 }
 
-// Spans junta letra e marcadores em ordem. O espaço entre palavras é sempre o que já vem no texto; só um
-// marcador ganha um espaço depois, para não colar no trecho seguinte.
+// Spans joins lyrics and markers in order. The space between words is always the one already in the
+// text; only a marker gets a space after it, so as not to stick to the next piece.
 func Spans(k *model.Karaoke) []Span {
 	if k == nil {
 		return nil
@@ -36,10 +36,10 @@ func Spans(k *model.Karaoke) []Span {
 	return spans
 }
 
-// Wrap agrupa spans em linhas de exibição, respeitando as quebras da música e nunca quebrando um span no meio, de modo
-// que a largura de cada linha (segundo measure, a largura em pixels de um texto na fonte usada em
-// tela) não ultrapasse maxWidth. measure é injetado em vez de medido diretamente com Ebiten pra
-// essa função poder ser testada sem um contexto gráfico.
+// Wrap groups spans into display lines, respecting the song's breaks and never breaking in the
+// middle of a span, so that the width of each line (according to measure, the width in pixels of a
+// text in the on-screen font) does not exceed maxWidth. measure is injected instead of measured
+// directly with Ebiten so that this function can be tested without a graphics context.
 func Wrap(spans []Span, maxWidth float64, measure func(string) float64) [][]Span {
 	if len(spans) == 0 {
 		return nil
@@ -74,9 +74,9 @@ func Wrap(spans []Span, maxWidth float64, measure func(string) float64) [][]Span
 	return lines
 }
 
-// Active retorna o índice do último span cujo StartMS <= posMS, ou 0 se a música ainda
-// não chegou no primeiro span (ou não houver spans). spans deve estar em ordem cronológica, o que
-// Spans já garante (segue a ordem da timeline).
+// Active returns the index of the last span whose StartMS <= posMS, or 0 if the song has not
+// reached the first span yet (or there are no spans). spans must be in chronological order, which
+// Spans already guarantees.
 func Active(spans []Span, posMS int64) int {
 	idx := 0
 	for i, sp := range spans {
@@ -89,8 +89,8 @@ func Active(spans []Span, posMS int64) int {
 	return idx
 }
 
-// LineOf retorna em qual linha (índice em lines) o span de índice spanIdx (no fluxo
-// original passado a Wrap) caiu.
+// LineOf returns which line (index in lines) the span with index spanIdx (in the original sequence
+// given to Wrap) fell in.
 func LineOf(lines [][]Span, spanIdx int) int {
 	count := 0
 	for i, line := range lines {
@@ -105,7 +105,7 @@ func LineOf(lines [][]Span, spanIdx int) int {
 	return len(lines) - 1
 }
 
-// Text junta os textos de uma linha.
+// Text joins the texts of a line.
 func Text(line []Span) string {
 	var b strings.Builder
 	for _, sp := range line {

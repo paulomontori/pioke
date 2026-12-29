@@ -2,14 +2,15 @@ package audio
 
 import (
 	"bytes"
-	"fmt"
 	"sync"
 
 	"github.com/gen2brain/malgo"
+
+	"pioke/pkg/i18n"
 )
 
-// MicRecorder captura áudio do microfone padrão em PCM mono 16-bit, acumulando em memória a
-// partir do instante em que NewMicRecorder retorna, até Stop ser chamado.
+// MicRecorder captures audio from the default microphone as 16-bit mono PCM, accumulating it in
+// memory from the moment NewMicRecorder returns until Stop is called.
 type MicRecorder struct {
 	sampleRate int
 
@@ -21,11 +22,11 @@ type MicRecorder struct {
 	paused bool
 }
 
-// NewMicRecorder inicializa o dispositivo de captura padrão do sistema e já começa a gravar.
+// NewMicRecorder initializes the system's default capture device and starts recording right away.
 func NewMicRecorder(sampleRate int) (*MicRecorder, error) {
 	ctx, err := malgo.InitContext(nil, malgo.ContextConfig{}, func(string) {})
 	if err != nil {
-		return nil, fmt.Errorf("erro ao inicializar contexto de áudio: %w", err)
+		return nil, i18n.Errorf("error initializing the audio context: %w", err)
 	}
 
 	r := &MicRecorder{ctx: ctx, sampleRate: sampleRate}
@@ -49,29 +50,29 @@ func NewMicRecorder(sampleRate int) (*MicRecorder, error) {
 	if err != nil {
 		_ = ctx.Uninit()
 		ctx.Free()
-		return nil, fmt.Errorf("erro ao inicializar dispositivo de captura (microfone): %w", err)
+		return nil, i18n.Errorf("error initializing the capture device (microphone): %w", err)
 	}
 
 	if err := device.Start(); err != nil {
 		device.Uninit()
 		_ = ctx.Uninit()
 		ctx.Free()
-		return nil, fmt.Errorf("erro ao iniciar captura de microfone: %w", err)
+		return nil, i18n.Errorf("error starting the microphone capture: %w", err)
 	}
 
 	r.device = device
 	return r, nil
 }
 
-// SetPaused suspende ou retoma a gravação. O que o microfone captar durante a pausa é descartado,
-// para a gravação continuar alinhada com a música.
+// SetPaused suspends or resumes the recording. What the microphone picks up during the pause is
+// discarded, so that the recording stays aligned with the song.
 func (r *MicRecorder) SetPaused(paused bool) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.paused = paused
 }
 
-// PositionMS retorna quantos milissegundos já foram gravados.
+// PositionMS returns how many milliseconds have been recorded.
 func (r *MicRecorder) PositionMS() int64 {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -79,7 +80,7 @@ func (r *MicRecorder) PositionMS() int64 {
 	return int64(r.buf.Len()/bytesPerSample) * 1000 / int64(r.sampleRate)
 }
 
-// Latest retorna uma cópia das últimas n amostras gravadas, ou menos se ainda não há tantas.
+// Latest returns a copy of the last n samples recorded, or fewer if there are not that many yet.
 func (r *MicRecorder) Latest(n int) []byte {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -89,7 +90,7 @@ func (r *MicRecorder) Latest(n int) []byte {
 	return bytes.Clone(data[max(len(data)-n*bytesPerSample, 0):])
 }
 
-// Stop encerra a captura e libera o dispositivo, retornando o PCM mono 16-bit gravado até aqui.
+// Stop ends the capture and releases the device, returning the 16-bit mono PCM recorded so far.
 func (r *MicRecorder) Stop() []byte {
 	if r.device != nil {
 		r.device.Uninit()

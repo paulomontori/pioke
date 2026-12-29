@@ -21,24 +21,24 @@ func TestNeedsLeadIn(t *testing.T) {
 		song *model.Karaoke
 		want bool
 	}{
-		"letra no começo":       {sung(0), true},
-		"introdução curta":      {sung(2900), true},
-		"introdução suficiente": {sung(3000), false},
-		"letra sem sílabas":     {parser.FromSong(&songfile.Song{Timeline: []songfile.TimelineEvent{{Lyric: "la"}}}), true},
-		"sem letra":             {parser.FromSong(&songfile.Song{Timeline: []songfile.TimelineEvent{{DurationMS: 100, Syllables: []songfile.Syllable{{Pitch: "C4", DurationMS: 100}}}}}), false},
+		"lyrics at the start":      {sung(0), true},
+		"short introduction":       {sung(2900), true},
+		"long enough introduction": {sung(3000), false},
+		"lyrics without syllables": {parser.FromSong(&songfile.Song{Timeline: []songfile.TimelineEvent{{Lyric: "la"}}}), true},
+		"no lyrics":                {parser.FromSong(&songfile.Song{Timeline: []songfile.TimelineEvent{{DurationMS: 100, Syllables: []songfile.Syllable{{Pitch: "C4", DurationMS: 100}}}}}), false},
 	} {
 		if got := needsLeadIn(tc.song); got != tc.want {
 			t.Errorf("%s: %v", name, got)
 		}
 	}
-	// Tocada mais devagar, a mesma introdução pode bastar.
+	// Played slower, the same introduction may be enough.
 	if needsLeadIn(Options{Speed: 50}.Arrange(sung(2000))) {
-		t.Error("a introdução de 2s dura 4s na metade da velocidade")
+		t.Error("the 2s introduction lasts 4s at half speed")
 	}
 }
 
 func leadInSong() *model.Karaoke {
-	return parser.FromSong(&songfile.Song{Title: "Direta", Timeline: []songfile.TimelineEvent{{DurationMS: 20000, Lyric: "la", Syllables: []songfile.Syllable{{Text: "la", DurationMS: 500, Pitch: "C4"}}}}})
+	return parser.FromSong(&songfile.Song{Title: "Straight in", Timeline: []songfile.TimelineEvent{{DurationMS: 20000, Lyric: "la", Syllables: []songfile.Syllable{{Text: "la", DurationMS: 500, Pitch: "C4"}}}}})
 }
 
 func TestLeadInCountsBeforeTheSong(t *testing.T) {
@@ -52,13 +52,13 @@ func TestLeadInCountsBeforeTheSong(t *testing.T) {
 		time.Sleep(countdownStep / 2)
 		got := renderer.lastEvent()
 		if got.Countdown != want || got.Position != 0 || got.Song == nil || got.Song != s {
-			t.Errorf("contagem %d: %+v", want, got)
+			t.Errorf("countdown %d: %+v", want, got)
 		}
 		time.Sleep(countdownStep / 2)
 	}
 	time.Sleep(2 * countdownStep)
 	if got := renderer.lastEvent(); got.Paused || got.Countdown != 0 || got.Position <= 0 || got.Position > 1000 {
-		t.Errorf("a música deveria ter começado do início: %+v", got)
+		t.Errorf("the song should have started from the beginning: %+v", got)
 	}
 }
 
@@ -68,7 +68,7 @@ func TestStopAndPauseDuringLeadIn(t *testing.T) {
 	session := Start(leadInSong(), &fakeRenderer{}, synth.NewStream(nil), opts)
 	session.Stop()
 	if session.HasSinging() || session.eng.State() != model.STOPPED {
-		t.Error("parada na contagem, nada foi cantado")
+		t.Error("stopped during the countdown, nothing was sung")
 	}
 
 	renderer := &fakeRenderer{}
@@ -77,11 +77,11 @@ func TestStopAndPauseDuringLeadIn(t *testing.T) {
 	session.TogglePause()
 	time.Sleep(5 * countdownStep)
 	if got := renderer.lastEvent(); !got.Paused || got.Countdown != 0 || got.Position != 0 {
-		t.Errorf("Espaço deveria segurar a contagem: %+v", got)
+		t.Errorf("Space should hold the countdown: %+v", got)
 	}
 	session.TogglePause()
 	time.Sleep((resumeCountdown + 2) * countdownStep)
 	if got := renderer.lastEvent(); got.Paused || got.Position <= 0 {
-		t.Errorf("Espaço de novo deveria começar a música: %+v", got)
+		t.Errorf("Space again should start the song: %+v", got)
 	}
 }

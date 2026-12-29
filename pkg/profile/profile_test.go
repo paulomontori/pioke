@@ -10,7 +10,7 @@ func TestSaveAndLoad(t *testing.T) {
 	path := filepath.Join(t.TempDir(), FileName)
 	p, err := Load(path)
 	if err != nil || p.Preferences != nil {
-		t.Fatalf("sem arquivo, deveria começar vazio: %+v, %v", p, err)
+		t.Fatalf("without a file, it should start empty: %+v, %v", p, err)
 	}
 	p.Preferences = &Preferences{Timbre: "karplus", Level: "hard", Volume: 40}
 	for _, tc := range []struct {
@@ -19,42 +19,42 @@ func TestSaveAndLoad(t *testing.T) {
 		record      bool
 	}{{"songs/a.mxl", "easy", 70, true}, {"songs/a.mxl", "easy", 70, false}, {"songs/a.mxl", "easy", 81, true}, {"songs/a.mxl", "hard", 20, true}} {
 		if got := p.Submit(tc.song, tc.level, tc.score); got != tc.record {
-			t.Errorf("%+v: recorde = %v", tc, got)
+			t.Errorf("%+v: record = %v", tc, got)
 		}
 	}
-	for range 2 { // a segunda gravação troca o arquivo existente
+	for range 2 { // the second save replaces the existing file
 		if err := p.Save(); err != nil {
 			t.Fatal(err)
 		}
 	}
 	got, err := Load(path)
 	if err != nil || *got.Preferences != *p.Preferences {
-		t.Fatalf("lido %+v, %v", got, err)
+		t.Fatalf("read %+v, %v", got, err)
 	}
-	if best, ok := got.Best("outra/pasta/a.mxl", "easy"); !ok || best != 81 {
-		t.Errorf("recorde lido = %d, %v", best, ok)
+	if best, ok := got.Best("other/folder/a.mxl", "easy"); !ok || best != 81 {
+		t.Errorf("record read = %d, %v", best, ok)
 	}
 	if _, ok := got.Best("b.mxl", "easy"); ok {
-		t.Error("música nunca cantada não tem recorde")
+		t.Error("a song never sung has no record")
 	}
 	if files, _ := os.ReadDir(filepath.Dir(path)); len(files) != 1 {
-		t.Errorf("sobrou arquivo temporário: %v", files)
+		t.Errorf("a temporary file was left behind: %v", files)
 	}
 }
 
 func TestUnreadableFileIsKept(t *testing.T) {
 	path := filepath.Join(t.TempDir(), FileName)
-	if err := os.WriteFile(path, []byte("{quebrado"), 0o600); err != nil {
+	if err := os.WriteFile(path, []byte("{broken"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	p, err := Load(path)
 	if err == nil || p == nil {
-		t.Fatalf("esperava erro e um perfil utilizável, obtido %v, %v", p, err)
+		t.Fatalf("expected an error and a usable profile, got %v, %v", p, err)
 	}
 	if err := p.Save(); err != nil {
 		t.Fatal(err)
 	}
-	if data, _ := os.ReadFile(path + ".ilegivel"); string(data) != "{quebrado" {
-		t.Errorf("o arquivo original se perdeu: %q", data)
+	if data, _ := os.ReadFile(path + ".unreadable"); string(data) != "{broken" {
+		t.Errorf("the original file was lost: %q", data)
 	}
 }

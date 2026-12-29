@@ -8,21 +8,22 @@ import (
 	"pioke/pkg/voice"
 )
 
-// Precisa de um microfone e uma saída de som, então só roda quando pedido (PIOKE_TEST_MONITOR=segundos).
+// It needs a microphone and a sound output, so it only runs on request
+// (PIOKE_TEST_MONITOR=seconds).
 func TestMonitor(t *testing.T) {
 	d, err := time.ParseDuration(os.Getenv("PIOKE_TEST_MONITOR"))
 	if err != nil {
-		t.Skip("defina PIOKE_TEST_MONITOR, ex: 3s")
+		t.Skip("set PIOKE_TEST_MONITOR, e.g. 3s")
 	}
 	controls := voice.NewControls()
 	controls.SetEffect(voice.Autotune)
 	controls.SetTarget(voice.Target{Notes: []int{60}})
-	t.Logf("saídas: %q", Outputs())
+	t.Logf("outputs: %q", Outputs())
 	m, err := StartMonitor(controls, os.Getenv("PIOKE_TEST_OUTPUT"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Logf("frequência: %d", m.device.SampleRate())
+	t.Logf("sample rate: %d", m.device.SampleRate())
 	time.Sleep(d)
 	m.Stop()
 }

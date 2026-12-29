@@ -13,7 +13,7 @@ import (
 
 const testSampleRate = 44100
 
-// genSine gera durationMS de senoide pura em freqHz, amostras float64 normalizadas em [-1,1].
+// genSine generates durationMS of a pure sine wave at freqHz, float64 samples normalized to [-1,1].
 func genSine(freqHz float64, durationMS int, sampleRate int) []float64 {
 	n := durationMS * sampleRate / 1000
 	out := make([]float64, n)
@@ -47,13 +47,13 @@ func TestDetectPitchYIN_KnownFrequency(t *testing.T) {
 	result := detectPitchYIN(samples[:2*maxTau], testSampleRate, cfg.MinFreqHz, cfg.MaxFreqHz, cfg.YINThreshold)
 
 	if !result.OK {
-		t.Fatalf("esperava detecção bem-sucedida para senoide de %.0fHz", freq)
+		t.Fatalf("want a successful detection for a %.0fHz sine wave", freq)
 	}
 	if math.Abs(result.FreqHz-freq) > 1.0 {
-		t.Errorf("frequência detectada = %.2fHz, esperado ~%.2fHz", result.FreqHz, freq)
+		t.Errorf("detected frequency = %.2fHz, want ~%.2fHz", result.FreqHz, freq)
 	}
 	if result.Confidence < 0.9 {
-		t.Errorf("confiança = %.2f, esperado alta confiança para senoide pura", result.Confidence)
+		t.Errorf("confidence = %.2f, want high confidence for a pure sine wave", result.Confidence)
 	}
 }
 
@@ -62,20 +62,20 @@ func TestAnalyzePCM_SilenceIsUnvoiced(t *testing.T) {
 	frames := AnalyzePCM(genSilence(500, testSampleRate), cfg)
 
 	if len(frames) == 0 {
-		t.Fatal("esperava frames retornados para 500ms de silêncio")
+		t.Fatal("want frames returned for 500ms of silence")
 	}
 	for _, f := range frames {
 		if f.Voiced {
-			t.Errorf("frame em t=%dms marcado como vozeado durante silêncio", f.TimeMS)
+			t.Errorf("frame at t=%dms marked as voiced during silence", f.TimeMS)
 		}
 	}
 }
 
-// buildTestSong monta uma música de duas notas (A3=220Hz, D4=293.66Hz) de 400ms cada, começando
-// em t=0 e t=400ms — o suficiente pra exercitar a extração de referência e o scoring nota-a-nota.
+// buildTestSong builds a song of two notes (A3=220Hz, D4=293.66Hz) of 400ms each, starting at t=0
+// and t=400ms: enough to exercise the reference extraction and the note-by-note scoring.
 func buildTestSong() *model.Karaoke {
 	return parser.FromSong(&songfile.Song{
-		Title: "Teste",
+		Title: "Test",
 		Timeline: []songfile.TimelineEvent{
 			{
 				TimeMS: 0,
@@ -91,22 +91,22 @@ func buildTestSong() *model.Karaoke {
 func TestExtractReferenceNotes(t *testing.T) {
 	notes := ExtractReferenceNotes(buildTestSong())
 	if len(notes) != 2 {
-		t.Fatalf("esperava 2 notas de referência, obteve %d", len(notes))
+		t.Fatalf("want 2 reference notes, got %d", len(notes))
 	}
 	if notes[0].StartMS != 0 || notes[0].DurationMS != 400 || notes[0].Pitch != "A3" {
-		t.Errorf("nota 0 = %+v, inesperada", notes[0])
+		t.Errorf("unexpected note 0 = %+v", notes[0])
 	}
 	if notes[1].StartMS != 400 || notes[1].DurationMS != 400 || notes[1].Pitch != "D4" {
-		t.Errorf("nota 1 = %+v, inesperada", notes[1])
+		t.Errorf("unexpected note 1 = %+v", notes[1])
 	}
 	if math.Abs(notes[0].FreqHz-220.0) > 0.5 {
-		t.Errorf("FreqHz da nota 0 = %.2f, esperado ~220Hz (A3)", notes[0].FreqHz)
+		t.Errorf("FreqHz of note 0 = %.2f, want ~220Hz (A3)", notes[0].FreqHz)
 	}
 }
 
-// buildRecording sintetiza uma "gravação" cantando cada nota de referência na frequência dada por
-// sungFreqOf (permite simular afinação perfeita, desafinada, ou silêncio por nota), com o onset
-// exatamente no tempo esperado.
+// buildRecording synthesizes a "recording" that sings each reference note at the frequency given by
+// sungFreqOf (which can simulate perfect pitch, singing off key, or silence per note), with the
+// onset exactly at the expected time.
 func buildRecording(notes []ReferenceNote, sungFreqOf func(i int) float64) []byte {
 	var samples []float64
 	var cursorMS int64
@@ -134,17 +134,17 @@ func TestScore_PerfectPitch(t *testing.T) {
 	result := Score(song, pcm, testSampleRate, 0, PresetMedium, nil)
 
 	if result.FinalScore < 90 {
-		t.Errorf("FinalScore = %.1f, esperado >= 90 para canto afinado e no tempo", result.FinalScore)
+		t.Errorf("FinalScore = %.1f, want >= 90 for singing in tune and on time", result.FinalScore)
 	}
 	if result.CoverageScore != 100 {
-		t.Errorf("CoverageScore = %.1f, esperado 100", result.CoverageScore)
+		t.Errorf("CoverageScore = %.1f, want 100", result.CoverageScore)
 	}
 	for _, nb := range result.Notes {
 		if !nb.Covered {
-			t.Errorf("nota %q não coberta, esperado cobertura total", nb.Pitch)
+			t.Errorf("note %q not covered, want full coverage", nb.Pitch)
 		}
 		if nb.PitchScore < 90 {
-			t.Errorf("nota %q PitchScore = %.1f, esperado alto", nb.Pitch, nb.PitchScore)
+			t.Errorf("note %q PitchScore = %.1f, want high", nb.Pitch, nb.PitchScore)
 		}
 	}
 }
@@ -152,35 +152,36 @@ func TestScore_PerfectPitch(t *testing.T) {
 func TestScore_OffKeyLowersScore(t *testing.T) {
 	song := buildTestSong()
 	notes := ExtractReferenceNotes(song)
-	// canta um tom inteiro (200 cents) acima do alvo em toda nota — bem além do limiar even do easy.
+	// sings a whole tone (200 cents) above the target on every note, well beyond the threshold even
+	// for easy.
 	pcm := buildRecording(notes, func(i int) float64 { return notes[i].FreqHz * math.Pow(2, 200.0/1200.0) })
 
 	result := Score(song, pcm, testSampleRate, 0, PresetHard, nil)
 
 	if result.PitchScore > easeWarmup(0)+0.1 {
-		t.Errorf("PitchScore = %.1f, esperado baixo para desvio de 200 cents no nível hard", result.PitchScore)
+		t.Errorf("PitchScore = %.1f, want low for a 200 cent deviation at the hard level", result.PitchScore)
 	}
 }
 
 func TestScore_SilenceGivesZeroCoverage(t *testing.T) {
 	song := buildTestSong()
 	notes := ExtractReferenceNotes(song)
-	pcm := buildRecording(notes, func(i int) float64 { return -1 }) // silêncio nas duas notas
+	pcm := buildRecording(notes, func(i int) float64 { return -1 }) // silence on both notes
 
 	result := Score(song, pcm, testSampleRate, 0, PresetEasy, nil)
 
 	if result.CoverageScore != 0 {
-		t.Errorf("CoverageScore = %.1f, esperado 0 para gravação silenciosa", result.CoverageScore)
+		t.Errorf("CoverageScore = %.1f, want 0 for a silent recording", result.CoverageScore)
 	}
 	if result.FinalScore != 0 {
-		t.Errorf("FinalScore = %.1f, esperado 0 quando nenhuma nota foi coberta", result.FinalScore)
+		t.Errorf("FinalScore = %.1f, want 0 when no note was covered", result.FinalScore)
 	}
 }
 
 func TestScore_OctaveErrorModes(t *testing.T) {
 	song := buildTestSong()
 	notes := ExtractReferenceNotes(song)
-	// canta uma oitava acima em toda nota.
+	// sings an octave above on every note.
 	pcm := buildRecording(notes, func(i int) float64 { return notes[i].FreqHz * 2 })
 
 	pitchWith := func(mode OctaveErrorMode) float64 {
@@ -190,20 +191,21 @@ func TestScore_OctaveErrorModes(t *testing.T) {
 	}
 	ignored, penalized, strict := pitchWith(OctaveIgnore), pitchWith(OctavePenalize), pitchWith(OctaveStrict)
 	if ignored < 90 {
-		t.Errorf("oitava ignorada: PitchScore = %.1f, esperado alto", ignored)
+		t.Errorf("octave ignored: PitchScore = %.1f, want high", ignored)
 	}
-	// A música de teste cabe inteira no começo mais tolerante, onde errar tudo vale 20, não 0.
+	// The test song fits entirely in the more forgiving start, where getting everything wrong is
+	// worth 20, not 0.
 	if strict > easeWarmup(0)+0.1 {
-		t.Errorf("oitava não corrigida: PitchScore = %.1f, esperado baixo", strict)
+		t.Errorf("octave not corrected: PitchScore = %.1f, want low", strict)
 	}
 	if penalized <= strict || penalized >= ignored {
-		t.Errorf("penalidade parcial: PitchScore = %.1f, esperado entre %.1f e %.1f", penalized, strict, ignored)
+		t.Errorf("partial penalty: PitchScore = %.1f, want between %.1f and %.1f", penalized, strict, ignored)
 	}
 
-	// Cada voz canta na sua oitava: nenhum nível desconta por isso.
+	// Each voice sings in its own octave: no level takes points off for that.
 	for _, preset := range []ScoringPreset{PresetEasy, PresetMedium, PresetHard} {
 		if got := Score(song, pcm, testSampleRate, 0, preset, nil).PitchScore; got < 90 {
-			t.Errorf("%s: cantar uma oitava acima tirou %.1f de afinação", preset.Name, got)
+			t.Errorf("%s: singing an octave above got %.1f in pitch", preset.Name, got)
 		}
 	}
 }
@@ -213,8 +215,8 @@ func TestScore_PlaybackOffsetAlignsTimeline(t *testing.T) {
 	notes := ExtractReferenceNotes(song)
 	const offsetMS = 1200
 
-	// simula gravação que começou 1200ms antes da reprodução: silêncio de offsetMS, depois a
-	// música cantada afinada.
+	// simulates a recording that started 1200ms before the playback: offsetMS of silence, then the
+	// song sung in tune.
 	var samples []float64
 	samples = append(samples, genSilence(offsetMS, testSampleRate)...)
 	rec := buildRecording(notes, func(i int) float64 { return notes[i].FreqHz })
@@ -223,25 +225,26 @@ func TestScore_PlaybackOffsetAlignsTimeline(t *testing.T) {
 
 	result := Score(song, pcm, testSampleRate, offsetMS, PresetMedium, nil)
 	if result.CoverageScore != 100 {
-		t.Errorf("CoverageScore = %.1f, esperado 100 quando o offset é aplicado corretamente", result.CoverageScore)
+		t.Errorf("CoverageScore = %.1f, want 100 when the offset is applied correctly", result.CoverageScore)
 	}
 	if result.FinalScore < 85 {
-		t.Errorf("FinalScore = %.1f, esperado alto quando a timeline é alinhada pelo playback_offset_ms", result.FinalScore)
+		t.Errorf("FinalScore = %.1f, want high when the timeline is aligned by playback_offset_ms", result.FinalScore)
 	}
 }
 
 func TestPresetByName(t *testing.T) {
 	for _, name := range []string{"easy", "medium", "hard", "HARD"} {
 		if _, err := PresetByName(name); err != nil {
-			t.Errorf("PresetByName(%q) retornou erro inesperado: %v", name, err)
+			t.Errorf("PresetByName(%q) returned an unexpected error: %v", name, err)
 		}
 	}
-	if _, err := PresetByName("impossivel"); err == nil {
-		t.Error("PresetByName com nome inválido deveria retornar erro")
+	if _, err := PresetByName("impossible"); err == nil {
+		t.Error("PresetByName with an invalid name should return an error")
 	}
 }
 
-// O timbre Karplus-Strong precisa soar afinado: mede com o YIN a frequência real de cada nota.
+// The Karplus-Strong timbre has to sound in tune: measure the actual frequency of each note with
+// YIN.
 func TestKarplusIsInTune(t *testing.T) {
 	cfg := DefaultAnalysisConfig(testSampleRate)
 	cfg.MaxFreqHz = 1500
@@ -258,21 +261,22 @@ func TestKarplusIsInTune(t *testing.T) {
 		var cents []float64
 		for _, f := range AnalyzePCM(mono[testSampleRate/10:], cfg) {
 			if f.Voiced {
-				// A corda parte de ruído aleatório: às vezes a fundamental sai fraca e o YIN lê a
-				// nota uma oitava acima. Aqui só interessa a afinação, então desconta oitavas.
+				// The string starts from random noise: sometimes the fundamental comes out weak and
+				// YIN reads the note an octave above. Only the tuning matters here, so octaves are
+				// discounted.
 				c := 1200 * math.Log2(f.FreqHz/freq)
 				cents = append(cents, c-1200*math.Round(c/1200))
 			}
 		}
 		if len(cents) == 0 {
-			t.Errorf("%s: nenhum frame vozeado", note)
+			t.Errorf("%s: no voiced frames", note)
 			continue
 		}
 		slices.Sort(cents)
 		median := cents[len(cents)/2]
 		t.Logf("%s: %+.1f cents", note, median)
 		if math.Abs(median) > 6 {
-			t.Errorf("%s desafinada em %+.1f cents", note, median)
+			t.Errorf("%s off key by %+.1f cents", note, median)
 		}
 	}
 }

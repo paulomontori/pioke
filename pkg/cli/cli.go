@@ -1,5 +1,5 @@
-// Package cli implementa a linha de comando do PioKe, compartilhada pelos dois pontos de entrada
-// (main.go na raiz e cmd/pioke-cli).
+// Package cli implements the PioKe command line, shared by the two entry points (main.go at the
+// root and cmd/pioke-cli).
 package cli
 
 import (
@@ -12,6 +12,7 @@ import (
 
 	"pioke/pkg/audio"
 	"pioke/pkg/cliflags"
+	"pioke/pkg/i18n"
 	"pioke/pkg/playback"
 	"pioke/pkg/scoring"
 	"pioke/pkg/song"
@@ -29,10 +30,12 @@ const (
 	uiGUI = "gui"
 )
 
-// Main executa o PioKe com os argumentos informados (sem o nome do programa) e retorna o código de
-// saída do processo.
+// Main runs PioKe with the given arguments (without the program name) and returns the process exit
+// code.
 func Main(args []string) int {
-	// O subcomando "score" tem suas próprias flags e não passa pelo fluxo de reprodução.
+	i18n.Set(language(args))
+
+	// The "score" subcommand has its own flags and does not go through the playback flow.
 	if len(args) > 0 && args[0] == "score" {
 		runScore(args[1:])
 		return 0
@@ -58,7 +61,7 @@ func Main(args []string) int {
 	return 0
 }
 
-// playConfig é o resultado da leitura da linha de comando de reprodução.
+// playConfig is the result of reading the playback command line.
 type playConfig struct {
 	ui         string
 	outputFile string
@@ -69,24 +72,31 @@ type playConfig struct {
 func parsePlayArgs(args []string, output io.Writer) (playConfig, error) {
 	fs := flag.NewFlagSet("pioke", flag.ContinueOnError)
 	fs.SetOutput(output)
-	out := fs.String("out", "", "Em vez de tocar, salva a música neste arquivo, em MP3 ou WAV conforme a extensão (ex: musica.mp3)")
-	timbreName := fs.String("timbre", "", "Timbre: real (padrão, instrumentos gravados), additive (sintetizador, mais leve) ou karplus (corda dedilhada)")
-	font := fs.String("soundfont", "", "Arquivo .sf2 com outros instrumentos para o timbre real (padrão: "+localFontName+", se existir na pasta do programa)")
-	record := fs.Bool("record", false, "Grava o microfone durante a reprodução (salvo em recordings/), para avaliar a qualidade do canto depois")
-	guide := fs.Bool("guide", true, "Toca a melodia guia; use -guide=false para gravar com caixa de som, sem o guia vazar no microfone")
-	guideVolume := fs.Int("guide-volume", 100, "Volume da melodia guia em relação ao normal, de 1 a 100")
-	level := fs.String("level", "medium", "Nível de dificuldade da nota mostrada depois de cantar com -record: easy, medium ou hard")
-	transpose := fs.Int("transpose", 0, "Muda o tom, em semitons, de -12 a 12 (ex: -2 desce um tom)")
-	speed := fs.Int("speed", 100, "Velocidade da música, em porcentagem da original, de 50 a 150")
-	uiName := fs.String("ui", "", "Interface: tui (terminal) ou gui (janela gráfica com seleção de músicas); a padrão é "+defaultUI)
+	out := fs.String("out", "", i18n.T("Instead of playing, saves the song to this file, as MP3 or WAV depending on the extension (e.g. song.mp3)"))
+	timbreName := fs.String("timbre", "", i18n.T("Timbre: real (default, recorded instruments), additive (synthesizer, lighter) or karplus (plucked string)"))
+	font := fs.String("soundfont", "", i18n.T("A .sf2 file with other instruments for the real timbre (default: ")+localFontName+i18n.T(", if it is in the program's folder)"))
+	record := fs.Bool("record", false, i18n.T("Records the microphone during playback (saved in recordings/), to rate the singing afterwards"))
+	guide := fs.Bool("guide", true, i18n.T("Plays the guide melody; use -guide=false to record with loudspeakers without the guide leaking into the microphone"))
+	guideVolume := fs.Int("guide-volume", 100, i18n.T("Volume of the guide melody relative to normal, from 1 to 100"))
+	level := fs.String("level", "medium", i18n.T("Difficulty of the score shown after singing with -record: easy, medium or hard"))
+	transpose := fs.Int("transpose", 0, i18n.T("Changes the key, in semitones, from -12 to 12 (e.g. -2 lowers it by a whole tone)"))
+	speed := fs.Int("speed", 100, i18n.T("Song speed, as a percentage of the original, from 50 to 150"))
+	uiName := fs.String("ui", "", i18n.T("Interface: tui (terminal) or gui (window where you pick the songs); the default is ")+defaultUI)
+	// language already read this one; here it is only checked and shown in the help.
+	lang := fs.String("lang", "", i18n.T("Language: en (English) or pt (Portuguese); the default is the one chosen in the window's settings, or en"))
 	fs.Usage = func() {
-		fmt.Fprintln(output, "uso: pioke [flags] [musica]\n     pioke score <gravacao.wav> [flags]\n     pioke -version")
+		fmt.Fprintln(output, i18n.T("usage: pioke [flags] [song]\n       pioke score <recording.wav> [flags]\n       pioke -version"))
 		fs.PrintDefaults()
 	}
 
 	positional, err := cliflags.ParseInterspersed(fs, args)
 	if err != nil {
 		return playConfig{}, err
+	}
+	if *lang != "" {
+		if _, err := i18n.Parse(*lang); err != nil {
+			return playConfig{}, err
+		}
 	}
 	timbre, err := synth.ParseTimbre(*timbreName)
 	if err != nil {
@@ -110,7 +120,7 @@ func parsePlayArgs(args []string, output io.Writer) (playConfig, error) {
 	if *uiName == "" {
 		*uiName = defaultUI
 		if *out != "" || len(positional) > 0 {
-			*uiName = uiTUI // já se sabe qual é a música: não há o que escolher na janela
+			*uiName = uiTUI // the song is already known: there is nothing to pick in the window
 		}
 	}
 
@@ -125,19 +135,19 @@ func parsePlayArgs(args []string, output io.Writer) (playConfig, error) {
 	}
 	switch {
 	case *guideVolume < 1 || *guideVolume > 100:
-		return playConfig{}, fmt.Errorf("volume da guia fora do limite: %d (use de 1 a 100, ou -guide=false para desligar)", *guideVolume)
+		return playConfig{}, i18n.Errorf("guide volume out of range: %d (use 1 to 100, or -guide=false to turn it off)", *guideVolume)
 	case cfg.ui != uiTUI && cfg.ui != uiGUI:
-		return playConfig{}, fmt.Errorf("interface desconhecida: %q (use tui ou gui)", cfg.ui)
+		return playConfig{}, i18n.Errorf("unknown interface: %q (use tui or gui)", cfg.ui)
 	case *transpose < -playback.MaxTranspose || *transpose > playback.MaxTranspose:
-		return playConfig{}, fmt.Errorf("tom fora do limite: %d (use de -%d a %d)", *transpose, playback.MaxTranspose, playback.MaxTranspose)
+		return playConfig{}, i18n.Errorf("key change out of range: %d (use -%d to %d)", *transpose, playback.MaxTranspose, playback.MaxTranspose)
 	case *speed < playback.MinSpeed || *speed > playback.MaxSpeed:
-		return playConfig{}, fmt.Errorf("velocidade fora do limite: %d (use de %d a %d)", *speed, playback.MinSpeed, playback.MaxSpeed)
+		return playConfig{}, i18n.Errorf("speed out of range: %d (use %d to %d)", *speed, playback.MinSpeed, playback.MaxSpeed)
 	case cfg.outputFile != "" && cfg.opts.Record:
-		return playConfig{}, errors.New("-out só salva a música, sem tocar: não use junto com -record")
+		return playConfig{}, i18n.Error("-out only saves the song, without playing it: do not use it with -record")
 	case len(positional) > 1:
-		return playConfig{}, fmt.Errorf("informe só uma música (recebido: %q)", positional)
+		return playConfig{}, i18n.Errorf("give only one song (got: %q)", positional)
 	case cfg.ui == uiGUI && (cfg.outputFile != "" || len(positional) > 0):
-		return playConfig{}, errors.New("com -ui gui a música é escolhida na tela: use o botão Exportar MP3 em vez de -out e não informe um arquivo")
+		return playConfig{}, i18n.Error("with -ui gui the song is picked on screen: use the Export MP3 button instead of -out and do not give a file")
 	}
 	if len(positional) == 1 {
 		cfg.opts.SongFile = positional[0]
@@ -145,7 +155,7 @@ func parsePlayArgs(args []string, output io.Writer) (playConfig, error) {
 	return cfg, nil
 }
 
-// givenFlags retorna os nomes das flags presentes em args.
+// givenFlags returns the names of the flags present in args.
 func givenFlags(args []string) map[string]bool {
 	given := map[string]bool{}
 	for _, arg := range args {
@@ -159,7 +169,7 @@ func givenFlags(args []string) map[string]bool {
 
 func play(cfg playConfig) error {
 	if path := localFont(); path != "" {
-		soundfont.UseLazily(path) // sem efeito se -soundfont já escolheu os instrumentos
+		soundfont.UseLazily(path) // no effect if -soundfont already chose the instruments
 	}
 	if cfg.ui == uiGUI {
 		if err := enterAppDir(); err != nil {
@@ -175,22 +185,22 @@ func play(cfg playConfig) error {
 	}
 	s, err := song.LoadSong(cfg.opts.SongFile)
 	if err != nil {
-		return fmt.Errorf("erro ao carregar a música %s: %w", cfg.opts.SongFile, err)
+		return i18n.Errorf("error loading the song %s: %w", cfg.opts.SongFile, err)
 	}
 	s = cfg.opts.Arrange(s)
 	if cfg.outputFile != "" {
 		if err := playback.Export(s, cfg.outputFile, cfg.opts); err != nil {
-			return fmt.Errorf("erro ao exportar a música: %w", err)
+			return i18n.Errorf("error exporting the song: %w", err)
 		}
-		fmt.Println("Música salva em", cfg.outputFile)
+		fmt.Println(i18n.T("Song saved to"), cfg.outputFile)
 		return nil
 	}
 	recording, err := playback.Run(s, tui.NewTUI(), cfg.opts)
 	if recording != nil {
-		fmt.Println("\nCalculando sua nota...")
+		fmt.Println(i18n.T("\nWorking out your score..."))
 		printScoreReport(s.Title, recording.Score(cfg.preset), partialLabel(s, recording.StoppedAtMS))
 	} else if err == nil && cfg.opts.Record && !playback.Scorable(s) {
-		fmt.Println("\nEsta música não tem letra ou não tem a melodia, então não vale nota.")
+		fmt.Println(i18n.T("\nThis song has no lyrics or no melody, so it can't be scored."))
 	}
 	return err
 }

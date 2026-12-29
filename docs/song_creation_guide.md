@@ -1,86 +1,86 @@
-# Guia de Criação de Músicas para o PioKe
+# Song Creation Guide for PioKe
 
-Este manual orienta como criar arquivos de música compatíveis com o **PioKe** nos formatos **JSON** ou **YAML**. Salve os arquivos na pasta `songs/`.
+This guide explains how to create song files compatible with **PioKe** in the **JSON** or **YAML** formats. Save the files in the `songs/` folder.
 
-Se você já tem a música em MusicXML (`.musicxml`, `.xml` ou `.mxl`) ou em karaokê MIDI (`.kar` ou `.mid`), não precisa deste guia: basta copiá-la para a mesma pasta.
-
----
-
-## 📄 Formatos Suportados
-
-Este guia vale para arquivos `.json`, `.yaml` e `.yml`. Você pode organizar a estrutura de forma **plana** (campos na raiz) ou **encapsulada** (com a chave `metadata`).
+If you already have the song in MusicXML (`.musicxml`, `.xml` or `.mxl`) or in MIDI karaoke (`.kar` or `.mid`), you do not need this guide: just copy it to the same folder.
 
 ---
 
-## 🎼 Estrutura Básica
+## 📄 Supported Formats
 
-Um arquivo de música é composto por duas partes principais:
-1. **Cabeçalho/Metadados**: Informações sobre título, artista, tom e BPM.
-2. **Linha do Tempo (`timeline`)**: Lista de eventos sincronizados por tempo contendo letras, acordes e propriedades avançadas de canto.
+This guide applies to `.json`, `.yaml` and `.yml` files. You can organize the structure in a **flat** way (fields at the root) or a **wrapped** one (with the `metadata` key).
 
 ---
 
-## 🛠️ Campos de Metadados
+## 🎼 Basic Structure
 
-| Campo | Tipo | Obrigatório | Descrição |
+A song file has two main parts:
+1. **Header/Metadata**: information about title, artist, key and BPM.
+2. **Timeline (`timeline`)**: a list of time-synchronized events with lyrics, chords and advanced singing properties.
+
+---
+
+## 🛠️ Metadata Fields
+
+| Field | Type | Required | Description |
 | :--- | :--- | :--- | :--- |
-| `title` | `string` | **Sim** | Nome da música |
-| `artist` | `string` | Não | Nome do artista/banda |
-| `bpm` | `int` | Não | Batidas por minuto. Só é usado para calcular durações ausentes; não muda os tempos informados |
-| `key` | `string` | Não | Tom principal da música (ex: `"C"`, `"Am"`, `"E"`) |
-| `time_signature` | `string` | Não | Fórmula de compasso (ex: `"4/4"`, `"3/4"`) |
+| `title` | `string` | **Yes** | Name of the song |
+| `artist` | `string` | No | Name of the artist/band |
+| `bpm` | `int` | No | Beats per minute. Only used to compute missing durations; it does not change the times given |
+| `key` | `string` | No | Main key of the song (e.g. `"C"`, `"Am"`, `"E"`) |
+| `time_signature` | `string` | No | Time signature (e.g. `"4/4"`, `"3/4"`) |
 
 ---
 
-## ⏱️ Campos da Linha do Tempo (`timeline`)
+## ⏱️ Timeline Fields (`timeline`)
 
-Cada item da lista `timeline` representa um evento num determinado momento da música:
+Each item of the `timeline` list is an event at a given moment of the song:
 
-| Campo | Tipo | Descrição |
+| Field | Type | Description |
 | :--- | :--- | :--- |
-| `time_ms` | `int64` | Início do evento, em milissegundos a partir do começo da música (ex: `15000`). |
-| `timestamp` | `string` | Alternativa a `time_ms`, em texto (ex: `"00:15.00"`). Só vale se `time_ms` estiver ausente ou for 0. |
-| `duration_ms` | `int64` | Duração do evento em milissegundos. |
-| `lyric` | `string` | Trecho da letra. Um texto que começa com `[`, como `"[INTRO]"`, é um marcador e não conta como letra. |
-| `chord` | `string` | Cifra do acorde (ex: `"C"`, `"Am"`, `"G7"`, `"D7/F#"`). |
-| `syllables` | `array` | Sílabas com tempo e nota. É a melodia da música. |
-| `accompaniment` | `array` | Notas que soam junto com a melodia, sem letra. Usa os mesmos campos de `syllables`. |
-| `velocity` | `int` | Intensidade (0-127). É lido, mas ainda não muda o som. |
-| `articulation` | `string` | Articulação (ex: `"legato"`, `"staccato"`). É lido, mas ainda não muda o som. |
+| `time_ms` | `int64` | Start of the event, in milliseconds from the beginning of the song (e.g. `15000`). |
+| `timestamp` | `string` | Alternative to `time_ms`, as text (e.g. `"00:15.00"`). Only used if `time_ms` is missing or 0. |
+| `duration_ms` | `int64` | Duration of the event in milliseconds. |
+| `lyric` | `string` | Part of the lyrics. A text starting with `[`, such as `"[INTRO]"`, is a marker and does not count as lyrics. |
+| `chord` | `string` | Chord symbol (e.g. `"C"`, `"Am"`, `"G7"`, `"D7/F#"`). |
+| `syllables` | `array` | Syllables with time and note. This is the melody of the song. |
+| `accompaniment` | `array` | Notes that sound along with the melody, without lyrics. Uses the same fields as `syllables`. |
+| `velocity` | `int` | Intensity (0-127). It is read, but does not change the sound yet. |
+| `articulation` | `string` | Articulation (e.g. `"legato"`, `"staccato"`). It is read, but does not change the sound yet. |
 
-### Estrutura de Sílabas (`syllables`)
+### Syllable Structure (`syllables`)
 
-Para um controle mais preciso do karaokê e avaliação de afinação, você pode detalhar as sílabas dentro de um evento da timeline:
+For finer karaoke control and pitch scoring, you can detail the syllables inside a timeline event:
 
-| Campo | Tipo | Descrição |
+| Field | Type | Description |
 | :--- | :--- | :--- |
-| `text` | `string` | O texto da sílaba. Na última sílaba de cada palavra, inclua o espaço no fim (ex: `"Mar"`, `"cha "`). |
-| `offset_ms` | `int64` | Tempo de início da sílaba relativo ao `time_ms` do evento pai. |
-| `duration_ms` | `int64` | Duração da sílaba em milissegundos. |
-| `pitch` | `string` | Nota da melodia, com a oitava (ex: `"G4"`, `"C#5"`). O Dó central é `"C4"`. |
-| `tied` | `bool` | `true` se a sílaba prolonga a nota anterior, sem novo ataque. |
+| `text` | `string` | The text of the syllable. In the last syllable of each word, include the space at the end (e.g. `"Mar"`, `"cha "`). |
+| `offset_ms` | `int64` | Start time of the syllable relative to the `time_ms` of the parent event. |
+| `duration_ms` | `int64` | Duration of the syllable in milliseconds. |
+| `pitch` | `string` | Melody note, with its octave (e.g. `"G4"`, `"C#5"`). Middle C is `"C4"`. |
+| `tied` | `bool` | `true` if the syllable prolongs the previous note, without a new attack. |
 
-No `accompaniment`, três campos a mais valem no timbre `real`:
+In `accompaniment`, three more fields apply to the `real` timbre:
 
-| Campo | Tipo | Descrição |
+| Field | Type | Description |
 | :--- | :--- | :--- |
-| `program` | `int` | Instrumento General MIDI, de 1 a 128 (ex: `25` = violão de náilon). Sem ele, piano. |
-| `velocity` | `int` | Intensidade da nota, de 1 a 127. |
-| `drum` | `int` | Peça de percussão General MIDI (ex: `38` = caixa), no lugar de `pitch`. |
+| `program` | `int` | General MIDI instrument, from 1 to 128 (e.g. `25` = nylon guitar). Without it, piano. |
+| `velocity` | `int` | Intensity of the note, from 1 to 127. |
+| `drum` | `int` | General MIDI percussion piece (e.g. `38` = snare drum), instead of `pitch`. |
 
-### O que toca e o que vale nota
+### What plays and what is scored
 
-* **Só `chord` e `lyric`:** toca os acordes e mostra a letra, mas não dá para avaliar o canto.
-* **`syllables` com `pitch`:** toca a melodia guia, e a música vale nota. Nesse evento, o acorde aparece na tela, mas não soa junto com a melodia.
-* **Com a melodia guia desligada:** toca o `accompaniment` ou, se a música não tiver nenhum, os acordes.
+* **Only `chord` and `lyric`:** plays the chords and shows the lyrics, but the singing can't be scored.
+* **`syllables` with `pitch`:** plays the guide melody, and the song is scored. In that event, the chord appears on screen, but does not sound along with the melody.
+* **With the guide melody off:** plays the `accompaniment` or, if the song has none, the chords.
 
 ---
 
-## 💡 Exemplos Completos
+## 💡 Complete Examples
 
-Os dois usam o começo de "Marcha Soldado", música tradicional em domínio público.
+Both use the beginning of "Marcha Soldado", a traditional song in the public domain.
 
-### 1. Exemplo em YAML (simples)
+### 1. YAML example (simple)
 
 ```yaml
 title: "Marcha Soldado"
@@ -99,7 +99,7 @@ timeline:
     lyric: "pel"
 ```
 
-### 2. Exemplo em JSON (com sílabas, vale nota)
+### 2. JSON example (with syllables, is scored)
 
 ```json
 {
@@ -139,10 +139,10 @@ timeline:
 
 ---
 
-## 🔍 Regras Importantes
+## 🔍 Important Rules
 
-1. **Validação do Título**: O campo `title` é obrigatório. Se um arquivo for criado sem título, a biblioteca do PioKe irá ignorá-lo automaticamente ao escanear a pasta.
-2. **Nomes de Acordes**: Use cifras comuns, inclusive com extensões e baixo (ex: `C#`, `Dm7`, `C7M`, `E5+`, `D7/F#`). Se a tônica for reconhecida e o resto não, toca o acorde simples, maior ou menor.
-3. **Ordenação Temporal**: Certifique-se de que os valores de `time_ms` estão em ordem crescente na lista `timeline`.
-4. **Eventos sem Sílabas**: Se o campo `syllables` não for fornecido, o PioKe exibe o campo `lyric` durante todo o evento e toca o acorde de `chord`.
-5. **Tempos Ausentes**: Eventos sem `time_ms` nem `timestamp`, ou com `time_ms: 0` depois do primeiro, começam no fim do evento anterior; sem `duration_ms`, a duração é inferida pelo próximo evento, pelo anterior ou por um compasso no BPM da música. Um `timestamp` inválido impede o carregamento.
+1. **Title validation**: the `title` field is required. If a file is created without a title, PioKe's library automatically ignores it when scanning the folder.
+2. **Chord names**: use common chord symbols, including extensions and bass (e.g. `C#`, `Dm7`, `C7M`, `E5+`, `D7/F#`). If the root is recognized and the rest is not, the plain chord plays, major or minor.
+3. **Time order**: make sure the `time_ms` values are in ascending order in the `timeline` list.
+4. **Events without syllables**: if the `syllables` field is not given, PioKe shows the `lyric` field during the whole event and plays the chord in `chord`.
+5. **Missing times**: events without `time_ms` or `timestamp`, or with `time_ms: 0` after the first one, start at the end of the previous event; without `duration_ms`, the duration is inferred from the next event, from the previous one or from one measure at the song's BPM. An invalid `timestamp` prevents the song from loading.

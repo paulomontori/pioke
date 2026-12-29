@@ -1,6 +1,6 @@
-// Package voice transforma a voz de quem canta enquanto ela passa: nivela o volume, afina, dobra e põe
-// ambiência. Trabalha amostra a amostra, com poucos milissegundos de atraso, e não conhece o microfone nem a
-// saída de som (ver pkg/audio).
+// Package voice transforms the singer's voice as it goes by: it levels the volume, tunes, doubles
+// and adds ambience. It works sample by sample, with a delay of a few milliseconds, and knows
+// nothing about the microphone or the sound output (see pkg/audio).
 package voice
 
 import (
@@ -8,21 +8,21 @@ import (
 	"sync/atomic"
 )
 
-// Effect é o efeito escolhido.
+// Effect is the chosen effect.
 type Effect string
 
 const (
 	Off      Effect = "off"
-	Reverb   Effect = "reverb"   // ambiência de sala
-	Chorus   Effect = "chorus"   // voz dobrada
-	Tuned    Effect = "tuned"    // puxa para a nota certa sem chamar atenção
-	Autotune Effect = "autotune" // gruda na nota, com o som robótico conhecido
+	Reverb   Effect = "reverb"   // room ambience
+	Chorus   Effect = "chorus"   // doubled voice
+	Tuned    Effect = "tuned"    // pulls to the right note without drawing attention
+	Autotune Effect = "autotune" // sticks to the note, with the well-known robotic sound
 )
 
-// Effects são os efeitos, na ordem em que as telas os alternam.
+// Effects are the effects, in the order the screens go through them.
 var Effects = []Effect{Off, Reverb, Chorus, Tuned, Autotune}
 
-// ParseEffect retorna o efeito com esse nome; ok é false se ele não existe.
+// ParseEffect returns the effect with that name; ok is false if it does not exist.
 func ParseEffect(name string) (e Effect, ok bool) {
 	for _, e := range Effects {
 		if string(e) == name {
@@ -35,8 +35,8 @@ func ParseEffect(name string) (e Effect, ok bool) {
 type recipe struct {
 	reverb, chorus float64
 	tune           bool
-	glideMS        float64 // em quanto tempo a voz chega à nota
-	reach          float64 // até quantos semitons a voz é puxada para a melodia
+	glideMS        float64 // how long the voice takes to reach the note
+	reach          float64 // up to how many semitones the voice is pulled to the melody
 }
 
 var recipes = map[Effect]recipe{
@@ -47,20 +47,20 @@ var recipes = map[Effect]recipe{
 	Autotune: {reverb: 0.22, tune: true, glideMS: 6, reach: 6},
 }
 
-// Target é para onde a afinação leva a voz.
+// Target is where the tuning takes the voice.
 type Target struct {
-	Notes []int    // notas da melodia neste momento (MIDI, em qualquer oitava)
-	Scale [12]bool // notas da música, para quando a melodia não ajuda; toda falsa = qualquer semitom
+	Notes []int    // notes of the melody at this moment (MIDI, in any octave)
+	Scale [12]bool // notes of the song, for when the melody does not help; all false = any semitone
 }
 
-// Controls são os ajustes de um Processor, que podem mudar a qualquer momento, de qualquer goroutine.
+// Controls are the settings of a Processor, which can change at any moment, from any goroutine.
 type Controls struct {
 	effect atomic.Pointer[recipe]
 	volume atomic.Uint64 // float64
 	target atomic.Pointer[Target]
 }
 
-// NewControls começa sem efeito, no volume normal.
+// NewControls starts without an effect, at normal volume.
 func NewControls() *Controls {
 	c := &Controls{}
 	c.SetEffect(Off)
@@ -74,12 +74,12 @@ func (c *Controls) SetEffect(e Effect) {
 	c.effect.Store(&r)
 }
 
-// SetVolume muda o volume da voz; 1 é o normal.
+// SetVolume changes the voice volume; 1 is normal.
 func (c *Controls) SetVolume(v float64) { c.volume.Store(math.Float64bits(v)) }
 
 func (c *Controls) SetTarget(t Target) { c.target.Store(&t) }
 
-// Processor aplica os efeitos. Process deve ser chamada de uma goroutine só.
+// Processor applies the effects. Process must be called from a single goroutine.
 type Processor struct {
 	*Controls
 
@@ -91,15 +91,15 @@ type Processor struct {
 	reverb             *reverb
 	limiter            limiter
 
-	since          int     // amostras desde a última medida de afinação
-	cents          float64 // correção em uso
+	since          int     // samples since the last pitch measurement
+	cents          float64 // correction in use
 	wantCents      float64
-	lastNote       float64 // última nota escolhida, para não oscilar entre duas
+	lastNote       float64 // last note chosen, so as not to swing between two
 	glideMS        float64
 	glide          float64
 	rate           float64
-	gain           float64 // volume suavizado
-	wetTune        float64 // quanto da voz passa pela afinação
+	gain           float64 // smoothed volume
+	wetTune        float64 // how much of the voice goes through the pitch correction
 	wetRev, wetCho float64
 }
 
@@ -121,7 +121,7 @@ func NewProcessor(sampleRate int, controls *Controls) *Processor {
 	}
 }
 
-// Process lê a voz de in e escreve em out o som estéreo, intercalado, com o dobro do tamanho.
+// Process reads the voice from in and writes to out the stereo sound, interleaved, twice as long.
 func (p *Processor) Process(in, out []float32) {
 	fx, target := p.effect.Load(), p.target.Load()
 	volume := math.Float64frombits(p.volume.Load())
@@ -129,7 +129,7 @@ func (p *Processor) Process(in, out []float32) {
 		p.glideMS = fx.glideMS
 		p.glide = 1 - math.Exp(-1000/(max(fx.glideMS, 1)*p.rate))
 	}
-	const smooth = 0.0005 // para as trocas de volume e efeito não estalarem
+	const smooth = 0.0005 // so that volume and effect changes do not click
 	for i, s := range in {
 		x := float64(s)
 		if x != x || math.IsInf(x, 0) {
@@ -162,7 +162,7 @@ func (p *Processor) Process(in, out []float32) {
 	}
 }
 
-// pitchEvery é de quantas em quantas amostras a afinação é medida (cerca de 5 ms).
+// pitchEvery is every how many samples the pitch is measured (about 5 ms).
 const pitchEvery = 256
 
 func (p *Processor) retune(fx *recipe, target *Target) {
@@ -172,7 +172,7 @@ func (p *Processor) retune(fx *recipe, target *Target) {
 		return
 	}
 	if !voiced {
-		if p.pitch.silent > 3 { // consoante: passa como veio
+		if p.pitch.silent > 3 { // consonant: goes through as it came
 			p.wantCents = 0
 		}
 		return
@@ -182,8 +182,9 @@ func (p *Processor) retune(fx *recipe, target *Target) {
 	p.wantCents = 100 * (p.lastNote - sung)
 }
 
-// nearestNote escolhe a nota para onde levar a voz, que está em sung: a da melodia mais próxima, em qualquer
-// oitava, se está ao alcance, ou a mais próxima da escala. Entre duas quase à mesma distância, fica com last.
+// nearestNote picks the note to take the voice to, which is at sung: the melody's nearest one, in
+// any octave, if it is within reach, or the nearest one in the scale. Between two at almost the
+// same distance, it stays with last.
 func nearestNote(sung, last, reach float64, t *Target) float64 {
 	best, dist := math.NaN(), math.Inf(1)
 	consider := func(note float64) {
@@ -215,7 +216,7 @@ func nearestNote(sung, last, reach float64, t *Target) float64 {
 	return best
 }
 
-// limit arredonda os picos curtos demais para o limiter.
+// limit rounds the peaks too short for the limiter.
 func limit(x float64) float64 {
 	const knee = 0.88
 	a := math.Abs(x)

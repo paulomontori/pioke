@@ -9,26 +9,27 @@ import (
 	"sync/atomic"
 	"time"
 
+	"pioke/pkg/i18n"
 	"pioke/pkg/synth"
 
 	"github.com/ebitengine/oto/v3"
 )
 
-// Synth é a saída de áudio: um player sobre o contexto Oto do processo, que toca o PCM de um synth.Stream em
-// vez de sintetizar nota a nota em tempo real. A reprodução ao vivo soa exatamente como o arquivo exportado,
-// e quem faz a temporização é o próprio driver de áudio.
+// Synth is the audio output: a player on the process's Oto context, which plays the PCM of a
+// synth.Stream instead of synthesizing note by note in real time. The live playback sounds exactly
+// like the exported file, and the audio driver itself does the timing.
 type Synth struct {
 	ctx     *oto.Context
 	player  *oto.Player
 	source  *countingReader
-	click   *oto.Player // batida das contagens (ver Click)
+	click   *oto.Player // countdown click (see Click)
 	volume  float64
 	enabled bool
 
-	mu sync.Mutex // protege click e volume
+	mu sync.Mutex // protects click and volume
 }
 
-// countingReader conta quantos bytes o player já leu do PCM.
+// countingReader counts how many bytes of the PCM the player has read.
 type countingReader struct {
 	r    io.Reader
 	read atomic.Int64
@@ -42,9 +43,9 @@ func (c *countingReader) Read(p []byte) (int, error) {
 
 var audioDebug = os.Getenv("PIOKE_AUDIO_DEBUG") != ""
 
-// otoContext cria, na primeira chamada, o único contexto Oto do processo e o reaproveita nas
-// seguintes. O Oto só permite um contexto por processo: criar um por música fazia toda reprodução
-// depois da primeira (ex: a segunda música escolhida na GUI) ficar muda.
+// otoContext creates, on the first call, the process's only Oto context and reuses it from then on.
+// Oto allows only one context per process: creating one per song left every playback after the
+// first (e.g. the second song picked in the GUI) silent.
 var otoContext = sync.OnceValues(func() (*oto.Context, error) {
 	ctx, ready, err := oto.NewContext(&oto.NewContextOptions{
 		SampleRate:   synth.SampleRate,
@@ -58,25 +59,26 @@ var otoContext = sync.OnceValues(func() (*oto.Context, error) {
 	return ctx, nil
 })
 
-// NewSynth prepara uma saída de áudio sobre o contexto Oto compartilhado do processo. Pode ser
-// chamada uma vez por música. Chame Play para iniciar a reprodução de um buffer PCM.
+// NewSynth prepares an audio output on the process's shared Oto context. It can be called once per
+// song. Call Play to start playing a PCM buffer.
 func NewSynth() *Synth {
 	ctx, err := otoContext()
 	if err != nil {
-		fmt.Printf("[AUDIO ENGINE] Aviso: Dispositivo de áudio indisponível: %v\n", err)
+		fmt.Printf(i18n.T("[AUDIO ENGINE] Warning: audio device unavailable: %v\n"), err)
 		return &Synth{enabled: false}
 	}
 	return &Synth{ctx: ctx, enabled: true, volume: 1}
 }
 
-// Play começa a tocar o PCM estéreo de 16 bits lido de pcm, tipicamente um synth.Stream. Se pcm.Read
-// retorna 0 bytes sem erro, por ainda não ter mais som, o tocador faz silêncio e a posição não avança.
+// Play starts playing the 16-bit stereo PCM read from pcm, typically a synth.Stream. If pcm.Read
+// returns 0 bytes without an error, because there is no more sound yet, the player goes silent and
+// the position does not advance.
 func (s *Synth) Play(pcm io.Reader) {
 	s.Prepare(pcm)
 	s.Resume()
 }
 
-// Prepare deixa o som pronto para tocar; Resume dá a partida.
+// Prepare leaves the sound ready to play; Resume starts it.
 func (s *Synth) Prepare(pcm io.Reader) {
 	if !s.enabled {
 		return
@@ -98,34 +100,34 @@ func (s *Synth) Prepare(pcm io.Reader) {
 	}
 }
 
-// PositionMS retorna quantos milissegundos do PCM já saíram para o driver de áudio. ok é false
-// quando não há áudio tocando (sem dispositivo, com o dispositivo em erro, ou o PCM já acabou), e aí a posição não serve de
-// referência de tempo.
+// PositionMS returns how many milliseconds of the PCM have gone out to the audio driver. ok is
+// false when no audio is playing (no device, a device with an error, or the PCM is over), and then
+// the position is no use as a time reference.
 func (s *Synth) PositionMS() (ms int64, ok bool) {
 	if s.player == nil || s.ctx.Err() != nil || !s.player.IsPlaying() {
 		return 0, false
 	}
-	// O que o player leu mas ainda guarda no buffer não foi tocado.
+	// What the player has read but still holds in the buffer has not been played.
 	played := max(s.source.read.Load()-int64(s.player.BufferedSize()), 0)
 	const bytesPerSecond = synth.SampleRate * synth.ChannelCount * synth.BytesPerSample
 	return played * 1000 / bytesPerSecond, true
 }
 
-// Pause suspende a reprodução em andamento, se houver; Resume continua do mesmo ponto.
+// Pause suspends the current playback, if any; Resume continues from the same point.
 func (s *Synth) Pause() {
 	if s.player != nil {
 		s.player.Pause()
 	}
 }
 
-// Resume continua uma reprodução suspensa por Pause ou começa a preparada por Prepare.
+// Resume continues a playback suspended by Pause or starts the one prepared by Prepare.
 func (s *Synth) Resume() {
 	if s.player != nil {
 		s.player.Play()
 	}
 }
 
-// SetVolume muda o volume da reprodução em andamento, de 0 a 1.
+// SetVolume changes the volume of the current playback, from 0 to 1.
 func (s *Synth) SetVolume(v float64) {
 	s.mu.Lock()
 	s.volume = v
@@ -135,19 +137,19 @@ func (s *Synth) SetVolume(v float64) {
 	}
 }
 
-// Click toca um som curto por fora da música, que pode estar pausada, no mesmo volume dela.
+// Click plays a short sound outside the song, which may be paused, at the song's volume.
 func (s *Synth) Click(pcm []byte) {
 	if !s.enabled || len(pcm) == 0 {
 		return
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.click = s.ctx.NewPlayer(bytes.NewReader(pcm)) // guardado para não ser descartado antes de soar
+	s.click = s.ctx.NewPlayer(bytes.NewReader(pcm)) // kept so that it is not discarded before it sounds
 	s.click.SetVolume(s.volume)
 	s.click.Play()
 }
 
-// Stop encerra a reprodução em andamento, se houver.
+// Stop ends the current playback, if any.
 func (s *Synth) Stop() {
 	if s.player != nil {
 		s.player.Pause()

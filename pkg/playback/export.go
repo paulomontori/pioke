@@ -1,7 +1,6 @@
 package playback
 
 import (
-	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -9,29 +8,30 @@ import (
 	"unicode"
 
 	"pioke/pkg/audio"
+	"pioke/pkg/i18n"
 	"pioke/pkg/model"
 	"pioke/pkg/synth"
 )
 
-// Export sintetiza a música e a salva em path, sem tocar (ver audio.Export). Como Render, pode levar
-// alguns segundos.
+// Export synthesizes the song and saves it to path, without playing it (see audio.Export). Like
+// Render, it may take a few seconds.
 func Export(s *model.Karaoke, path string, opts Options) error {
 	pcm := Render(s, opts)
 	if len(pcm) == 0 {
-		return errors.New("a música não tem nenhuma nota para exportar")
+		return i18n.Error("the song has no notes to export")
 	}
 	return audio.Export(path, pcm, synth.SampleRate, s.Title, s.Artist)
 }
 
-// maxNameLength limita o nome do arquivo exportado, em caracteres.
+// maxNameLength limits the name of the exported file, in characters.
 const maxNameLength = 80
 
-// NewExportPath escolhe em dir um nome de arquivo para a música, a partir do título, sem repetir o de
-// um arquivo que já existe.
+// NewExportPath picks in dir a file name for the song, from its title, without repeating that of an
+// existing file.
 func NewExportPath(dir, title string) string {
 	name := strings.Map(func(r rune) rune {
 		if unicode.IsControl(r) || strings.ContainsRune(`<>:"/\|?*`, r) {
-			return ' ' // proibidos em algum sistema
+			return ' ' // forbidden on some system
 		}
 		return r
 	}, title)
@@ -41,7 +41,7 @@ func NewExportPath(dir, title string) string {
 	}
 	name = strings.Trim(name, " .")
 	if name == "" {
-		name = "musica"
+		name = "song"
 	}
 
 	path := filepath.Join(dir, name+".mp3")

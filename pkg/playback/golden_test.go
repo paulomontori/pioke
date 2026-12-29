@@ -11,8 +11,8 @@ import (
 	"pioke/pkg/song"
 )
 
-// TestGoldenReference guarda a melodia que vale nota, no original, em outro tom e velocidade, e
-// interrompida no meio.
+// TestGoldenReference keeps the melody that is scored: as written, in another key and speed, and
+// interrupted halfway.
 func TestGoldenReference(t *testing.T) {
 	for _, path := range golden.Songs(t) {
 		t.Run(filepath.Base(path), func(t *testing.T) {
@@ -30,10 +30,10 @@ func TestGoldenReference(t *testing.T) {
 				}
 			}
 			describe("original", scoring.ExtractReferenceNotes(s))
-			describe(fmt.Sprintf("tom +3, 80%%: %s, %d BPM, %d ms", arranged.Key, arranged.BPM(), arranged.DurationMS),
+			describe(fmt.Sprintf("key +3, 80%%: %s, %d BPM, %d ms", arranged.Key, arranged.BPM(), arranged.DurationMS),
 				scoring.ExtractReferenceNotes(arranged))
 			half := scoring.ExtractReferenceNotes(Until(s, s.DurationMS/2))
-			fmt.Fprintf(&b, "# até a metade: %d notas\n", len(half))
+			fmt.Fprintf(&b, "# up to the middle: %d notes\n", len(half))
 			golden.Check(t, path, b.String())
 		})
 	}

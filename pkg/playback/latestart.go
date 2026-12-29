@@ -3,19 +3,19 @@ package playback
 import "time"
 
 const (
-	// lateStartStall é quanto tempo a posição do áudio precisa ficar parada, no começo da música,
-	// para contar como dispositivo que ainda não começou a tocar. Bem acima do tamanho dos blocos em
-	// que o áudio normalmente avança.
+	// lateStartStall is how long the audio position has to stand still, at the start of the song,
+	// to count as a device that has not started playing yet. It is well above the size of the
+	// blocks in which the audio normally advances.
 	lateStartStall = 150 * time.Millisecond
-	// lateStartWindowMS limita a busca ao começo da música: depois disso, uma parada é uma falha
-	// momentânea do áudio, não o início.
+	// lateStartWindowMS limits the search to the start of the song: after that, a stall is a
+	// momentary audio glitch, not the start.
 	lateStartWindowMS = 500
 )
 
-// lateStart descobre em que ponto da gravação a música começou a soar quando o dispositivo de áudio
-// demora para ligar (até uns 2s em alguns sistemas). Nesse caso o driver engole o primeiro bloco e
-// fica parado até o dispositivo começar: o instante em que a posição volta a andar é o início do
-// som. Usar o instante em que a reprodução foi pedida deslocaria a gravação inteira.
+// lateStart finds out at which point of the recording the song began to sound when the audio device
+// takes a while to come on (up to about 2s on some systems). In that case the driver swallows the
+// first block and stands still until the device starts: the moment the position moves again is the
+// start of the sound. Using the moment playback was requested would shift the whole recording.
 type lateStart struct {
 	started   bool
 	audioPos  int64
@@ -25,10 +25,11 @@ type lateStart struct {
 	offsetMS int64
 }
 
-// pause avisa que a música foi pausada, para o tempo parado não contar como atraso do dispositivo.
+// pause says that the song was paused, so that the time standing still does not count as a device
+// delay.
 func (l *lateStart) pause() { l.started = false }
 
-// observe registra a posição do áudio e a da gravação, ambas em ms, no instante now.
+// observe registers the position of the audio and of the recording, both in ms, at the moment now.
 func (l *lateStart) observe(now time.Time, audioPos, recordedMS int64) {
 	if !l.started {
 		l.started = true

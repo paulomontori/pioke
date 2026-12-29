@@ -1,7 +1,7 @@
-// Package golden compara o resultado dos testes com retratos guardados em testdata/golden, para
-// mostrar o que mudou em cada música. Só é usado por testes.
+// Package golden compares test results with snapshots kept in testdata/golden, to show what changed
+// in each song. Only tests use it.
 //
-// Para aceitar uma mudança intencional, rode os testes com PIOKE_UPDATE_GOLDEN=1 e revise o diff.
+// To accept an intentional change, run the tests with PIOKE_UPDATE_GOLDEN=1 and review the diff.
 package golden
 
 import (
@@ -17,7 +17,7 @@ import (
 
 const updateEnv = "PIOKE_UPDATE_GOLDEN"
 
-// Songs retorna o caminho de todas as músicas que vêm no repositório.
+// Songs returns the path of every song that comes with the repository.
 func Songs(t testing.TB) []string {
 	t.Helper()
 	_, file, _, _ := runtime.Caller(0)
@@ -33,14 +33,14 @@ func Songs(t testing.TB) []string {
 		}
 	}
 	if len(songs) == 0 {
-		t.Fatalf("nenhuma música encontrada em %s", root)
+		t.Fatalf("no songs found in %s", root)
 	}
 	slices.Sort(songs)
 	return songs
 }
 
-// Lyric prepara um trecho de letra para o retrato. As músicas em JSON e YAML podem ter direitos
-// autorais (ver packaging/build.sh), então delas só fica um código que muda se o texto mudar.
+// Lyric prepares a piece of lyrics for the snapshot. The JSON and YAML songs may be copyrighted
+// (see packaging/build.sh), so only a code that changes with the text is kept for them.
 func Lyric(songPath, text string) string {
 	if ext := filepath.Ext(songPath); ext == ".json" || ext == ".yaml" {
 		return fmt.Sprintf("%.4x", sha256.Sum256([]byte(text)))
@@ -48,7 +48,7 @@ func Lyric(songPath, text string) string {
 	return fmt.Sprintf("%q", text)
 }
 
-// Check compara got com o retrato de songPath no pacote em teste.
+// Check compares got with the snapshot of songPath in the package being tested.
 func Check(t testing.TB, songPath, got string) {
 	t.Helper()
 	path := snapshotPath(songPath)
@@ -68,15 +68,16 @@ func snapshotPath(songPath string) string {
 	return filepath.Join("testdata", "golden", name)
 }
 
-// Compare é Check sem a opção de atualizar o retrato: para conferir um segundo caminho contra ele.
+// Compare is Check without the option to update the snapshot: for checking a second path against
+// it.
 func Compare(t testing.TB, songPath, got string) {
 	t.Helper()
 	path := snapshotPath(songPath)
 	data, err := os.ReadFile(path)
 	if err != nil {
-		t.Fatalf("retrato ausente (rode com %s=1 para criar): %v", updateEnv, err)
+		t.Fatalf("missing snapshot (run with %s=1 to create it): %v", updateEnv, err)
 	}
-	// O git pode trocar as quebras de linha no Windows.
+	// Git may change the line endings on Windows.
 	want := strings.ReplaceAll(string(data), "\r\n", "\n")
 	if got == want {
 		return
@@ -84,7 +85,7 @@ func Compare(t testing.TB, songPath, got string) {
 	g, w := strings.Split(got, "\n"), strings.Split(want, "\n")
 	for i := range max(len(g), len(w)) {
 		if a, b := lineAt(g, i), lineAt(w, i); a != b {
-			t.Errorf("%s, linha %d:\n  agora: %s\n  antes: %s\n(se a mudança é intencional, rode com %s=1)", path, i+1, a, b, updateEnv)
+			t.Errorf("%s, line %d:\n  now:    %s\n  before: %s\n(if the change is intentional, run with %s=1)", path, i+1, a, b, updateEnv)
 			return
 		}
 	}
@@ -94,5 +95,5 @@ func lineAt(lines []string, i int) string {
 	if i < len(lines) {
 		return lines[i]
 	}
-	return "(fim)"
+	return "(end)"
 }

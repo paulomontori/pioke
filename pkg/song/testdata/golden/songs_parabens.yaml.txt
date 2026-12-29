@@ -1,8 +1,8 @@
-lista: "Parabéns a Você", "Domínio Público", 100 BPM, tom "C", com letra: true
-música: "Parabéns a Você", "Domínio Público", 100 BPM, tom "C", compasso "4/4"
-duração: 16800 ms
-letra: true, em 0 ms
-# cifras
+list: "Parabéns a Você", "Domínio Público", 100 BPM, key "C", with lyrics: true
+song: "Parabéns a Você", "Domínio Público", 100 BPM, key "C", time signature "4/4"
+duration: 16800 ms
+lyrics: true, at 0 ms
+# chords
       0 C
    3600 G
    7200 C

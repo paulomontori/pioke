@@ -1,79 +1,80 @@
 package scoring
 
 import (
-	"fmt"
 	"strings"
+
+	"pioke/pkg/i18n"
 )
 
-// OctaveErrorMode controla como um erro de oitava (cantar a mesma nota uma ou mais oitavas acima
-// ou abaixo do alvo) é tratado na pontuação de afinação de uma nota.
+// OctaveErrorMode controls how an octave error (singing the same note one or more octaves above or
+// below the target) is treated in a note's pitch score.
 type OctaveErrorMode int
 
 const (
-	// OctaveIgnore corrige o erro de oitava antes de pontuar e não aplica nenhuma penalidade —
-	// cantar na oitava errada conta como acerto.
+	// OctaveIgnore corrects the octave error before scoring and applies no penalty: singing in the
+	// wrong octave counts as correct.
 	OctaveIgnore OctaveErrorMode = iota
-	// OctavePenalize corrige o erro de oitava antes de pontuar, mas aplica OctavePenaltyFactor à
-	// pontuação da nota quando a correção foi necessária.
+	// OctavePenalize corrects the octave error before scoring, but applies OctavePenaltyFactor to
+	// the note's score when the correction was needed.
 	OctavePenalize
-	// OctaveStrict não corrige oitava: a nota é pontuada com o desvio em cents bruto, então
-	// cantar na oitava errada normalmente zera a pontuação daquela nota.
+	// OctaveStrict does not correct the octave: the note is scored by the raw deviation in cents,
+	// so singing in the wrong octave normally zeroes that note.
 	OctaveStrict
 )
 
-// ScoringPreset agrupa os parâmetros de um nível de dificuldade — nenhuma regra de pontuação é
-// fixa no código; tudo que varia por nível vive aqui, e a função de score final recebe o preset
-// escolhido como parâmetro.
+// ScoringPreset groups the parameters of a difficulty level. No scoring rule is fixed in the code:
+// everything that varies by level lives here, and the final scoring function takes the chosen
+// preset as a parameter.
 type ScoringPreset struct {
 	Name string
 
-	// CentsFullScoreAbs: desvio de afinação (valor absoluto, em cents) até o qual a nota recebe
-	// pontuação de afinação máxima (100).
+	// CentsFullScoreAbs: pitch deviation (absolute value, in cents) up to which the note gets the
+	// maximum pitch score (100).
 	CentsFullScoreAbs float64
-	// CentsZeroScoreAbs: desvio de afinação (valor absoluto, em cents) a partir do qual a nota
-	// recebe pontuação de afinação zero. Entre CentsFullScoreAbs e CentsZeroScoreAbs a pontuação
-	// cai linearmente.
+	// CentsZeroScoreAbs: pitch deviation (absolute value, in cents) from which the note gets a
+	// pitch score of zero. Between CentsFullScoreAbs and CentsZeroScoreAbs the score falls
+	// linearly.
 	CentsZeroScoreAbs float64
 
-	// TimeToleranceMS: desvio do onset detectado em relação ao start_ms da nota de referência a
-	// partir do qual a pontuação de ritmo daquela nota chega a zero (cai linearmente até lá).
+	// TimeToleranceMS: deviation of the detected onset from the reference note's start_ms at which
+	// that note's rhythm score reaches zero (it falls linearly up to there).
 	TimeToleranceMS int64
 
-	// PitchFloor e RhythmFloor são o mínimo que uma nota cantada recebe em cada componente, por pior
-	// que seja; Generosity (0 a 1) diz quanto a pontuação das notas razoáveis é puxada para cima. Ver
+	// PitchFloor and RhythmFloor are the minimum that a sung note gets in each component, no matter
+	// how bad; Generosity (0 to 1) says how much the score of reasonable notes is pulled up. See
 	// ease.
 	PitchFloor  float64
 	RhythmFloor float64
 	Generosity  float64
 
 	OctaveErrorMode OctaveErrorMode
-	// OctavePenaltyFactor multiplica a pontuação de afinação da nota quando uma correção de
-	// oitava foi aplicada (só usado com OctavePenalize).
+	// OctavePenaltyFactor multiplies the note's pitch score when an octave correction was applied
+	// (only used with OctavePenalize).
 	OctavePenaltyFactor float64
 
-	// Pesos (0-100, somam 100) de cada componente na pontuação final da música.
+	// Weights (0-100, adding up to 100) of each component in the song's final score.
 	WeightPitch    float64
 	WeightRhythm   float64
 	WeightCoverage float64
 }
 
-// PresetEasy, PresetMedium e PresetHard são os níveis de dificuldade. O PioKe é uma brincadeira: cantar mal
-// dá uma nota perto de 50, cantar razoavelmente bem passa de 80, e só quem não canta quase nada fica bem
-// abaixo disso. Perto de 100, só cantando bem mesmo. Isso vale para o fácil; no médio e no difícil os mesmos
-// erros custam cada vez mais (TestLevelsDiffer). TestSingersGetFairScores confere as faixas com cantores
-// simulados.
+// PresetEasy, PresetMedium and PresetHard are the difficulty levels. PioKe is for fun: singing
+// badly gives a score close to 50, singing reasonably well goes over 80, and only those who sing
+// almost nothing end up well below that. Close to 100, only by singing really well. That goes for
+// easy; in medium and hard the same mistakes cost more and more (TestLevelsDiffer).
+// TestSingersGetFairScores checks the ranges with simulated singers.
 //
 //	                          easy         medium        hard
-//	Cents p/ score máximo     ±40          ±25           ±15
-//	Cents p/ score zero       ±220         ±160          ±120
-//	Tolerância de tempo       ±500ms       ±300ms        ±200ms
-//	Mínimo afinação/ritmo     18/20        6/8           0/0
-//	Generosidade              0,6          0,35          0,15
-//	Erro de oitava            ignorado em todos os níveis
-//	Peso afinação/ritmo/cob.  70/15/15     70/15/15      80/10/10
+//	Cents for full score      ±40          ±25           ±15
+//	Cents for zero score      ±220         ±160          ±120
+//	Time tolerance            ±500ms       ±300ms        ±200ms
+//	Pitch/rhythm minimum      18/20        6/8           0/0
+//	Generosity                0.6          0.35          0.15
+//	Octave error              ignored at every level
+//	Pitch/rhythm/cov. weight  70/15/15     70/15/15      80/10/10
 //
-// A oitava não conta como erro porque cada voz canta na sua: um homem normalmente canta uma oitava abaixo
-// da melodia escrita.
+// The octave does not count as an error because each voice sings in its own: a man normally sings
+// an octave below the written melody.
 var (
 	PresetEasy = ScoringPreset{
 		Name:                "easy",
@@ -121,14 +122,14 @@ var (
 	}
 )
 
-// InTuneCents é o desvio até o qual a voz aparece como afinada enquanto se canta: o que ainda vale 70% da
-// afinação neste nível.
+// InTuneCents is the deviation up to which the voice is shown as in tune while singing: what is
+// still worth 70% of the pitch score at this level.
 func (p ScoringPreset) InTuneCents() float64 {
 	return p.CentsFullScoreAbs + 0.3*(p.CentsZeroScoreAbs-p.CentsFullScoreAbs)
 }
 
-// PresetByName resolve "easy", "medium" ou "hard" (case-insensitive) para o ScoringPreset
-// correspondente.
+// PresetByName resolves "easy", "medium" or "hard" (case-insensitive) to the corresponding
+// ScoringPreset.
 func PresetByName(name string) (ScoringPreset, error) {
 	switch strings.ToLower(name) {
 	case "easy":
@@ -138,6 +139,6 @@ func PresetByName(name string) (ScoringPreset, error) {
 	case "hard":
 		return PresetHard, nil
 	default:
-		return ScoringPreset{}, fmt.Errorf("nível de dificuldade desconhecido: %q (use easy, medium ou hard)", name)
+		return ScoringPreset{}, i18n.Errorf("unknown difficulty: %q (use easy, medium or hard)", name)
 	}
 }

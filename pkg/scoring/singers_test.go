@@ -9,15 +9,15 @@ import (
 	"pioke/pkg/song"
 )
 
-// singer simula uma pessoa cantando, com os defeitos de uma voz de verdade.
+// singer simulates a person singing, with the flaws of a real voice.
 type singer struct {
-	noteError float64 // desvio padrão do erro de cada nota, em cents
-	drift     float64 // erro que se acumula ao longo da música, em cents
-	scoop     float64 // quanto entra abaixo da nota, em cents
-	lateMS    float64 // desvio padrão da entrada
-	skip      float64 // fração das notas que não canta
-	monotone  bool    // canta tudo na mesma nota
-	random    bool    // canta qualquer nota
+	noteError float64 // standard deviation of the error of each note, in cents
+	drift     float64 // error that builds up over the song, in cents
+	scoop     float64 // how far below the note it starts, in cents
+	lateMS    float64 // standard deviation of the entry
+	skip      float64 // fraction of the notes it does not sing
+	monotone  bool    // sings everything on the same note
+	random    bool    // sings any note
 }
 
 var (
@@ -29,8 +29,8 @@ var (
 	singerFlat    = singer{monotone: true, noteError: 40, lateMS: 100, skip: 0.05}
 )
 
-// perform gera a gravação da voz, com volume RMS level enquanto canta, atrasada em delayMS e com o ruído
-// de um microfone comum.
+// perform generates the recording of the voice, with RMS volume level while singing, delayed by
+// delayMS and with the noise of an ordinary microphone.
 func (p singer) perform(s *model.Karaoke, level float64, delayMS int, seed int64) []float64 {
 	rng := rand.New(rand.NewSource(seed))
 	notes := ExtractReferenceNotes(s)
@@ -43,7 +43,7 @@ func (p singer) perform(s *model.Karaoke, level float64, delayMS int, seed int64
 		}
 		wander += rng.NormFloat64() * p.drift / 4
 		wander *= 0.9
-		freq := n.FreqHz / 2 // uma voz masculina canta uma oitava abaixo do escrito
+		freq := n.FreqHz / 2 // a male voice sings an octave below what is written
 		if p.monotone {
 			freq = 150
 		}
@@ -63,7 +63,7 @@ func (p singer) perform(s *model.Karaoke, level float64, delayMS int, seed int64
 			phase += 2 * math.Pi * freq * math.Pow(2, c/1200) / testSampleRate
 			env := min(1, t/0.04, float64(length-i)/testSampleRate/0.05)
 			v := 0.0
-			for h, a := range []float64{0.5, 1, 0.8, 0.5, 0.3, 0.15, 0.1} { // vogal, com a fundamental mais fraca
+			for h, a := range []float64{0.5, 1, 0.8, 0.5, 0.3, 0.15, 0.1} { // a vowel, with a weaker fundamental
 				v += a * math.Sin(float64(h+1)*phase)
 			}
 			breath = 0.7*breath + 0.3*rng.NormFloat64()
@@ -76,8 +76,9 @@ func (p singer) perform(s *model.Karaoke, level float64, delayMS int, seed int64
 	return out
 }
 
-// As faixas de nota de cada tipo de cantor são uma decisão do projeto: quem vai mal não pode sair
-// desanimado, e 100 é para quem canta bem mesmo. O volume do microfone e o atraso do som não contam.
+// The score ranges of each kind of singer are a decision of the project: those who do badly must
+// not leave discouraged, and 100 is for those who sing really well. The microphone volume and the
+// sound delay do not count.
 func TestSingersGetFairScores(t *testing.T) {
 	s, err := song.LoadSong("../../songs/marcha-soldado.musicxml")
 	if err != nil {
@@ -88,41 +89,41 @@ func TestSingersGetFairScores(t *testing.T) {
 		singer       singer
 		easy, medium [2]float64
 	}{
-		{"excelente", singerGreat, [2]float64{96, 100}, [2]float64{95, 100}},
-		{"bom", singerGood, [2]float64{92, 99}, [2]float64{88, 97}},
-		{"médio", singerAverage, [2]float64{84, 93}, [2]float64{74, 84}},
-		{"ruim", singerBad, [2]float64{60, 80}, [2]float64{45, 60}},
-		{"qualquer nota", singerRandom, [2]float64{43, 60}, [2]float64{38, 55}},
-		{"uma nota só", singerFlat, [2]float64{43, 60}, [2]float64{38, 55}},
+		{"excellent", singerGreat, [2]float64{96, 100}, [2]float64{95, 100}},
+		{"good", singerGood, [2]float64{92, 99}, [2]float64{88, 97}},
+		{"average", singerAverage, [2]float64{84, 93}, [2]float64{74, 84}},
+		{"bad", singerBad, [2]float64{60, 80}, [2]float64{45, 60}},
+		{"any note", singerRandom, [2]float64{43, 60}, [2]float64{38, 55}},
+		{"a single note", singerFlat, [2]float64{43, 60}, [2]float64{38, 55}},
 	} {
 		for _, mic := range []struct {
 			name    string
 			level   float64
 			delayMS int
-		}{{"normal", 0.08, 0}, {"baixo", 0.006, 0}, {"com atraso", 0.08, 200}} {
+		}{{"normal", 0.08, 0}, {"low", 0.006, 0}, {"with delay", 0.08, 200}} {
 			recording := encodePCM16Mono(tc.singer.perform(s, mic.level, mic.delayMS, 7))
 			for preset, want := range map[*ScoringPreset][2]float64{&PresetEasy: tc.easy, &PresetMedium: tc.medium} {
 				if got := Score(s, recording, testSampleRate, 0, *preset, nil).FinalScore; got < want[0] || got > want[1] {
-					t.Errorf("cantor %s, microfone %s, %s: nota %.0f, esperado de %.0f a %.0f", tc.name, mic.name, preset.Name, got, want[0], want[1])
+					t.Errorf("singer %s, microphone %s, %s: score %.0f, want %.0f to %.0f", tc.name, mic.name, preset.Name, got, want[0], want[1])
 				}
 			}
 		}
 	}
 }
 
-// Trocar de nível precisa mudar a nota de quem não canta perfeitamente.
+// Changing the level must change the score of those who do not sing perfectly.
 func TestLevelsDiffer(t *testing.T) {
 	s, err := song.LoadSong("../../songs/marcha-soldado.musicxml")
 	if err != nil {
 		t.Fatal(err)
 	}
-	for name, p := range map[string]singer{"médio": singerAverage, "ruim": singerBad} {
+	for name, p := range map[string]singer{"average": singerAverage, "bad": singerBad} {
 		recording := encodePCM16Mono(p.perform(s, 0.08, 0, 7))
 		last := math.Inf(1)
 		for _, preset := range []ScoringPreset{PresetEasy, PresetMedium, PresetHard} {
 			got := Score(s, recording, testSampleRate, 0, preset, nil).FinalScore
 			if last-got < 8 {
-				t.Errorf("cantor %s, %s: nota %.0f, perto demais da do nível anterior (%.0f)", name, preset.Name, got, last)
+				t.Errorf("singer %s, %s: score %.0f, too close to that of the previous level (%.0f)", name, preset.Name, got, last)
 			}
 			last = got
 		}
@@ -140,7 +141,7 @@ func TestNotSingingStillScoresLow(t *testing.T) {
 		p := singerGood
 		p.skip = tc.skip
 		if got := Score(s, encodePCM16Mono(p.perform(s, 0.08, 0, 3)), testSampleRate, 0, PresetEasy, nil).FinalScore; got > tc.max {
-			t.Errorf("quem pula %.0f%% das notas tirou %.0f, esperado até %.0f", tc.skip*100, got, tc.max)
+			t.Errorf("skipping %.0f%% of the notes got %.0f, want up to %.0f", tc.skip*100, got, tc.max)
 		}
 	}
 }
@@ -148,13 +149,13 @@ func TestNotSingingStillScoresLow(t *testing.T) {
 func TestEase(t *testing.T) {
 	for _, p := range []ScoringPreset{PresetEasy, PresetMedium, PresetHard} {
 		if lo, hi := ease(0, p.PitchFloor, p.Generosity), ease(100, p.PitchFloor, p.Generosity); lo != p.PitchFloor || math.Abs(hi-100) > 1e-9 {
-			t.Errorf("%s: de %.1f a %.1f", p.Name, lo, hi)
+			t.Errorf("%s: from %.1f to %.1f", p.Name, lo, hi)
 		}
 		last := -1.0
 		for raw := 0.0; raw <= 100; raw++ {
 			got := ease(raw, p.PitchFloor, p.Generosity)
 			if got < last {
-				t.Fatalf("%s: a pontuação caiu de %.1f para %.1f em %.0f", p.Name, last, got, raw)
+				t.Fatalf("%s: the score fell from %.1f to %.1f at %.0f", p.Name, last, got, raw)
 			}
 			last = got
 		}
@@ -172,13 +173,13 @@ func TestVoiceMeter(t *testing.T) {
 			voice[i] = level*math.Sqrt2*math.Sin(2*math.Pi*196*float64(i)/testSampleRate) + silence[i]
 		}
 		if f, ok := m.Hear(voice, testSampleRate); !ok || math.Abs(1200*math.Log2(f/196)) > 15 {
-			t.Errorf("volume %.3f: ouviu %.1f Hz (%v), esperado 196", level, f, ok)
+			t.Errorf("volume %.3f: heard %.1f Hz (%v), want 196", level, f, ok)
 		}
 		if _, ok := m.Hear(silence, testSampleRate); ok {
-			t.Errorf("volume %.3f: ouviu voz no silêncio", level)
+			t.Errorf("volume %.3f: heard a voice in the silence", level)
 		}
 		if _, ok := m.Hear(voice[:100], testSampleRate); ok {
-			t.Error("poucas amostras não bastam")
+			t.Error("too few samples are not enough")
 		}
 	}
 }

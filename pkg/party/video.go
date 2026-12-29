@@ -3,41 +3,43 @@ package party
 import (
 	"bytes"
 	"encoding/binary"
-	"errors"
 	"image"
 	"image/jpeg"
 	"io"
 	"net/http"
 	"time"
+
+	"pioke/pkg/i18n"
 )
 
-// Os vídeos chegam já cortados e convertidos pelo celular em uma sequência de fotos JPEG, cada uma depois do
-// seu tamanho em 4 bytes. Assim o PioKe não precisa entender os formatos de vídeo de cada aparelho.
+// The videos arrive already cut and converted by the phone into a sequence of JPEG photos, each one
+// after its size in 4 bytes. This way PioKe does not need to understand each device's video
+// formats.
 const (
 	maxVideoSeconds = 4
 	videoFPS        = 12
 	maxVideoFrames  = maxVideoSeconds * videoFPS
 	maxVideoSide    = 480
 	maxVideoBytes   = 6 << 20
-	maxVideos       = 6 // esperando para aparecer
+	maxVideos       = 6 // waiting to appear
 	videoEvery      = 20 * time.Second
 )
 
 var (
-	ErrVideoOff  = errors.New("Os vídeos estão desligados no computador.")
-	ErrBadVideo  = errors.New("Não consegui ler esse vídeo. Tente outro.")
-	ErrVideoFull = errors.New("Já há muitos vídeos esperando. Tente daqui a pouco.")
-	ErrVideoSoon = errors.New("Espere um pouco para mandar outro vídeo.")
+	ErrVideoOff  = i18n.Error("Videos are turned off on the computer.")
+	ErrBadVideo  = i18n.Error("I couldn't read that video. Try another one.")
+	ErrVideoFull = i18n.Error("There are already many videos waiting. Try again in a while.")
+	ErrVideoSoon = i18n.Error("Wait a little before sending another video.")
 )
 
-// Video é um vídeo curto e sem som para a tela.
+// Video is a short, silent video for the screen.
 type Video struct {
 	From   string
 	Frames []image.Image
 	FPS    int
 }
 
-// AllowVideos liga ou desliga os vídeos; desligar descarta os que esperavam.
+// AllowVideos turns the videos on or off; turning them off discards the ones waiting.
 func (p *Party) AllowVideos(on bool) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -46,7 +48,7 @@ func (p *Party) AllowVideos(on bool) {
 	}
 }
 
-// NextVideo retorna o próximo vídeo a mostrar, se há algum.
+// NextVideo returns the next video to show, if there is one.
 func (p *Party) NextVideo() (Video, bool) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -58,7 +60,7 @@ func (p *Party) NextVideo() (Video, bool) {
 	return v, true
 }
 
-// checkVideoLocked diz se owner pode mandar um vídeo agora.
+// checkVideoLocked tells whether owner may send a video now.
 func (p *Party) checkVideoLocked(owner guest) error {
 	switch {
 	case !p.videosOn:
@@ -80,7 +82,7 @@ func (p *Party) serveVideo(w http.ResponseWriter, r *http.Request) {
 		finish(w, err)
 		return
 	}
-	// Um de cada vez: abrir as fotos ocupa memória e processador, e a música está tocando.
+	// One at a time: opening the photos takes memory and processing, and the song is playing.
 	p.decoding.Lock()
 	defer p.decoding.Unlock()
 	frames, err := readFrames(http.MaxBytesReader(w, r.Body, maxVideoBytes))
@@ -117,7 +119,8 @@ func readFrames(r io.Reader) ([]image.Image, error) {
 		if err != nil || len(data) != int(size) {
 			return nil, ErrBadVideo
 		}
-		// As medidas são conferidas antes de abrir a foto: uma pequena no arquivo pode ser enorme na memória.
+		// The dimensions are checked before opening the photo: a small one in the file can be huge
+		// in memory.
 		cfg, err := jpeg.DecodeConfig(bytes.NewReader(data))
 		if err != nil || cfg.Width < 1 || cfg.Height < 1 || cfg.Width > maxVideoSide || cfg.Height > maxVideoSide {
 			return nil, ErrBadVideo

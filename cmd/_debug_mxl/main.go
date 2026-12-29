@@ -15,10 +15,10 @@ func main() {
 
 	s, err := song.LoadSong(path)
 	if err != nil {
-		fmt.Printf("ERRO ao carregar: %v\n", err)
+		fmt.Printf("ERROR loading: %v\n", err)
 		os.Exit(1)
 	}
-	fmt.Printf("Title=%q melodia=%d faixas=%d\n", s.Title, len(s.Melody), len(s.Tracks))
+	fmt.Printf("Title=%q melody=%d tracks=%d\n", s.Title, len(s.Melody), len(s.Tracks))
 
 	segs := synth.BuildSegments(s)
 	voiced := 0
@@ -39,14 +39,14 @@ func main() {
 		}
 		cursor += seg.DurationMS
 	}
-	fmt.Printf("primeiro segmento com som: %dms (%.1fs)\n", firstVoicedAt, float64(firstVoicedAt)/1000)
+	fmt.Printf("first segment with sound: %dms (%.1fs)\n", firstVoicedAt, float64(firstVoicedAt)/1000)
 
 	pcm := synth.RenderSong(s)
 	fmt.Printf("pcm bytes=%d\n", len(pcm))
 
 	if err := audio.WriteWAV(out, pcm, synth.SampleRate, synth.ChannelCount); err != nil {
-		fmt.Printf("ERRO ao gravar WAV: %v\n", err)
+		fmt.Printf("ERROR writing WAV: %v\n", err)
 		os.Exit(1)
 	}
-	fmt.Printf("WAV gravado em %s\n", out)
+	fmt.Printf("WAV written to %s\n", out)
 }

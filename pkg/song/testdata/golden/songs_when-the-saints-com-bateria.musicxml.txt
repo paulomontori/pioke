@@ -1,8 +1,8 @@
-lista: "When the Saints Go Marching In (com bateria)", "Tradicional", 168 BPM, tom "C", com letra: true
-música: "When the Saints Go Marching In (com bateria)", "Tradicional", 168 BPM, tom "C", compasso "4/4"
-duração: 45000 ms
-letra: true, em 0 ms
-# cifras
+list: "When the Saints Go Marching In (com bateria)", "Tradicional", 168 BPM, key "C", with lyrics: true
+song: "When the Saints Go Marching In (com bateria)", "Tradicional", 168 BPM, key "C", time signature "4/4"
+duration: 45000 ms
+lyrics: true, at 0 ms
+# chords
    1071 C
    9643 G7
   12500 C

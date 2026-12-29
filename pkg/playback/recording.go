@@ -15,20 +15,21 @@ import (
 	"golang.org/x/text/unicode/norm"
 
 	"pioke/pkg/audio"
+	"pioke/pkg/i18n"
 	"pioke/pkg/model"
 	"pioke/pkg/scoring"
 	"pioke/pkg/synth"
 )
 
-// maxRecordings é o número máximo de gravações mantidas em recordings/ — a cada nova gravação
-// salva, as mais antigas (por data de modificação) são apagadas até respeitar esse limite, pra
-// gravações de teste não acumularem indefinidamente em disco.
+// maxRecordings is the maximum number of recordings kept in recordings/. When a new one is saved,
+// the oldest (by modification date) are deleted until the limit is met, so that test recordings do
+// not pile up on disk.
 const maxRecordings = 10
 
-// RecordingMeta descreve uma gravação de microfone salva junto de uma sessão de reprodução —
-// suficiente pra, depois, alinhar o áudio cantado com a timeline esperada da música (offset entre
-// o início da gravação e o início real da reprodução) e reproduzi-lo com o contexto certo (qual
-// música, qual timbre estava tocando).
+// RecordingMeta describes a microphone recording saved along with a playback session. It is enough
+// to later align the singing with the song's expected timeline (offset between the start of the
+// recording and the actual start of the playback) and to reproduce it with the right context (which
+// song and which timbre were playing).
 type RecordingMeta struct {
 	SongFile   string `json:"song_file"`
 	SongTitle  string `json:"song_title,omitempty"`
@@ -36,90 +37,90 @@ type RecordingMeta struct {
 	Timbre     string `json:"timbre"`
 	SampleRate int    `json:"sample_rate"`
 	Channels   int    `json:"channels"`
-	// NoGuide indica que a melodia guia estava desligada. Com o timbre, permite refazer o áudio que
-	// tocou.
+	// NoGuide says that the guide melody was off. With the timbre, it allows rebuilding the audio
+	// that played.
 	NoGuide bool `json:"no_guide,omitempty"`
-	// GuideVolume é o volume da melodia guia (ver Options).
+	// GuideVolume is the volume of the guide melody (see Options).
 	GuideVolume int `json:"guide_volume,omitempty"`
-	// Transpose e Speed são o tom e a velocidade em que a música tocou (ver Options).
+	// Transpose and Speed are the key and speed the song was played at (see Options).
 	Transpose int `json:"transpose,omitempty"`
 	Speed     int `json:"speed,omitempty"`
 
-	// RecordingStartedAt é o instante (RFC3339) em que a captura do microfone começou de fato.
+	// RecordingStartedAt is the moment (RFC3339) when the microphone capture actually started.
 	RecordingStartedAt string `json:"recording_started_at"`
 
-	// PlaybackOffsetMS é quantos milissegundos depois do início da gravação a reprodução da
-	// música realmente começou a tocar — o instante 0 da timeline da música corresponde a este
-	// offset dentro do WAV gravado, não ao início do arquivo.
+	// PlaybackOffsetMS is how many milliseconds after the start of the recording the song actually
+	// began to play: moment 0 of the song's timeline corresponds to this offset within the recorded
+	// WAV, not to the start of the file.
 	PlaybackOffsetMS int64 `json:"playback_offset_ms"`
 
-	// StoppedAtMS é o ponto da música em que ela foi interrompida; 0 se tocou até o fim.
+	// StoppedAtMS is the point of the song where it was interrupted; 0 if it played to the end.
 	StoppedAtMS int64 `json:"stopped_at_ms,omitempty"`
 }
 
-// startRecording inicia a captura do microfone, se solicitada; retorna nil sem erro quando record
-// é false. Falhas ao iniciar a captura (ex: sem microfone disponível) são reportadas mas não
-// interrompem a reprodução — cantar sem gravar ainda é melhor que não tocar a música.
+// startRecording starts the microphone capture, if requested; it returns nil without an error when
+// record is false. Failures to start the capture (e.g. no microphone available) are reported but do
+// not interrupt the playback: singing without recording is still better than not playing the song.
 func startRecording(record bool) (*audio.MicRecorder, time.Time) {
 	if !record {
 		return nil, time.Time{}
 	}
 	rec, err := audio.NewMicRecorder(synth.SampleRate)
 	if err != nil {
-		fmt.Printf("\n[gravação] aviso: não foi possível captar o microfone (%v) — a música vai tocar normalmente, sem gravar.\n", err)
+		fmt.Printf(i18n.T("\n[recording] warning: could not use the microphone (%v). The song will play normally, without recording.\n"), err)
 		return nil, time.Time{}
 	}
 	return rec, time.Now()
 }
 
-// Recording é o canto gravado durante uma música, pronto para ser avaliado.
+// Recording is the singing recorded during a song, ready to be scored.
 type Recording struct {
 	Song     *model.Karaoke
 	PCM      []byte // mono, 16 bits, synth.SampleRate
-	OffsetMS int64  // ver RecordingMeta.PlaybackOffsetMS
-	Playback []byte // o áudio que tocou durante a gravação, PCM estéreo
+	OffsetMS int64  // see RecordingMeta.PlaybackOffsetMS
+	Playback []byte // the audio that played during the recording, stereo PCM
 
-	StoppedAtMS int64 // ver RecordingMeta.StoppedAtMS
+	StoppedAtMS int64 // see RecordingMeta.StoppedAtMS
 }
 
-// Score avalia a gravação no nível de dificuldade informado, até onde a música tocou. Pode levar alguns segundos: não chame
-// no loop de uma interface gráfica.
+// Score rates the recording at the given difficulty, up to where the song played. It may take a few
+// seconds: do not call it in the loop of a graphical interface.
 func (r *Recording) Score(preset scoring.ScoringPreset) scoring.Result {
 	return scoring.Score(Until(r.Song, r.StoppedAtMS), r.PCM, synth.SampleRate, r.OffsetMS, preset, r.Playback)
 }
 
-// finishRecording para a captura, salva o WAV + metadados em recordings/ e retorna a gravação, ou
-// nil se nada foi gravado. Um erro ao salvar não impede a avaliação.
+// finishRecording stops the capture, saves the WAV + metadata in recordings/ and returns the
+// recording, or nil if nothing was recorded. An error while saving does not prevent the scoring.
 func finishRecording(rec *audio.MicRecorder, recordStart time.Time, offsetMS, stoppedAtMS int64, s *model.Karaoke, playback []byte, opts Options) *Recording {
 	if rec == nil {
 		return nil
 	}
 	pcm := rec.Stop()
 	if len(pcm) == 0 {
-		fmt.Println("\n[gravação] nenhum áudio foi captado do microfone.")
+		fmt.Println(i18n.T("\n[recording] no audio was picked up from the microphone."))
 		return nil
 	}
 	saveRecording(pcm, recordStart, offsetMS, stoppedAtMS, s, opts)
 	return &Recording{Song: s, PCM: pcm, OffsetMS: offsetMS, Playback: playback, StoppedAtMS: stoppedAtMS}
 }
 
-// saveRecording salva o WAV + metadados. opts.SongFile vai nos metadados pra permitir recarregar a
-// timeline esperada depois.
+// saveRecording saves the WAV + metadata. opts.SongFile goes in the metadata so that the expected
+// timeline can be reloaded later.
 func saveRecording(pcm []byte, recordStart time.Time, offsetMS, stoppedAtMS int64, s *model.Karaoke, opts Options) {
 	if err := os.MkdirAll("recordings", 0o755); err != nil {
-		fmt.Printf("\n[gravação] erro ao criar diretório recordings/: %v\n", err)
+		fmt.Printf(i18n.T("\n[recording] error creating the recordings/ folder: %v\n"), err)
 		return
 	}
 
 	slug := slugify(s.Title)
 	if slug == "" {
-		slug = "musica"
+		slug = "song"
 	}
 	base := fmt.Sprintf("recordings/%s_%s", slug, recordStart.Format("20060102-150405"))
 
 	wavPath := base + ".wav"
 	if err := audio.WriteWAV(wavPath, pcm, synth.SampleRate, 1); err != nil {
-		fmt.Printf("\n[gravação] erro ao salvar WAV: %v\n", err)
+		fmt.Printf(i18n.T("\n[recording] error saving the WAV: %v\n"), err)
 		return
 	}
 
@@ -140,24 +141,24 @@ func saveRecording(pcm []byte, recordStart time.Time, offsetMS, stoppedAtMS int6
 	}
 	metaBytes, err := json.MarshalIndent(meta, "", "  ")
 	if err != nil {
-		fmt.Printf("\n[gravação] erro ao serializar metadados: %v\n", err)
+		fmt.Printf(i18n.T("\n[recording] error encoding the metadata: %v\n"), err)
 		return
 	}
 	metaPath := base + ".json"
 	if err := os.WriteFile(metaPath, metaBytes, 0o644); err != nil {
-		fmt.Printf("\n[gravação] erro ao salvar metadados: %v\n", err)
+		fmt.Printf(i18n.T("\n[recording] error saving the metadata: %v\n"), err)
 		return
 	}
 
-	fmt.Printf("\nGravação salva em %s (metadados em %s)\n", wavPath, metaPath)
+	fmt.Printf(i18n.T("\nRecording saved to %s (metadata in %s)\n"), wavPath, metaPath)
 
 	enforceRecordingLimit("recordings")
 }
 
-// enforceRecordingLimit mantém no máximo maxRecordings gravações no diretório dir, apagando as
-// mais antigas (por data de modificação do .wav) quando o limite é excedido. Cada gravação é um
-// par <base>.wav + <base>.json com o mesmo nome base (ver saveRecording); os dois arquivos do
-// par são sempre removidos juntos.
+// enforceRecordingLimit keeps at most maxRecordings recordings in dir, deleting the oldest ones (by
+// the modification date of the .wav) when the limit is exceeded. Each recording is a <base>.wav +
+// <base>.json pair with the same base name (see saveRecording); the two files of the pair are
+// always removed together.
 func enforceRecordingLimit(dir string) {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
@@ -194,12 +195,11 @@ func enforceRecordingLimit(dir string) {
 		_ = os.Remove(filepath.Join(dir, r.base+".wav"))
 		_ = os.Remove(filepath.Join(dir, r.base+".json"))
 	}
-	fmt.Printf("[gravação] limite de %d gravações atingido: %d gravação(ões) mais antiga(s) removida(s) de %s/\n", maxRecordings, excess, dir)
+	fmt.Printf(i18n.T("[recording] limit of %d recordings reached: %d of the oldest removed from %s/\n"), maxRecordings, excess, dir)
 }
 
-// slugify converte um título de música em um nome de arquivo seguro e legível: acentos viram a
-// letra base (ex: "Parabéns" -> "parabens", não "parab-ns"), minúsculas, apenas
-// letras/números/hífen.
+// slugify turns a song title into a safe and readable file name: accented letters become the base
+// letter (e.g. "Parabéns" -> "parabens", not "parab-ns"), lower case, only letters/digits/hyphens.
 func slugify(title string) string {
 	ascii, _, err := transform.String(
 		transform.Chain(norm.NFD, runes.Remove(runes.In(unicode.Mn)), norm.NFC),
@@ -210,7 +210,7 @@ func slugify(title string) string {
 	}
 
 	var b strings.Builder
-	lastDash := true // evita hífen duplicado/inicial
+	lastDash := true // avoids a duplicated/leading hyphen
 	for _, r := range strings.ToLower(ascii) {
 		switch {
 		case r >= 'a' && r <= 'z' || r >= '0' && r <= '9':

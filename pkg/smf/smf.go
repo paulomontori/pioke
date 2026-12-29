@@ -1,23 +1,24 @@
-// Package smf lê arquivos MIDI padrão (Standard MIDI File), o formato de .mid e .kar. Só entende o que
-// está escrito no arquivo; o que é melodia, letra ou acompanhamento fica com quem traduz (ver
+// Package smf reads Standard MIDI Files, the format of .mid and .kar. It only understands what is
+// written in the file; what is melody, lyrics or accompaniment is up to the translator (see
 // parser.ParseKar).
 package smf
 
 import (
 	"bytes"
 	"encoding/binary"
-	"errors"
-	"fmt"
+
+	"pioke/pkg/i18n"
 )
 
-// File é o arquivo como está escrito: tempos em ticks, sem nenhuma interpretação musical.
+// File is the file as written: times in ticks, with no musical interpretation.
 type File struct {
-	Format   int // 0 ou 1
+	Format   int // 0 or 1
 	Division Division
 	Tracks   []Track
 }
 
-// Division diz quanto vale um tick: por semínima ou, se FramesPerSecond > 0, por quadro SMPTE.
+// Division says how much a tick is worth: per quarter note or, if FramesPerSecond > 0, per SMPTE
+// frame.
 type Division struct {
 	TicksPerQuarter int
 	FramesPerSecond float64
@@ -26,17 +27,17 @@ type Division struct {
 
 type Track struct{ Events []Event }
 
-// Event é uma mensagem de canal ou um meta-evento, nunca os dois.
+// Event is a channel message or a meta event, never both.
 type Event struct {
-	Tick    int64 // absoluto
-	Status  byte  // 0x80, 0x90... 0xE0, sem o canal; 0xFF = meta-evento
-	Channel int   // 0 a 15
+	Tick    int64 // absolute
+	Status  byte  // 0x80, 0x90... 0xE0, without the channel; 0xFF = meta event
+	Channel int   // 0 to 15
 	Data    [2]byte
-	Meta    byte   // tipo do meta-evento
-	Payload []byte // bytes crus: a codificação do texto é decidida na tradução
+	Meta    byte   // type of the meta event
+	Payload []byte // raw bytes: the text encoding is decided in the translation
 }
 
-// Mensagens de canal e meta-eventos usados pelo PioKe.
+// Channel messages and meta events used by PioKe.
 const (
 	NoteOff       = 0x80
 	NoteOn        = 0x90
@@ -56,33 +57,33 @@ const (
 
 var trackMark = []byte("MTrk")
 
-var errTruncated = errors.New("arquivo MIDI incompleto")
+var errTruncated = i18n.Error("incomplete MIDI file")
 
-// Parse lê um arquivo MIDI. Coleções antigas têm muitos arquivos com alguns bytes perdidos ou trocados,
-// então aproveita tudo o que dá: de uma faixa danificada fica a parte anterior ao defeito, e a leitura
-// continua na faixa seguinte. Só recusa um arquivo do qual não sobra nada.
+// Parse reads a MIDI file. Old collections have many files with a few bytes lost or swapped, so it
+// uses everything it can: the part of a damaged track before the defect is kept, and the reading
+// goes on in the next track. It only rejects a file from which nothing is left.
 func Parse(data []byte) (*File, error) { return parse(data, false) }
 
-// ParseMeta é como Parse, mas só guarda os meta-eventos: textos, andamento, compasso e tom. É bem mais rápido,
-// porque quase tudo num arquivo são notas.
+// ParseMeta is like Parse, but only keeps the meta events: texts, tempo, time signature and key. It
+// is much faster, because almost everything in a file is notes.
 func ParseMeta(data []byte) (*File, error) { return parse(data, true) }
 
 func parse(data []byte, metaOnly bool) (*File, error) {
 	data = unwrapRIFF(data)
 	if len(data) < 14 || string(data[:4]) != "MThd" {
-		return nil, errors.New("não é um arquivo MIDI")
+		return nil, i18n.Error("not a MIDI file")
 	}
 	size := int64(binary.BigEndian.Uint32(data[4:]))
 	if size < 6 || size > int64(len(data)-8) {
-		return nil, errors.New("cabeçalho MIDI inválido")
+		return nil, i18n.Error("invalid MIDI header")
 	}
 	f := &File{Format: int(binary.BigEndian.Uint16(data[8:]))}
 	switch f.Format {
 	case 0, 1:
 	case 2:
-		return nil, errors.New("arquivo MIDI de formato 2 (sequências independentes) não é suportado")
+		return nil, i18n.Error("MIDI files of format 2 (independent sequences) are not supported")
 	default:
-		return nil, fmt.Errorf("formato MIDI desconhecido: %d", f.Format)
+		return nil, i18n.Errorf("unknown MIDI format: %d", f.Format)
 	}
 	var err error
 	if f.Division, err = parseDivision(binary.BigEndian.Uint16(data[12:])); err != nil {
@@ -91,15 +92,15 @@ func parse(data []byte, metaOnly bool) (*File, error) {
 
 	rest := data[8+size:]
 	var damage error
-	// Depois da última faixa pode haver sobras de outro arquivo, inclusive faixas inteiras: vale a contagem
-	// do cabeçalho.
+	// After the last track there may be leftovers from another file, even whole tracks: the count
+	// in the header is what matters.
 	declared := int(binary.BigEndian.Uint16(data[10:]))
 	for tracks := 0; len(rest) >= 8 && (tracks < declared || declared == 0); {
 		id, body := string(rest[:4]), rest[8:]
 		size := int(min(int64(binary.BigEndian.Uint32(rest[4:])), int64(len(body))))
 		if rest = body[size:]; !bytes.HasPrefix(rest, trackMark) {
-			// O tamanho pode estar errado, ou há outra coisa no meio: a próxima faixa é onde estiver a
-			// próxima marca.
+			// The size may be wrong, or there is something else in between: the next track is
+			// wherever the next mark is.
 			if next := bytes.Index(body, trackMark); next >= 0 {
 				size, rest = min(size, next), body[next:]
 			}
@@ -110,7 +111,7 @@ func parse(data []byte, metaOnly bool) (*File, error) {
 		tracks++
 		events, err := parseTrack(body[:size], metaOnly)
 		if err != nil && damage == nil {
-			damage = fmt.Errorf("faixa %d: %w", tracks, err)
+			damage = i18n.Errorf("track %d: %w", tracks, err)
 		}
 		if len(events) > 0 || err == nil {
 			f.Tracks = append(f.Tracks, Track{Events: events})
@@ -120,12 +121,12 @@ func parse(data []byte, metaOnly bool) (*File, error) {
 		return nil, damage
 	}
 	if len(f.Tracks) == 0 {
-		return nil, errors.New("arquivo MIDI sem nenhuma faixa")
+		return nil, i18n.Error("MIDI file without any tracks")
 	}
 	return f, nil
 }
 
-// unwrapRIFF tira o invólucro de arquivos .rmi, às vezes renomeados para .mid.
+// unwrapRIFF removes the wrapper of .rmi files, sometimes renamed to .mid.
 func unwrapRIFF(data []byte) []byte {
 	if len(data) >= 20 && string(data[:4]) == "RIFF" && string(data[8:12]) == "RMID" {
 		if i := bytes.Index(data, []byte("MThd")); i >= 0 {
@@ -138,13 +139,13 @@ func unwrapRIFF(data []byte) []byte {
 func parseDivision(v uint16) (Division, error) {
 	if v&0x8000 == 0 {
 		if v == 0 {
-			return Division{}, errors.New("divisão de tempo MIDI inválida")
+			return Division{}, i18n.Error("invalid MIDI time division")
 		}
 		return Division{TicksPerQuarter: int(v)}, nil
 	}
 	frames, ticks := -int(int8(v>>8)), int(v&0xFF)
 	if ticks == 0 || frames != 24 && frames != 25 && frames != 29 && frames != 30 {
-		return Division{}, errors.New("divisão de tempo SMPTE inválida")
+		return Division{}, i18n.Error("invalid SMPTE time division")
 	}
 	fps := float64(frames)
 	if frames == 29 {
@@ -153,15 +154,15 @@ func parseDivision(v uint16) (Division, error) {
 	return Division{FramesPerSecond: fps, TicksPerFrame: ticks}, nil
 }
 
-// parseTrack retorna, junto com um erro, os eventos lidos antes dele.
+// parseTrack returns, along with an error, the events read before it.
 func parseTrack(data []byte, metaOnly bool) ([]Event, error) {
 	var events []Event
 	if !metaOnly {
-		events = make([]Event, 0, len(data)/4) // uma nota ocupa uns 3 ou 4 bytes
+		events = make([]Event, 0, len(data)/4) // a note takes about 3 or 4 bytes
 	}
 	r := reader{data: data}
 	tick := int64(0)
-	running := byte(0) // último status de canal, que as mensagens seguintes podem omitir
+	running := byte(0) // last channel status, which the following messages may omit
 	for len(r.data) > 0 {
 		delta, err := r.varLen()
 		if err != nil {
@@ -174,7 +175,7 @@ func parseTrack(data []byte, metaOnly bool) ([]Event, error) {
 		status := r.data[0]
 		if status < 0x80 {
 			if running == 0 {
-				return events, fmt.Errorf("byte 0x%02X fora de lugar", status)
+				return events, i18n.Errorf("byte 0x%02X out of place", status)
 			}
 			status = running
 		} else {
@@ -195,12 +196,12 @@ func parseTrack(data []byte, metaOnly bool) ([]Event, error) {
 			if kind[0] == MetaEnd {
 				return events, nil
 			}
-		case status == 0xF0 || status == 0xF7: // SysEx: instruções para um aparelho específico
+		case status == 0xF0 || status == 0xF7: // SysEx: instructions for a specific device
 			if _, err := r.block(); err != nil {
 				return events, err
 			}
 		case status > 0xF0:
-			return events, fmt.Errorf("mensagem 0x%02X não existe em arquivo", status)
+			return events, i18n.Errorf("message 0x%02X does not exist in a file", status)
 		default:
 			running = status
 			ev := Event{Tick: tick, Status: status & 0xF0, Channel: int(status & 0x0F)}
@@ -214,7 +215,7 @@ func parseTrack(data []byte, metaOnly bool) ([]Event, error) {
 			}
 			for i, v := range b {
 				if v > 0x7F {
-					return events, fmt.Errorf("byte de dados inválido: 0x%02X", v)
+					return events, i18n.Errorf("invalid data byte: 0x%02X", v)
 				}
 				ev.Data[i] = v
 			}
@@ -237,7 +238,7 @@ func (r *reader) take(n int) ([]byte, error) {
 	return b, nil
 }
 
-// varLen lê um número de tamanho variável: 7 bits por byte, até 4 bytes.
+// varLen reads a variable-length number: 7 bits per byte, up to 4 bytes.
 func (r *reader) varLen() (int64, error) {
 	var v int64
 	for range 4 {
@@ -250,10 +251,10 @@ func (r *reader) varLen() (int64, error) {
 			return v, nil
 		}
 	}
-	return 0, errors.New("número de tamanho variável inválido")
+	return 0, i18n.Error("invalid variable-length number")
 }
 
-// block lê um bloco precedido do próprio tamanho.
+// block reads a block preceded by its own size.
 func (r *reader) block() ([]byte, error) {
 	n, err := r.varLen()
 	if err != nil {

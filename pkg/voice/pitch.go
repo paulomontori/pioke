@@ -9,27 +9,29 @@ const (
 	lowestHz  = 70
 	highestHz = 900
 
-	// A afinação é procurada numa versão com 1/decimation das amostras, e só acertada na original.
+	// The pitch is searched for in a version with 1/decimation of the samples, and only fine-tuned
+	// in the original.
 	decimation = 4
-	// voicedBelow é a diferença entre um período e o seguinte, de 0 a 1, até a qual o som é uma nota.
+	// voicedBelow is the difference between one period and the next, from 0 to 1, up to which the
+	// sound is a note.
 	voicedBelow = 0.15
-	// stillVoicedBelow vale para quem já estava cantando: uma nota soprosa não pode ficar entrando e saindo da
-	// afinação.
+	// stillVoicedBelow applies to someone who was already singing: a breathy note must not keep going in
+	// and out of the pitch correction.
 	stillVoicedBelow = 0.35
 )
 
-// pitchTracker mede o período da voz pelo método YIN.
+// pitchTracker measures the period of the voice with the YIN method.
 type pitchTracker struct {
 	rate   float64
-	full   []float64 // anel com as últimas amostras
+	full   []float64 // ring with the last samples
 	pos    int
-	period float64 // em amostras; vale o último encontrado
+	period float64 // in samples; the last one found is valid
 
 	minLag, maxLag int
 	window         int
-	low            []float64 // últimas amostras, decimadas, em ordem
+	low            []float64 // last samples, decimated, in order
 	diff           []float64
-	recent         []float64 // as últimas amostras em ordem, para o acerto fino
+	recent         []float64 // the last samples in order, for the fine tuning
 	history        [3]float64
 	silent         int
 }
@@ -53,7 +55,7 @@ func (t *pitchTracker) write(x float64) {
 	}
 }
 
-// detect atualiza period e informa se há uma nota sendo cantada.
+// detect updates period and tells whether a note is being sung.
 func (t *pitchTracker) detect() bool {
 	n := copy(t.recent, t.full[t.pos:])
 	copy(t.recent[n:], t.full[:t.pos])
@@ -72,7 +74,7 @@ func (t *pitchTracker) detect() bool {
 		return false
 	}
 
-	// Compara o fim do sinal com ele mesmo atrasado, e divide pela média até ali.
+	// Compare the end of the signal with itself delayed, and divide by the average up to there.
 	end := len(t.low)
 	limit := voicedBelow
 	if t.silent == 0 {
@@ -92,8 +94,8 @@ func (t *pitchTracker) detect() bool {
 			t.diff[d] = s * float64(d) / sum
 		}
 	}
-	// O primeiro vale quase tão fundo quanto o mais fundo é o período: os seguintes são múltiplos dele, e um
-	// bem mais raso antes é uma ressonância.
+	// The first valley almost as deep as the deepest one is the period: the following ones are multiples
+	// of it, and a much shallower one before it is a resonance.
 	deepest := slices.Min(t.diff[t.minLag:])
 	for d := t.minLag + 1; d < t.maxLag && deepest < limit; d++ {
 		if t.diff[d] <= deepest+0.1 && t.diff[d] <= t.diff[d-1] && t.diff[d] <= t.diff[d+1] {
@@ -107,7 +109,7 @@ func (t *pitchTracker) detect() bool {
 	}
 	period := t.refine(lag * decimation)
 
-	// Um salto isolado costuma ser engano de oitava.
+	// An isolated jump is usually an octave mistake.
 	if t.silent > 4 {
 		t.history = [3]float64{period, period, period}
 	}
@@ -116,12 +118,12 @@ func (t *pitchTracker) detect() bool {
 	a, b, c := t.history[0], t.history[1], t.history[2]
 	t.period = max(min(a, b), min(max(a, b), c))
 	if math.Abs(math.Log2(t.period/period)) < 0.08 {
-		t.period = period // sem salto, vale a medida mais nova
+		t.period = period // without a jump, the newest measurement is valid
 	}
 	return true
 }
 
-// refine acha o período nas amostras originais, em torno de near.
+// refine finds the period in the original samples, around near.
 func (t *pitchTracker) refine(near int) float64 {
 	const around = decimation + 1
 	end, window := len(t.recent), t.window*decimation
@@ -146,32 +148,34 @@ func (t *pitchTracker) refine(near int) float64 {
 	return period
 }
 
-// shifter muda a altura da voz sem mudar o timbre, pelo método PSOLA: recorta a voz em grãos de dois períodos,
-// que se cruzam suavemente, e os repete mais juntos (mais agudo) ou mais afastados (mais grave). Cada grão sai
-// como entrou, então as ressonâncias da boca, que fazem a voz parecer a da própria pessoa, ficam no lugar. Para
-// não faltar nem sobrar som, um período é repetido ou pulado de vez em quando.
+// shifter changes the pitch of the voice without changing the timbre, by the PSOLA method: it cuts the
+// voice into grains of two periods, which cross smoothly, and repeats them closer together (higher) or
+// farther apart (lower). Each grain comes out as it went in, so the resonances of the mouth, which make
+// the voice sound like the person's own, stay in place. So that sound is neither missing nor left over, a
+// period is repeated or skipped now and then.
 //
-// Um grão começa a tocar enquanto ainda está chegando, então o atraso fica entre zero e pouco mais de um período.
+// A grain starts playing while it is still arriving, so the delay stays between zero and a little over
+// one period.
 type shifter struct {
 	buf  []float64
 	mask int
-	now  float64 // amostras recebidas
+	now  float64 // samples received
 
 	grains []grain
-	mark   float64 // centro, na entrada, do último grão
-	center float64 // centro, na saída, do último grão
-	// nudge desloca o próximo grão, na entrada e na saída por igual, para ele se centrar no pulso da voz.
+	mark   float64 // center, in the input, of the last grain
+	center float64 // center, in the output, of the last grain
+	// nudge shifts the next grain, equally in the input and the output, to center it on the pulse of the voice.
 	nudge float64
 }
 
 type grain struct {
-	offset      float64 // quanto a saída está atrasada em relação à entrada
-	center      float64 // na saída
-	left, right float64 // duração de cada metade
+	offset      float64 // how far the output lags behind the input
+	center      float64 // in the output
+	left, right float64 // length of each half
 	gain        float64
 }
 
-const shifterMargin = 3 // amostras de que hermite precisa à frente
+const shifterMargin = 3 // samples that hermite needs ahead
 
 func newShifter(rate float64) *shifter {
 	size := 1
@@ -209,17 +213,18 @@ func (s *shifter) next(x, ratio, period float64) float64 {
 	return out
 }
 
-// launch cria o grão com centro em center na saída.
+// launch creates the grain centered at center in the output.
 func (s *shifter) launch(center, ratio, period float64) {
 	mark := s.mark + period + s.nudge
 	for center-mark < shifterMargin {
 		mark -= period
 	}
-	for center-mark > shifterMargin+1.3*period { // a folga evita pular e repetir sem parar na mesma altura
+	for center-mark > shifterMargin+1.3*period { // the slack avoids endlessly skipping and repeating at the same pitch
 		mark += period
 	}
 	if n := len(s.grains); n > 0 {
-		// O grão anterior some no mesmo tempo em que este aparece: na altura original, a soma é a própria voz.
+		// The previous grain fades out in the same time as this one fades in: at the original pitch, the
+		// sum is the voice itself.
 		if last := &s.grains[n-1]; s.now-1 <= last.center+1 {
 			last.right = period
 		}
@@ -232,8 +237,9 @@ func (s *shifter) launch(center, ratio, period float64) {
 	}
 }
 
-// pulseAfter diz a que distância de mark está o pulso mais próximo da voz, pelo centro da energia do último
-// período. Um grão precisa ter o pulso no meio: com um em cada ponta, ao afastar os grãos eles sairiam em dobro.
+// pulseAfter tells how far from mark the nearest pulse of the voice is, by the center of energy of the
+// last period. A grain needs to have the pulse in the middle: with one at each end, they would come out
+// doubled when the grains are moved apart.
 func (s *shifter) pulseAfter(mark, period float64) float64 {
 	n := int(period)
 	var re, im float64

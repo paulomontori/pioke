@@ -8,9 +8,10 @@ import (
 	"pioke/pkg/synth"
 )
 
-// tidy põe tudo em ordem, tira as sobreposições da melodia e faz a duração cobrir todas as notas e sílabas.
+// tidy puts everything in order, removes the overlaps from the melody and makes the duration cover
+// all the notes and syllables.
 func tidy(k *model.Karaoke) {
-	// Ordena a letra levando junto os índices que a melodia guarda.
+	// Sort the lyrics along with the indexes the melody keeps.
 	order := make([]int, len(k.Lyrics))
 	for i := range order {
 		order[i] = i
@@ -35,7 +36,7 @@ func tidy(k *model.Karaoke) {
 	for _, n := range k.Melody {
 		if last := len(melody) - 1; last >= 0 {
 			if melody[last].StartMS == n.StartMS {
-				continue // duas notas juntas: canta-se a primeira
+				continue // two notes together: the first one is sung
 			}
 			melody[last].DurationMS = min(melody[last].DurationMS, n.StartMS-melody[last].StartMS)
 		}
@@ -58,7 +59,8 @@ func tidy(k *model.Karaoke) {
 	}
 }
 
-// clip tira a parte de um trecho que ficaria antes do início da música; ok é false se não sobra nada.
+// clip removes the part of a stretch that would fall before the start of the song; ok is false if
+// nothing is left.
 func clip(start, dur int64) (int64, int64, bool) {
 	if start < 0 {
 		start, dur = 0, start+dur

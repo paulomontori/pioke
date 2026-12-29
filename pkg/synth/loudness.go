@@ -7,9 +7,9 @@ import (
 )
 
 const (
-	// targetLoudness é o volume médio (RMS) dos trechos com som, em relação ao máximo: cerca de -16 dB.
+	// targetLoudness is the average volume (RMS) of the parts with sound, relative to the maximum: about -16 dB.
 	targetLoudness = 0.16
-	// maxBoost limita quanto a música pode passar do pico, para o limitador não achatar a dinâmica.
+	// maxBoost limits how far the song may go over the peak, so that the limiter does not flatten the dynamics.
 	maxBoost = 2.8 // 9 dB
 
 	loudnessWindows  = 16
@@ -17,12 +17,12 @@ const (
 	loudnessBlockMS  = 300
 )
 
-// songGain decide o volume da música, para todas ficarem com um volume médio parecido, seja qual for o
-// SoundFont. Só pelo pico, um único ataque forte deixaria a música inteira baixa; o que passar do máximo fica
-// com o limitador.
+// songGain decides the volume of the song, so that all of them have a similar average volume, whatever
+// the SoundFont. By the peak alone, a single loud hit would make the whole song quiet; whatever goes over
+// the maximum is left to the limiter.
 func songGain(peak, loudness float64) float64 {
 	if peak <= 0 {
-		return 1 // os trechos estimados podem ser mudos, e aí o limitador cuida do resto
+		return 1 // the estimated parts may be silent, and then the limiter takes care of the rest
 	}
 	gain := realPeak * peakEstimateBias / peak
 	if loudness > 0 {
@@ -31,7 +31,8 @@ func songGain(peak, loudness float64) float64 {
 	return gain
 }
 
-// estimateLoudness prevê o volume médio da música sem gerá-la inteira, por trechos espalhados do começo ao fim.
+// estimateLoudness predicts the average volume of the song without generating all of it, from parts
+// spread from start to end.
 func (p *realPlan) estimateLoudness() (float64, error) {
 	count := int(min(p.endMS/loudnessWindowMS+1, loudnessWindows))
 	powers := make([][]float64, count)
@@ -53,7 +54,7 @@ func (p *realPlan) estimateLoudness() (float64, error) {
 	return gatedLoudness(slices.Concat(powers...)), nil
 }
 
-// blockPowers retorna a potência média de cada bloco de som.
+// blockPowers returns the average power of each block of sound.
 func blockPowers(left, right []float32) []float64 {
 	size := sampleAt(loudnessBlockMS)
 	var powers []float64
@@ -69,8 +70,8 @@ func blockPowers(left, right []float32) []float64 {
 	return powers
 }
 
-// gatedLoudness é o RMS dos blocos com som. Silêncios e passagens bem mais baixas que o resto ficam de fora,
-// para não fazerem a música parecer mais baixa do que é.
+// gatedLoudness is the RMS of the blocks with sound. Silences and passages much quieter than the rest are
+// left out, so that they do not make the song seem quieter than it is.
 func gatedLoudness(powers []float64) float64 {
 	gate := mean(powers) / 10
 	return math.Sqrt(mean(slices.DeleteFunc(powers, func(v float64) bool { return v < gate })))

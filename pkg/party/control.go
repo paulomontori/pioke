@@ -1,42 +1,43 @@
 package party
 
 import (
-	"errors"
 	"slices"
+
+	"pioke/pkg/i18n"
 )
 
-// Command é um pedido de quem está cantando, pelo celular, sobre a própria música.
+// Command is a request from the person singing, from their phone, about their own song.
 type Command string
 
 const (
-	Start    Command = "start" // começar já, para quem é o próximo da fila
+	Start    Command = "start" // start now, for whoever is next in the queue
 	Pause    Command = "pause"
 	Resume   Command = "resume"
 	ToneUp   Command = "tone-up"
 	ToneDown Command = "tone-down"
 	Faster   Command = "faster"
 	Slower   Command = "slower"
-	Skip     Command = "skip" // desistir da música e passar para a próxima da fila
+	Skip     Command = "skip" // give up the song and go to the next one in the queue
 )
 
 var songCommands = []Command{Pause, Resume, ToneUp, ToneDown, Faster, Slower, Skip}
 
-const maxCommands = 8 // esperando a tela atender
+const maxCommands = 8 // waiting for the screen to handle them
 
 var (
-	ErrNotSinging = errors.New("Só quem está cantando pode mudar a música.")
-	ErrNotNext    = errors.New("Ainda não é a sua vez.")
-	ErrBadCommand = errors.New("Comando desconhecido.")
+	ErrNotSinging = i18n.Error("Only the person singing can change the song.")
+	ErrNotNext    = i18n.Error("It's not your turn yet.")
+	ErrBadCommand = i18n.Error("Unknown command.")
 )
 
-// Status é como a música do momento está tocando.
+// Status is how the current song is playing.
 type Status struct {
 	Paused bool `json:"paused"`
-	Tone   int  `json:"tone"`  // em semitons
-	Speed  int  `json:"speed"` // em porcentagem da original
+	Tone   int  `json:"tone"`  // in semitones
+	Speed  int  `json:"speed"` // as a percentage of the original
 }
 
-// SetStatus conta aos celulares como a música está tocando.
+// SetStatus tells the phones how the song is playing.
 func (p *Party) SetStatus(s Status) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -45,7 +46,7 @@ func (p *Party) SetStatus(s Status) {
 	}
 }
 
-// control guarda um comando, se owner pode dá-lo.
+// control keeps a command, if owner may give it.
 func (p *Party) control(owner guest, c Command) error {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -66,7 +67,7 @@ func (p *Party) control(owner guest, c Command) error {
 	return nil
 }
 
-// TakeCommands retorna os comandos que chegaram desde a última chamada.
+// TakeCommands returns the commands that arrived since the last call.
 func (p *Party) TakeCommands() []Command {
 	p.mu.Lock()
 	defer p.mu.Unlock()

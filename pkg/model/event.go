@@ -1,6 +1,6 @@
 package model
 
-// PlaybackState representa o estado atual da reprodução
+// PlaybackState is the current state of the playback
 type PlaybackState int
 
 const (
@@ -9,8 +9,8 @@ const (
 	PAUSED
 )
 
-// PlaybackEvent é a posição e o estado da reprodução, emitidos pelo engine. O que toca ou se canta nesse
-// instante sai de Karaoke, pela posição.
+// PlaybackEvent is the position and state of the playback, emitted by the engine. What plays or is
+// sung at that moment comes from Karaoke, by the position.
 type PlaybackEvent struct {
 	CurrentTimeMS int64
 	State         PlaybackState

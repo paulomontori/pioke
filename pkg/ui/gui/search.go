@@ -7,23 +7,25 @@ import (
 	"github.com/hajimehoshi/ebiten/v2/inpututil"
 	"github.com/hajimehoshi/ebiten/v2/text/v2"
 	"github.com/hajimehoshi/ebiten/v2/vector"
+
+	"pioke/pkg/i18n"
 )
 
-// Campo de busca, entre o cabeçalho e a lista.
+// Search field, between the header and the list.
 const (
 	searchX      = sidePadding
 	searchY      = 98
 	searchW      = 560
 	searchH      = 34
-	searchClearW = 40 // botão de limpar, na ponta direita do campo
+	searchClearW = 40 // clear button, at the right end of the field
 )
 
 func inSearch(x, y int) bool {
 	return x >= searchX && x < searchX+searchW && y >= searchY && y < searchY+searchH
 }
 
-// clickSearch trata um clique no campo e informa se (x, y) está nele. Não é preciso clicar para buscar:
-// digitar sempre busca.
+// clickSearch handles a click on the field and tells whether (x, y) is in it. There is no need to
+// click to search: typing always searches.
 func (s *SelectScreen) clickSearch(x, y int) bool {
 	if !inSearch(x, y) {
 		return false
@@ -35,7 +37,8 @@ func (s *SelectScreen) clickSearch(x, y int) bool {
 	return true
 }
 
-// typed acrescenta à busca o que foi digitado. Digitar com o foco nos botões volta para a lista.
+// typed adds what was typed to the search. Typing with the focus on the buttons goes back to the
+// list.
 func (s *SelectScreen) typed(chars string, backspace bool) {
 	query := strings.TrimLeft(s.query+chars, " ")
 	if backspace && query != "" {
@@ -57,7 +60,7 @@ func (s *SelectScreen) drawSearch(screen *ebiten.Image) {
 	vector.FillRect(screen, searchX, searchY, searchW, searchH, ColorOptionBG, false)
 	const middle = searchY + searchH/2
 	if s.query == "" {
-		drawTextAt(screen, "Buscar por música ou artista", s.fonts.Header, ColorUpcoming, searchX+optionPadding, middle, text.AlignStart, text.AlignCenter)
+		drawTextAt(screen, i18n.T("Search by song or artist"), s.fonts.Header, ColorUpcoming, searchX+optionPadding, middle, text.AlignStart, text.AlignCenter)
 		return
 	}
 	vector.StrokeRect(screen, searchX, searchY, searchW, searchH, 2, ColorCurrent, false)

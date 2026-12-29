@@ -1,35 +1,35 @@
-// Package party deixa a plateia participar pelo celular: uma página na rede local em que cada um busca
-// músicas, põe na fila e manda emojis para a tela. Não depende da interface gráfica, que consulta a fila e
-// as reações aqui.
+// Package party lets the audience take part from their phones: a page on the local network where
+// each person searches for songs, puts them in the queue and sends emojis to the screen. It does
+// not depend on the graphical interface, which looks up the queue and the reactions here.
 package party
 
 import (
 	"crypto/sha256"
-	"errors"
 	"slices"
 	"strings"
 	"sync"
 	"time"
 	"unicode"
 
+	"pioke/pkg/i18n"
 	"pioke/pkg/song"
 )
 
 const (
-	maxPerPerson = 3 // músicas de uma pessoa esperando ao mesmo tempo, para sobrar vez para todos
+	maxPerPerson = 3 // songs of one person waiting at the same time, so that everyone gets a turn
 	maxQueue     = 100
 	maxName      = 20
 
-	// Emojis: uma rajada de reactionBurst e depois um a cada reactionEvery.
+	// Emojis: a burst of reactionBurst and then one every reactionEvery.
 	reactionBurst = 6
 	reactionEvery = 400 * time.Millisecond
-	maxReactions  = 60 // esperando para aparecer na tela
+	maxReactions  = 60 // waiting to appear on screen
 )
 
-// Emojis são as reações aceitas, pelo nome.
+// Emojis are the accepted reactions, by name.
 var Emojis = []Emoji{
-	{"palmas", "👏"}, {"coracao", "❤️"}, {"fogo", "🔥"}, {"risada", "😂"}, {"apaixonado", "😍"},
-	{"festa", "🎉"}, {"rock", "🤘"}, {"estrela", "⭐"}, {"microfone", "🎤"}, {"susto", "😱"},
+	{"clap", "👏"}, {"heart", "❤️"}, {"fire", "🔥"}, {"laugh", "😂"}, {"love", "😍"},
+	{"party", "🎉"}, {"rock", "🤘"}, {"star", "⭐"}, {"microphone", "🎤"}, {"shock", "😱"},
 }
 
 type Emoji struct {
@@ -38,16 +38,16 @@ type Emoji struct {
 }
 
 var (
-	ErrUnknownSong = errors.New("Não achei essa música.")
-	ErrNoName      = errors.New("Diga seu nome para entrar na fila.")
-	ErrTooMany     = errors.New("Você já tem 3 músicas na fila. Cante uma e volte!")
-	ErrRepeated    = errors.New("Essa música já está na fila.")
-	ErrFull        = errors.New("A fila está cheia.")
-	ErrNotYours    = errors.New("Essa música não está mais na fila.")
-	ErrTooFast     = errors.New("Calma! Espere um pouquinho.")
+	ErrUnknownSong = i18n.Error("I couldn't find that song.")
+	ErrNoName      = i18n.Error("Give your name to join the queue.")
+	ErrTooMany     = i18n.Error("You already have 3 songs in the queue. Sing one and come back!")
+	ErrRepeated    = i18n.Error("That song is already in the queue.")
+	ErrFull        = i18n.Error("The queue is full.")
+	ErrNotYours    = i18n.Error("That song is no longer in the queue.")
+	ErrTooFast     = i18n.Error("Easy! Wait a moment.")
 )
 
-// Request é uma música pedida.
+// Request is a requested song.
 type Request struct {
 	ID     int
 	Song   song.SongMetadata
@@ -56,31 +56,32 @@ type Request struct {
 	owner guest
 }
 
-// Reaction é um emoji mandado para a tela.
+// Reaction is an emoji sent to the screen.
 type Reaction struct {
-	Emoji string // o nome, ver Emojis
+	Emoji string // the name, see Emojis
 	From  string
 }
 
-// Playing é a música do momento.
+// Playing is the current song.
 type Playing struct {
 	Title, Artist string
-	Singer        string // vazio se foi escolhida na tela
+	Singer        string // empty if it was picked on screen
 	Status        Status
 
 	owner guest
 }
 
-// guest identifica um celular. É o resumo do código que ele guarda, que nunca volta para os outros.
+// guest identifies a phone. It is the hash of the code the phone keeps, which is never sent to the
+// others.
 type guest [sha256.Size]byte
 
 type entry struct {
 	song   song.SongMetadata
 	search string
-	artist int // posição em Party.artists
+	artist int // position in Party.artists
 }
 
-// Party é a fila e as reações de uma noite. Pode ser usada por várias goroutines.
+// Party is the queue and the reactions of an evening. Several goroutines can use it.
 type Party struct {
 	catalog []entry
 	artists []artist
@@ -95,11 +96,11 @@ type Party struct {
 	videosOn  bool
 	lastVideo map[guest]time.Time
 	voting    *voting
-	seen      map[guest]time.Time // quando cada celular perguntou o estado pela última vez
-	credit    map[guest]time.Time // quando a pessoa volta a ter todos os emojis da rajada
+	seen      map[guest]time.Time // when each phone last asked for the state
+	credit    map[guest]time.Time // when the person gets back the whole burst of emojis
 	now       func() time.Time
 
-	decoding sync.Mutex // ver serveVideo
+	decoding sync.Mutex // see serveVideo
 }
 
 func New(songs []song.SongMetadata) *Party {
@@ -114,7 +115,7 @@ func New(songs []song.SongMetadata) *Party {
 
 func oneLine(s string) string { return strings.Join(strings.Fields(s), " ") }
 
-// cleanName tira do nome o que atrapalharia a tela.
+// cleanName takes out of the name what would disturb the screen.
 func cleanName(s string) string {
 	s = strings.Map(func(r rune) rune {
 		if unicode.IsSpace(r) {
@@ -136,7 +137,7 @@ type found struct {
 
 const anyArtist = -1
 
-// matches retorna os números das músicas do artista, ou de anyArtist, que têm todas as palavras de query.
+// matches returns the numbers of the songs by artist, or by anyArtist, that have every word of query.
 func (p *Party) matches(query string, artist int) []int {
 	words := strings.Fields(song.Normalize(query))
 	var out []int
@@ -151,8 +152,8 @@ func (p *Party) matches(query string, artist int) []int {
 	return out
 }
 
-// search retorna até limit músicas encontradas por matches, a partir da de número offset, e quantas são ao
-// todo.
+// search returns up to limit songs found by matches, starting from number offset, and how many there
+// are in all.
 func (p *Party) search(query string, artist, offset, limit int) (page []found, total int) {
 	all := p.matches(query, artist)
 	for _, i := range all[min(offset, len(all)):min(offset+limit, len(all))] {
@@ -192,7 +193,7 @@ func (p *Party) add(owner guest, songID int, singer string) error {
 	return nil
 }
 
-// cancel tira da fila um pedido do próprio celular.
+// cancel takes one of the phone's own requests out of the queue.
 func (p *Party) cancel(owner guest, id int) error {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -204,21 +205,21 @@ func (p *Party) cancel(owner guest, id int) error {
 	return nil
 }
 
-// Remove tira da fila qualquer pedido: é para quem está no computador.
+// Remove takes any request out of the queue: it is for whoever is at the computer.
 func (p *Party) Remove(id int) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	p.queue = slices.DeleteFunc(p.queue, func(r Request) bool { return r.ID == id })
 }
 
-// Queue retorna os pedidos, na ordem.
+// Queue returns the requests, in order.
 func (p *Party) Queue() []Request {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	return slices.Clone(p.queue)
 }
 
-// Next tira da fila o primeiro pedido.
+// Next takes the first request out of the queue.
 func (p *Party) Next() (Request, bool) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -230,16 +231,16 @@ func (p *Party) Next() (Request, bool) {
 	return r, true
 }
 
-// SetPlaying conta aos celulares que r começou; r.Singer vazio é uma música escolhida na tela.
+// SetPlaying tells the phones that r started; an empty r.Singer is a song picked on screen.
 func (p *Party) SetPlaying(r Request) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	p.commands = nil // os que sobraram eram para a música anterior
+	p.commands = nil // the ones left over were for the previous song
 	p.playing = &Playing{Status: Status{Speed: 100}, Title: oneLine(r.Song.Title), Artist: oneLine(r.Song.Artist), Singer: r.Singer, owner: r.owner}
 	p.voting = &voting{song: *p.playing, votes: map[guest]int{}}
 }
 
-// SetIdle conta aos celulares que não há música tocando.
+// SetIdle tells the phones that no song is playing.
 func (p *Party) SetIdle() {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -248,7 +249,7 @@ func (p *Party) SetIdle() {
 
 func (p *Party) react(owner guest, emoji, from string) error {
 	if !slices.ContainsFunc(Emojis, func(e Emoji) bool { return e.Name == emoji }) {
-		return errors.New("Emoji desconhecido.")
+		return i18n.Error("Unknown emoji.")
 	}
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -260,7 +261,7 @@ func (p *Party) react(owner guest, emoji, from string) error {
 	if full.Sub(now) > (reactionBurst-1)*reactionEvery {
 		return ErrTooFast
 	}
-	if len(p.credit) > 1000 { // quem já está com tudo liberado não precisa ser lembrado
+	if len(p.credit) > 1000 { // whoever has everything available again does not need to be remembered
 		for g, t := range p.credit {
 			if t.Before(now) {
 				delete(p.credit, g)
@@ -274,7 +275,7 @@ func (p *Party) react(owner guest, emoji, from string) error {
 	return nil
 }
 
-// TakeReactions retorna as reações que chegaram desde a última chamada.
+// TakeReactions returns the reactions that arrived since the last call.
 func (p *Party) TakeReactions() []Reaction {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -294,17 +295,18 @@ type queued struct {
 }
 
 type state struct {
-	Playing *queued  `json:"playing"`
-	Queue   []queued `json:"queue"`
-	Videos  bool     `json:"videos"` // aceita vídeos
-	Voting  *ballot  `json:"voting"` // nil sem votação
+	Playing *queued   `json:"playing"`
+	Queue   []queued  `json:"queue"`
+	Videos  bool      `json:"videos"` // accepts videos
+	Voting  *ballot   `json:"voting"` // nil without a vote
+	Lang    i18n.Lang `json:"lang"`   // the page follows the language of the computer
 }
 
-// state descreve a noite para um celular.
+// state describes the evening to a phone.
 func (p *Party) state(owner guest) state {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	s := state{Queue: []queued{}, Videos: p.videosOn}
+	s := state{Queue: []queued{}, Videos: p.videosOn, Lang: i18n.Current()}
 	if p.now().Sub(p.seen[owner]) > time.Second && (len(p.seen) < 1000 || !p.seen[owner].IsZero()) {
 		p.seen[owner] = p.now()
 	}

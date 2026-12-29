@@ -7,25 +7,24 @@ import (
 	"golang.org/x/image/font/gofont/goregular"
 )
 
-// Fonts agrupa as faces de texto escaláveis usadas pela tela de reprodução, em tamanhos fixos
-// pensados pra leitura a distância (cenário de karaokê, possivelmente numa TV) — bem maiores que a
-// fonte de debug de 7x13px usada antes.
+// Fonts groups the scalable text faces used by the playback screen, in fixed sizes meant for
+// reading from a distance (karaoke, possibly on a TV).
 type Fonts struct {
-	Header    *text.GoTextFace // título/artista
-	Line      *text.GoTextFace // linha atual, cantada
-	Preview   *text.GoTextFace // prévia da próxima linha
-	Chord     *text.GoTextFace // badge de acorde
-	Countdown *text.GoTextFace // contagem da volta da pausa
-	Small     *text.GoTextFace // rodapé, barra de progresso
+	Header    *text.GoTextFace // title/artist
+	Line      *text.GoTextFace // current line, being sung
+	Preview   *text.GoTextFace // preview of the next line
+	Chord     *text.GoTextFace // chord badge
+	Countdown *text.GoTextFace // countdown to resume from a pause
+	Small     *text.GoTextFace // footer, progress bar
 }
 
-// NewFonts carrega a fonte Go Regular (já embarcada em golang.org/x/image, sem precisar de nenhum
-// arquivo externo) uma única vez e monta as faces em cada tamanho usado na tela.
+// NewFonts loads the Go Regular font (shipped in golang.org/x/image, with no external file) once
+// and builds the faces in each size used on screen.
 func NewFonts() *Fonts {
 	source, err := text.NewGoTextFaceSource(bytes.NewReader(goregular.TTF))
 	if err != nil {
-		// goregular.TTF é um recurso embarcado e constante — só falharia por corrupção do próprio
-		// binário do Go, não por nada em tempo de execução do PioKe.
+		// goregular.TTF is an embedded constant: it would only fail if the Go binary itself were
+		// corrupted, never because of something at run time.
 		panic(err)
 	}
 

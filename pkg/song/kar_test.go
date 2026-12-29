@@ -15,11 +15,11 @@ import (
 	"pioke/pkg/smf/smftest"
 )
 
-// writeKar escreve uma música como um .kar típico: a letra numa faixa e a melodia no meio das outras, sem
-// nenhum nome que a identifique. Um tick vale 1 ms.
+// writeKar writes a song as a typical .kar: the lyrics in one track and the melody among the
+// others, with no name to identify it. One tick is worth 1 ms.
 //
-// looseMS desloca cada sílaba em até esse tanto, para os dois lados: quem marca a letra à mão não acerta o
-// mesmo instante da nota.
+// looseMS shifts each syllable by up to that much, both ways: whoever marks the lyrics by hand does
+// not hit the exact moment of the note.
 func writeKar(t *testing.T, k *model.Karaoke, looseMS int64) string {
 	t.Helper()
 	r := rand.New(rand.NewPCG(1, 2))
@@ -58,14 +58,15 @@ func writeKar(t *testing.T, k *model.Karaoke, looseMS int64) string {
 	if len(k.Tracks) < 2 {
 		add(k.Melody, k.MelodyProgram, false)
 	}
-	path := filepath.Join(t.TempDir(), "musica.kar")
+	path := filepath.Join(t.TempDir(), "song.kar")
 	if err := os.WriteFile(path, smftest.Encode(f), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	return path
 }
 
-// Cada partitura do repositório, escrita em .kar, precisa valer nota pela mesma melodia e com a mesma letra.
+// Each score in the repository, written as a .kar, must be scored by the same melody and with the
+// same lyrics.
 func TestKarMatchesTheScore(t *testing.T) {
 	for _, path := range golden.Songs(t) {
 		if ext := filepath.Ext(path); ext != ".musicxml" && ext != ".mxl" {
@@ -84,29 +85,29 @@ func TestKarMatchesTheScore(t *testing.T) {
 				t.Fatal(err)
 			}
 			if got.Title != want.Title || got.Artist != want.Artist {
-				t.Errorf("%q de %q, esperado %q de %q", got.Title, got.Artist, want.Title, want.Artist)
+				t.Errorf("%q by %q, want %q by %q", got.Title, got.Artist, want.Title, want.Artist)
 			}
 			if text(got) != text(want) {
-				t.Errorf("letra:\n%s\nesperada:\n%s", text(got), text(want))
+				t.Errorf("lyrics:\n%s\nwant:\n%s", text(got), text(want))
 			}
 			a, b := scoring.ExtractReferenceNotes(got), scoring.ExtractReferenceNotes(want)
 			if len(a) != len(b) {
-				t.Fatalf("%d notas na melodia, esperava %d", len(a), len(b))
+				t.Fatalf("%d notes in the melody, want %d", len(a), len(b))
 			}
 			for i := range a {
 				a[i].Lyric, b[i].Lyric = strings.TrimSpace(a[i].Lyric), strings.TrimSpace(b[i].Lyric)
 				if a[i] != b[i] {
-					t.Fatalf("nota %d: %+v, esperada %+v", i, a[i], b[i])
+					t.Fatalf("note %d: %+v, want %+v", i, a[i], b[i])
 				}
 			}
 			if len(got.Tracks) != len(want.Tracks) {
-				t.Errorf("%d faixas, esperava %d", len(got.Tracks), len(want.Tracks))
+				t.Errorf("%d tracks, want %d", len(got.Tracks), len(want.Tracks))
 			}
 		})
 	}
 }
 
-// Com a letra até 60 ms fora do tempo, a melodia escolhida continua a certa.
+// With the lyrics up to 60 ms off, the right melody is still picked.
 func TestKarMelodyWithLooseLyrics(t *testing.T) {
 	for _, path := range golden.Songs(t) {
 		if ext := filepath.Ext(path); ext != ".musicxml" && ext != ".mxl" {
@@ -122,7 +123,7 @@ func TestKarMelodyWithLooseLyrics(t *testing.T) {
 		}
 		same := slices.EqualFunc(got.Melody, want.Melody, func(a, b model.Note) bool { return a.StartMS == b.StartMS && a.Key == b.Key })
 		if !same {
-			t.Errorf("%s: melodia errada (%d notas, esperava %d)", filepath.Base(path), len(got.Melody), len(want.Melody))
+			t.Errorf("%s: wrong melody (%d notes, want %d)", filepath.Base(path), len(got.Melody), len(want.Melody))
 		}
 		sung := 0
 		for _, n := range got.Melody {
@@ -131,7 +132,7 @@ func TestKarMelodyWithLooseLyrics(t *testing.T) {
 			}
 		}
 		if sung < len(want.Lyrics)*95/100 {
-			t.Errorf("%s: só %d de %d sílabas têm nota", filepath.Base(path), sung, len(want.Lyrics))
+			t.Errorf("%s: only %d of %d syllables have a note", filepath.Base(path), sung, len(want.Lyrics))
 		}
 	}
 }
@@ -161,7 +162,7 @@ func TestLibraryFindsMidiFiles(t *testing.T) {
 	}
 }
 
-// A lista lê os arquivos MIDI por um caminho mais curto, que precisa dar os mesmos dados.
+// The list reads MIDI files by a shorter path, which must give the same data.
 func TestKarHeaderMatchesSong(t *testing.T) {
 	path := golden.Songs(t)[0]
 	for _, p := range golden.Songs(t) {
@@ -179,6 +180,6 @@ func TestKarHeaderMatchesSong(t *testing.T) {
 	}
 	want := SongMetadata{FilePath: path, Title: s.Title, Artist: s.Artist, BPM: s.BPM(), Key: s.Key, HasLyrics: len(s.Lyrics) > 0}
 	if *meta != want {
-		t.Errorf("%+v, esperado %+v", *meta, want)
+		t.Errorf("%+v, want %+v", *meta, want)
 	}
 }

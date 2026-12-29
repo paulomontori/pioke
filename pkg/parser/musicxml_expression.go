@@ -13,7 +13,7 @@ import (
 const (
 	defaultVelocity = 80 // "mf"
 
-	// Instrumentos General MIDI (1 a 128) usados quando a partitura não diz qual.
+	// General MIDI instruments (1 to 128) used when the score does not say which.
 	programPiano  = 1
 	programGuitar = 25
 	programBass   = 33
@@ -22,7 +22,7 @@ const (
 	drumChannel = 10
 )
 
-// partSounds sabe com que instrumento tocar as notas de uma parte.
+// partSounds knows which instrument to play the notes of a part with.
 type partSounds struct {
 	byID     map[string]mxMidiInstrument
 	fallback mxMidiInstrument
@@ -59,8 +59,8 @@ func newPartSounds(list mxPartList, partID string) partSounds {
 	return s
 }
 
-// apply define o instrumento da nota. pitched diz se ela tem altura; retorna false se ela não puder
-// ser tocada.
+// apply sets the instrument of the note. pitched tells whether it has a pitch; it returns false if
+// the note can't be played.
 func (s partSounds) apply(note *scoreNote, n *mxNote, pitched bool) bool {
 	inst := s.fallback
 	if n.Instrument != nil {
@@ -73,7 +73,8 @@ func (s partSounds) apply(note *scoreNote, n *mxNote, pitched bool) bool {
 		return pitched
 	}
 
-	// Percussão: o arquivo costuma dizer a peça; sem isso, vale a posição na pauta de bateria.
+	// Percussion: the file usually says the piece; without that, the position on the drum staff is
+	// used.
 	switch {
 	case inst.Unpitched > 0:
 		note.drum = inst.Unpitched - 1
@@ -86,13 +87,13 @@ func (s partSounds) apply(note *scoreNote, n *mxNote, pitched bool) bool {
 	return note.drum > 0
 }
 
-// drumKits são os programas General MIDI do canal de bateria (1 a 128) em que cada tecla é a peça
-// padrão; 0 é quando o arquivo não informa. Os outros são kits próprios de um programa, como os de
-// fanfarra que o MuseScore usa para zabumba e bumbos de marcha, em que a tecla 49 pode ser um bumbo, e
-// não um prato.
+// drumKits are the General MIDI programs of the drum channel (1 to 128) in which each key is the
+// standard piece; 0 is when the file does not tell. The others are a program's own kits, such as
+// the marching ones MuseScore uses for the zabumba and marching bass drums, in which key 49 can be
+// a bass drum, not a cymbal.
 var drumKits = []int{0, 1, 9, 17, 25, 26, 33, 41, 49}
 
-// drumByName deduz a peça da bateria pelo nome dela; retorna 0 se não souber.
+// drumByName works out the drum piece from its name; it returns 0 if it does not know.
 func drumByName(name string) int {
 	name = strings.ToLower(name)
 	for _, e := range []struct {
@@ -112,13 +113,13 @@ func drumByName(name string) int {
 	return 0
 }
 
-// drumByStaffPosition é a convenção mais comum de escrita para bateria.
+// drumByStaffPosition is the most common convention for writing drums.
 var drumByStaffPosition = map[string]int{
 	"D4": 44, "E4": 35, "F4": 36, "A4": 43, "C5": 38, "D5": 47, "E5": 48, "F5": 51, "G5": 42, "A5": 49, "B5": 57,
 }
 
-// programByName deduz o instrumento pelo nome da parte. A primeira palavra-chave encontrada vale,
-// então as mais específicas vêm antes.
+// programByName works out the instrument from the name of the part. The first keyword found is
+// used, so the more specific ones come first.
 func programByName(name string) int {
 	name = strings.ToLower(name)
 	for _, e := range []struct {
@@ -150,16 +151,16 @@ func programByName(name string) int {
 	return programPiano
 }
 
-// dynamicLevels converte marcas de dinâmica em intensidade.
+// dynamicLevels converts dynamic marks to velocity.
 var dynamicLevels = map[string]int{
 	"pppp": 22, "ppp": 30, "pp": 40, "p": 53, "mp": 67, "mf": 80, "f": 96, "ff": 110, "fff": 120, "ffff": 125, "fp": 53,
 }
 
-// suddenAccents são marcas que valem só para o ponto em que aparecem.
+// suddenAccents are marks that apply only to the point where they appear.
 var suddenAccents = []string{"sf", "sfz", "sffz", "fz", "rf", "rfz", "sfp", "sfpp"}
 
-// partDynamics reconstrói a intensidade de uma parte ao longo da partitura: as marcas (p, f, ...) e
-// os crescendos e diminuendos entre elas.
+// partDynamics rebuilds the velocity of a part along the score: the marks (p, f, ...) and the
+// crescendos and diminuendos between them.
 type partDynamics struct {
 	marks   []dynamicMark
 	accents []dynamicMark
@@ -169,12 +170,12 @@ type partDynamics struct {
 
 type dynamicMark struct {
 	measure  int
-	at       float64 // no compasso; depois de resolve, desde o início da partitura
+	at       float64 // within the measure; after resolve, from the start of the score
 	velocity float64
 }
 
 type dynamicWedge struct {
-	from, to  dynamicMark // to.velocity é calculada em resolve
+	from, to  dynamicMark // to.velocity is computed in resolve
 	direction float64     // +1 crescendo, -1 diminuendo
 }
 
@@ -217,14 +218,15 @@ func (d *partDynamics) read(dir *mxDirection, measure int, at float64) {
 	}
 }
 
-// wedgeReach é até onde, depois do fim de um crescendo, a próxima marca ainda conta como o destino
-// dele, em semínimas; wedgeStep é a variação quando não há marca de destino.
+// wedgeReach is how far, after the end of a crescendo, the next mark still counts as its target, in
+// quarter notes; wedgeStep is the change when there is no target mark.
 const (
 	wedgeReach = 2.0
 	wedgeStep  = 16.0
 )
 
-// resolve troca posições por compasso por posições absolutas, dados os inícios dos compassos.
+// resolve replaces positions within a measure with absolute positions, given the starts of the
+// measures.
 func (d *partDynamics) resolve(starts []float64) {
 	abs := func(m *dynamicMark) { m.at += starts[m.measure] }
 	for i := range d.marks {
@@ -242,18 +244,18 @@ func (d *partDynamics) resolve(starts []float64) {
 		w.from.velocity = d.at(w.from.at)
 		w.to.velocity = w.from.velocity + w.direction*wedgeStep
 		next := slices.IndexFunc(d.marks, func(m dynamicMark) bool { return m.at > w.from.at+1e-6 })
-		// Uma marca no sentido contrário (um "p" súbito depois de um crescendo) não é o destino.
+		// A mark in the opposite direction (a sudden "p" after a crescendo) is not the target.
 		if next >= 0 && d.marks[next].at <= w.to.at+wedgeReach && (d.marks[next].velocity-w.from.velocity)*w.direction > 0 {
 			w.to.velocity = d.marks[next].velocity
 		}
 		w.to.velocity = math.Max(math.Min(w.to.velocity, 120), 25)
-		// O nível alcançado vale daí em diante, até a próxima marca.
+		// The level reached applies from then on, until the next mark.
 		at, _ := slices.BinarySearchFunc(d.marks, w.to.at, func(m dynamicMark, t float64) int { return cmp.Compare(m.at, t) })
 		d.marks = slices.Insert(d.marks, at, w.to)
 	}
 }
 
-// at retorna a intensidade na posição absoluta pos.
+// at returns the velocity at the absolute position pos.
 func (d *partDynamics) at(pos float64) float64 {
 	const eps = 1e-6
 	velocity := float64(defaultVelocity)
@@ -277,14 +279,14 @@ func (d *partDynamics) at(pos float64) float64 {
 	return velocity
 }
 
-// ornaments são as instruções de execução que mudam como uma nota soa.
+// ornaments are the performance instructions that change how a note sounds.
 type ornaments struct {
 	grace         []scoreNote
-	length        float64 // fração da duração que soa (staccato); 0 = inteira
+	length        float64 // fraction of the duration that sounds (staccato); 0 = all of it
 	arpeggio      bool
-	kind          string // trill-mark, mordent, inverted-mordent ou turn
-	tremolo       int    // traços do trêmulo
-	tremoloDouble string // "start" ou "stop" no trêmulo entre duas notas
+	kind          string // trill-mark, mordent, inverted-mordent or turn
+	tremolo       int    // strokes of the tremolo
+	tremoloDouble string // "start" or "stop" in a tremolo between two notes
 }
 
 func readOrnaments(n *mxNote) (o ornaments, accent int) {
@@ -326,8 +328,8 @@ const (
 	arpeggioStepMS      = 35.0
 )
 
-// playOrnaments troca as notas com enfeite pelas que realmente soam. A melodia cantada fica como está,
-// para a letra e a pontuação; só ganha as apojaturas, que soam por cima.
+// playOrnaments replaces the ornamented notes with those that actually sound. The sung melody stays
+// as it is, for the lyrics and the scoring; it only gains the grace notes, which sound on top.
 func (m *scoreMeasure) playOrnaments(melody string) {
 	quartersPerMS := m.startTempo / 60000
 	var out []scoreNote
@@ -343,7 +345,7 @@ func (m *scoreMeasure) playOrnaments(melody string) {
 			step := min(graceMS*quartersPerMS, n.dur/(2*k))
 			for gi, g := range o.grace {
 				g.start, g.dur = n.start+float64(gi)*step, step
-				g.voice, g.part, g.program = n.voice+"/apojatura", n.part, n.program
+				g.voice, g.part, g.program = n.voice+"/grace", n.part, n.program
 				g.velocity = clampVelocity(float64(n.velocity) - 8)
 				g.ornaments = ornaments{}
 				out = append(out, g)
@@ -372,7 +374,7 @@ func (m *scoreMeasure) playOrnaments(melody string) {
 
 		switch {
 		case o.tremoloDouble == "start":
-			// Alterna com as notas do outro lado do trêmulo, que tocam no contratempo.
+			// Alternates with the notes at the other end of the tremolo, which play on the offbeat.
 			if end, ok := m.tremoloEnd(i); ok {
 				out = append(out, repeatNote(n, n.start, end, 2*tremoloStep(o.tremolo, 1), tremoloStep(o.tremolo, 1))...)
 				continue
@@ -399,8 +401,8 @@ func (m *scoreMeasure) playOrnaments(melody string) {
 	m.notes = out
 }
 
-// tremoloStep é a duração de cada repetição, em semínimas: cada traço divide por dois, a partir da
-// semínima, ou da colcheia em notas mais curtas.
+// tremoloStep is the duration of each repetition, in quarter notes: each stroke divides by two,
+// starting from the quarter note, or from the eighth on shorter notes.
 func tremoloStep(strokes int, dur float64) float64 {
 	unit := 1.0
 	if dur < 1 {
@@ -420,7 +422,7 @@ func repeatNote(n scoreNote, from, to, every, dur float64) []scoreNote {
 	return out
 }
 
-// tremoloEnd e tremoloStart acham a outra ponta de um trêmulo entre duas notas.
+// tremoloEnd and tremoloStart find the other end of a tremolo between two notes.
 func (m *scoreMeasure) tremoloEnd(i int) (float64, bool) {
 	n := m.notes[i]
 	for _, other := range m.notes[i+1:] {
@@ -442,7 +444,7 @@ func (m *scoreMeasure) tremoloStart(i int) (float64, bool) {
 	return 0, false
 }
 
-// ornamentNotes escreve um trinado, mordente ou grupeto nota a nota, com notas de duração step.
+// ornamentNotes writes out a trill, mordent or turn note by note, with notes of duration step.
 func (m *scoreMeasure) ornamentNotes(n scoreNote, kind string, step float64) []scoreNote {
 	upper, lower := scaleStep(n.midi, m.fifths, 1), scaleStep(n.midi, m.fifths, -1)
 	var sequence []int
@@ -478,11 +480,12 @@ func (m *scoreMeasure) ornamentNotes(n scoreNote, kind string, step float64) []s
 		out[i] = o
 	}
 	last := &out[len(out)-1]
-	last.dur = n.start + n.dur - last.start // a última segura até o fim da nota escrita
+	last.dur = n.start + n.dur - last.start // the last one holds until the end of the written note
 	return out
 }
 
-// scaleStep retorna a nota vizinha de midi na escala da armadura, acima (+1) ou abaixo (-1).
+// scaleStep returns the note next to midi in the scale of the key signature, above (+1) or below
+// (-1).
 func scaleStep(midi, fifths, direction int) int {
 	tonic := ((fifths*7)%12 + 12) % 12
 	for d := 1; d < 3; d++ {

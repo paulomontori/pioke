@@ -18,13 +18,13 @@ type GUIRenderer struct {
 	countdown  int
 	view       *View
 
-	showNotes bool // mostra as notas e a voz; só faz sentido com microfone
+	showNotes bool // shows the notes and the voice; only makes sense with a microphone
 	voice     []voicePoint
 	lane      laneStyle
 
-	wheelRest float64 // fração de passo da roda do mouse, para o volume; só o loop do Ebiten usa
+	wheelRest float64 // fraction of a mouse wheel step, for the volume; only the Ebiten loop uses it
 
-	message      string // aviso passageiro, como o volume
+	message      string // passing notice, such as the volume
 	messageUntil time.Time
 }
 
@@ -87,28 +87,29 @@ func (g *GUIRenderer) Draw(screen *ebiten.Image) {
 	}
 }
 
-// SetLane muda como as notas e a voz aparecem.
+// SetLane changes how the notes and the voice appear.
 func (g *GUIRenderer) SetLane(style laneStyle) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	g.lane = style
 }
 
-// now retorna onde a música está. paused também vale na contagem da volta, em que countdown não é 0.
+// now returns where the song is. paused is also true during the countdown to resume, when countdown
+// is not 0.
 func (g *GUIRenderer) now() (positionMS int64, paused bool, countdown int) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	return g.positionMS, g.paused, g.countdown
 }
 
-// ShowNotes passa a mostrar as notas da melodia, com a voz por cima (ver AddVoice).
+// ShowNotes starts showing the notes of the melody, with the voice over them (see AddVoice).
 func (g *GUIRenderer) ShowNotes() {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	g.showNotes = true
 }
 
-// AddVoice registra a frequência cantada no instante atual da música.
+// AddVoice registers the frequency sung at the current moment of the song.
 func (g *GUIRenderer) AddVoice(freqHz float64) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
@@ -121,7 +122,7 @@ func (g *GUIRenderer) AddVoice(freqHz float64) {
 	g.voice = append(g.voice, voicePoint{g.positionMS, midiOf(freqHz)})
 }
 
-// ShowMessage mostra um aviso por alguns instantes, sem interromper a música.
+// ShowMessage shows a notice for a few moments, without interrupting the song.
 func (g *GUIRenderer) ShowMessage(s string) {
 	g.mu.Lock()
 	defer g.mu.Unlock()

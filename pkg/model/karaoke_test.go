@@ -15,25 +15,25 @@ func TestValidate(t *testing.T) {
 		}
 	}
 	if err := valid().Validate(); err != nil {
-		t.Fatalf("música válida recusada: %v", err)
+		t.Fatalf("valid song rejected: %v", err)
 	}
 	for want, breakIt := range map[string]func(*Karaoke){
-		"sem título":              func(k *Karaoke) { k.Title = "" },
-		"antes de a anterior":     func(k *Karaoke) { k.Melody[0].DurationMS = 600 },
-		"sílaba 3 não existe":     func(k *Karaoke) { k.Melody[0].Syllable = 3 },
-		"depois do fim da música": func(k *Karaoke) { k.DurationMS = 900 },
-		"fora de ordem": func(k *Karaoke) {
+		"no title":                  func(k *Karaoke) { k.Title = "" },
+		"before the previous one":   func(k *Karaoke) { k.Melody[0].DurationMS = 600 },
+		"syllable 3 does not exist": func(k *Karaoke) { k.Melody[0].Syllable = 3 },
+		"after the end of the song": func(k *Karaoke) { k.DurationMS = 900 },
+		"out of order": func(k *Karaoke) {
 			k.Lyrics = append(k.Lyrics, Syllable{StartMS: 400, DurationMS: 1, Text: "b"}, Syllable{DurationMS: 1, Text: "a"})
 		},
-		"duração de 0 ms": func(k *Karaoke) { k.Tracks[0].Notes[0].DurationMS = 0 },
-		"instrumento 0":   func(k *Karaoke) { k.Tracks[0].Program = 0 },
-		"tecla 128":       func(k *Karaoke) { k.Melody[1].Key = 128 },
-		"Tempos[0]":       func(k *Karaoke) { k.Tempos[0].StartMS = 10 },
+		"lasts 0 ms":   func(k *Karaoke) { k.Tracks[0].Notes[0].DurationMS = 0 },
+		"instrument 0": func(k *Karaoke) { k.Tracks[0].Program = 0 },
+		"key 128":      func(k *Karaoke) { k.Melody[1].Key = 128 },
+		"Tempos[0]":    func(k *Karaoke) { k.Tempos[0].StartMS = 10 },
 	} {
 		k := valid()
 		breakIt(k)
 		if err := k.Validate(); err == nil || !strings.Contains(err.Error(), want) {
-			t.Errorf("esperava erro com %q, veio: %v", want, err)
+			t.Errorf("expected an error with %q, got: %v", want, err)
 		}
 	}
 }

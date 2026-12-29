@@ -1,30 +1,31 @@
 package party
 
 import (
-	"errors"
 	"time"
+
+	"pioke/pkg/i18n"
 )
 
 const (
 	maxVote = 10
-	// presentFor é há quanto tempo, no máximo, um celular com a página aberta deu sinal.
+	// presentFor is how long ago, at most, a phone with the page open was last heard from.
 	presentFor = 6 * time.Second
 )
 
 var (
-	ErrNoVoting = errors.New("Não há ninguém para votar agora.")
-	ErrOwnVote  = errors.New("Não vale votar em si mesmo!")
-	ErrBadVote  = errors.New("A nota vai de 1 a 10.")
+	ErrNoVoting = i18n.Error("There's nobody to vote for right now.")
+	ErrOwnVote  = i18n.Error("You can't vote for yourself!")
+	ErrBadVote  = i18n.Error("Scores go from 1 to 10.")
 )
 
-// Audience é o que a plateia achou de quem cantou.
+// Audience is what the audience thought of the singer.
 type Audience struct {
 	Votes   int
-	Score   float64 // a média, de 0 a 100 como a nota do PioKe
-	Present int     // celulares que podem votar, com a página aberta
+	Score   float64 // the average, from 0 to 100 like PioKe's score
+	Present int     // phones that can vote, with the page open
 }
 
-// voting é a votação de uma música, que vai do começo dela até o resultado sair da tela.
+// voting is the vote on a song, which goes from its start until the result leaves the screen.
 type voting struct {
 	song  Playing
 	votes map[guest]int
@@ -33,13 +34,13 @@ type voting struct {
 type ballot struct {
 	Title  string `json:"title"`
 	Singer string `json:"singer"`
-	Mine   bool   `json:"mine"` // é quem canta, que não vota
-	Vote   int    `json:"vote"` // o voto deste celular, ou 0
+	Mine   bool   `json:"mine"` // it is the singer, who does not vote
+	Vote   int    `json:"vote"` // this phone's vote, or 0
 }
 
 func (s Playing) of(g guest) bool { return s.Singer != "" && s.owner == g }
 
-// vote registra a nota de um celular; votar de novo troca a anterior.
+// vote registers a phone's score; voting again replaces the previous one.
 func (p *Party) vote(owner guest, value int) error {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -55,7 +56,7 @@ func (p *Party) vote(owner guest, value int) error {
 	return nil
 }
 
-// Audience retorna a nota do público até agora.
+// Audience returns the audience's score so far.
 func (p *Party) Audience() Audience {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -80,7 +81,7 @@ func (p *Party) Audience() Audience {
 	return a
 }
 
-// CloseVoting encerra a votação.
+// CloseVoting ends the voting.
 func (p *Party) CloseVoting() {
 	p.mu.Lock()
 	defer p.mu.Unlock()

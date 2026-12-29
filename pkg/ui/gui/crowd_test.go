@@ -29,24 +29,24 @@ func TestQueueStartsByItself(t *testing.T) {
 		return false
 	}
 	if run(2*autoplayTicks, queueNone) {
-		t.Error("começou sem ninguém na fila")
+		t.Error("it started with nobody in the queue")
 	}
 	c.setQueue(requests(1))
 	if !c.arrived || run(autoplayTicks-1, queueNone) || !run(1, queueNone) {
-		t.Error("deveria começar no fim da contagem")
+		t.Error("it should start at the end of the countdown")
 	}
 	c.open()
 	if run(2*autoplayTicks, queueHold) {
-		t.Error("começou com a pessoa pedindo para esperar")
+		t.Error("it started with the person asking to wait")
 	}
 	if run(1, queueHold) || !run(autoplayTicks, queueNone) {
-		t.Error("deveria voltar a contar")
+		t.Error("it should count again")
 	}
 	if !run(1, queuePlay) {
-		t.Error("deveria começar já")
+		t.Error("it should start now")
 	}
 	if _, list := c.step(queueList); !list {
-		t.Error("deveria ir para a lista")
+		t.Error("it should go to the list")
 	}
 }
 
@@ -54,17 +54,17 @@ func TestClickQueue(t *testing.T) {
 	c := newCrowd(NewFonts(), nil)
 	c.setQueue(requests(12))
 	if act := c.clickQueue(sidePadding+20, queueStartY+2*queueRowH+5); act != queueNone || c.selected != 2 {
-		t.Errorf("clique na linha: ação %d, selecionada %d", act, c.selected)
+		t.Errorf("click on the row: action %d, selected %d", act, c.selected)
 	}
 	if act := c.clickQueue(queueRight-10, queueStartY+5); act != queueRemove || c.selected != 0 {
-		t.Errorf("clique no ×: ação %d, selecionada %d", act, c.selected)
+		t.Errorf("click on the ×: action %d, selected %d", act, c.selected)
 	}
 	if act := c.clickQueue(sidePadding+20, queueStartY+queueRows*queueRowH+5); act != queueNone || c.selected != 0 {
-		t.Errorf("clique fora da lista: ação %d, selecionada %d", act, c.selected)
+		t.Errorf("click outside the list: action %d, selected %d", act, c.selected)
 	}
 	for _, b := range queueButtons {
 		if act := c.clickQueue(b.x+5, queueButtonY+5); act != b.action {
-			t.Errorf("botão %d: ação %d", b.action, act)
+			t.Errorf("button %d: action %d", b.action, act)
 		}
 	}
 }
@@ -73,14 +73,14 @@ func TestQueueFromTheList(t *testing.T) {
 	s := NewSelectScreen(testItems(), Settings{Party: true})
 	s.SetQuery("a")
 	if s.Navigate(navBack) != actionNone || s.query != "" {
-		t.Error("o primeiro voltar limpa a busca")
+		t.Error("the first back clears the search")
 	}
 	if s.Navigate(navBack) != actionQueue || s.PointAt(qrX+5, selectListStartY+5, true) != actionQueue {
-		t.Error("voltar e o clique no código deveriam abrir a fila")
+		t.Error("back and a click on the code should open the queue")
 	}
 	s = NewSelectScreen(testItems(), Settings{})
 	if s.Navigate(navBack) != actionNone || s.PointAt(qrX+5, selectListStartY+5, true) != actionNone {
-		t.Error("com os celulares desligados não há fila")
+		t.Error("with the phones off there is no queue")
 	}
 }
 
@@ -89,7 +89,7 @@ func TestQRCodeFits(t *testing.T) {
 	for url, least := range map[string]int{"http://192.168.0.111:8080": 6, "http://192.168.100.100:8080": 5} {
 		c.setURL(url)
 		if n := c.qr.Bounds().Dx(); qrSize/n < least {
-			t.Errorf("%s: código de %d pontos em %d pixels, pequeno demais para a câmera", url, n, qrSize)
+			t.Errorf("%s: code of %d dots in %d pixels, too small for the camera", url, n, qrSize)
 		}
 	}
 }

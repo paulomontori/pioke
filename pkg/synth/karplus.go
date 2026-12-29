@@ -6,29 +6,28 @@ import (
 	"pioke/pkg/model"
 )
 
-// KarplusStrongDecay controla o quão rápido a corda "morre" depois de dedilhada: mais perto de
-// 1.0 = corda mais viva, tocando por mais tempo; mais perto de 0.9 = mais abafada/curta. Faixa
-// útil: ~0.990-0.999.
+// KarplusStrongDecay controls how fast the string "dies" after being plucked: closer to 1.0 = a
+// livelier string that rings longer; closer to 0.9 = more muted/shorter. Useful range:
+// ~0.990-0.999.
 var KarplusStrongDecay = 0.996
 
-// karplusStrongPluck sintetiza numSamples de uma corda dedilhada na frequência freq usando
-// Karplus-Strong: uma linha de atraso do tamanho de um período da onda, inicializada com ruído (a
-// excitação do dedilhado) e realimentada por uma média móvel com decaimento. O filtro passa-baixa
-// da média suaviza o ruído a cada volta pela linha — o resultado é um ataque brilhante/percussivo
-// decaindo pra um tom mais redondo, igual a uma corda dedilhada de verdade, sem precisar de
-// envoltória ADSR desenhada à mão.
+// karplusStrongPluck synthesizes numSamples of a string plucked at frequency freq with
+// Karplus-Strong: a delay line as long as one period of the wave, started with noise (the
+// excitation of the pluck) and fed back through a moving average with decay. The average's low-pass
+// filter smooths the noise on each pass through the line. The result is a bright/percussive attack
+// that decays to a rounder tone, like a real plucked string, without a hand-drawn ADSR envelope.
 func karplusStrongPluck(rng *rand.Rand, freq float64, numSamples int) []float64 {
 	if freq <= 0 || numSamples <= 0 {
 		return nil
 	}
 
-	// Uma volta completa pela corda precisa durar exatamente SampleRate/freq amostras, que quase
-	// nunca é um número inteiro. O atraso total é a soma de três partes: a linha de atraso
-	// (inteira), a média móvel (meia amostra) e um filtro passa-tudo que completa a fração. Sem
-	// ele a nota desafina, tanto mais quanto mais aguda.
+	// A full pass through the string has to last exactly SampleRate/freq samples, which is almost
+	// never a whole number. The total delay is the sum of three parts: the delay line (whole), the
+	// moving average (half a sample) and an all-pass filter that makes up the fraction. Without it
+	// the note is off key, the more so the higher it is.
 	const averageDelay = 0.5
 	loop := float64(SampleRate)/freq - averageDelay
-	period := max(int(loop-0.1), 1) // deixa a fração em [0.1, 1.1), onde o passa-tudo é estável
+	period := max(int(loop-0.1), 1) // leaves the fraction in [0.1, 1.1), where the all-pass is stable
 	fraction := loop - float64(period)
 	if fraction < 0 {
 		fraction = 0
@@ -56,17 +55,18 @@ func karplusStrongPluck(rng *rand.Rand, freq float64, numSamples int) []float64 
 	return out
 }
 
-// RenderSequenceKS sintetiza uma sequência de segmentos usando Karplus-Strong em vez da síntese
-// aditiva de RenderSequence. Uma corda dedilhada é sempre um novo ataque, então cada segmento dedilha
-// suas próprias cordas do zero.
+// RenderSequenceKS synthesizes a sequence of segments with Karplus-Strong instead of the additive
+// synthesis of RenderSequence. A plucked string is always a new attack, so each segment plucks its
+// own strings from scratch.
 func RenderSequenceKS(segments []Segment) []byte { return renderAlone(segments, addSequenceKS) }
 
-// karplusReleaseMS é o abafamento da corda no fim da nota; cortá-la de repente estalaria.
+// karplusReleaseMS is the muting of the string at the end of the note; cutting it suddenly would
+// click.
 const karplusReleaseMS = 12
 
 func addSequenceKS(out []float32, segments []Segment, gain float64) {
-	// Semente fixa: a mesma música sai sempre igual, e a pontuação pode comparar a gravação com o que
-	// tocou.
+	// Fixed seed: the same song always comes out the same, and the scoring can compare the
+	// recording with what played.
 	rng := rand.New(rand.NewSource(1))
 	var cursorMS int64
 	for _, seg := range segments {
@@ -92,8 +92,8 @@ func addSequenceKS(out []float32, segments []Segment, gain float64) {
 	}
 }
 
-// RenderSongKS espelha RenderSong, mas usando RenderSequenceKS (Karplus-Strong) para sintetizar
-// tanto a melodia quanto o acompanhamento.
+// RenderSongKS mirrors RenderSong, but uses RenderSequenceKS (Karplus-Strong) to synthesize both
+// the melody and the accompaniment.
 func RenderSongKS(s *model.Karaoke) []byte {
 	return renderSong(s, addSequenceKS, 1)
 }

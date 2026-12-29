@@ -26,27 +26,27 @@ func newTestSelectScreen(items []song.SongMetadata) *SelectScreen {
 }
 
 func TestSelectScreenMoveSelectionWrapsAround(t *testing.T) {
-	s := newTestSelectScreen(testItems()) // 3 itens: índices 0,1,2
+	s := newTestSelectScreen(testItems()) // 3 items: indexes 0,1,2
 
 	s.MoveSelection(-1)
 	if s.selected != 2 {
-		t.Errorf("esperado dar a volta pro último item (2) ao subir do topo, obtido %d", s.selected)
+		t.Errorf("want to wrap around to the last item (2) going up from the top, got %d", s.selected)
 	}
 
 	s.MoveSelection(1)
 	if s.selected != 0 {
-		t.Fatalf("esperado voltar pro primeiro item (0), obtido %d", s.selected)
+		t.Fatalf("want to go back to the first item (0), got %d", s.selected)
 	}
 
 	s.MoveSelection(-1)
 	s.MoveSelection(-1)
 	if s.selected != 1 {
-		t.Errorf("esperado selected=1 após duas voltas pra trás a partir de 0, obtido %d", s.selected)
+		t.Errorf("want selected=1 after wrapping backwards twice from 0, got %d", s.selected)
 	}
 
 	s.MoveSelection(2)
 	if s.selected != 0 {
-		t.Errorf("esperado dar a volta pro primeiro item (0) ao passar do fim, obtido %d", s.selected)
+		t.Errorf("want to wrap around to the first item (0) going past the end, got %d", s.selected)
 	}
 }
 
@@ -54,7 +54,7 @@ func TestSelectScreenMoveSelectionEmptyList(t *testing.T) {
 	s := newTestSelectScreen(nil)
 	s.MoveSelection(1)
 	if s.selected != 0 {
-		t.Errorf("esperado selected=0 com lista vazia, obtido %d", s.selected)
+		t.Errorf("want selected=0 with an empty list, got %d", s.selected)
 	}
 }
 
@@ -64,14 +64,14 @@ func TestSelectScreenConfirm(t *testing.T) {
 
 	chosen := s.Confirm()
 	if chosen == nil || chosen.Title != "B" {
-		t.Fatalf("esperado música 'B', obtido %v", chosen)
+		t.Fatalf("want song 'B', got %v", chosen)
 	}
 }
 
 func TestSelectScreenConfirmEmptyList(t *testing.T) {
 	s := newTestSelectScreen(nil)
 	if chosen := s.Confirm(); chosen != nil {
-		t.Errorf("esperado nil com lista vazia, obtido %v", chosen)
+		t.Errorf("want nil with an empty list, got %v", chosen)
 	}
 }
 
@@ -79,23 +79,23 @@ func TestSelectScreenHitTest(t *testing.T) {
 	s := newTestSelectScreen(testItems())
 
 	if row := s.HitTest(50, 0); row != -1 {
-		t.Errorf("esperado -1 acima da lista, obtido %d", row)
+		t.Errorf("want -1 above the list, got %d", row)
 	}
 
 	if row := s.HitTest(50, selectListStartY); row != 0 {
-		t.Errorf("esperado linha 0, obtido %d", row)
+		t.Errorf("want row 0, got %d", row)
 	}
 
 	if row := s.HitTest(50, selectListStartY+rowHeight+1); row != 1 {
-		t.Errorf("esperado linha 1, obtido %d", row)
+		t.Errorf("want row 1, got %d", row)
 	}
 
 	if row := s.HitTest(50, selectListStartY+rowHeight*len(testItems())); row != -1 {
-		t.Errorf("esperado -1 abaixo da última linha, obtido %d", row)
+		t.Errorf("want -1 below the last row, got %d", row)
 	}
 }
 
-// press simula uma sequência de teclas e retorna a última ação pedida.
+// press simulates a sequence of keys and returns the last action asked for.
 func press(s *SelectScreen, keys ...navKey) action {
 	last := actionNone
 	for _, k := range keys {
@@ -109,43 +109,43 @@ func press(s *SelectScreen, keys ...navKey) action {
 func TestExportButton(t *testing.T) {
 	s := newTestSelectScreen(testItems())
 	if got := press(s, navDown, navRight, navConfirm); got != actionExport || s.Confirm().Title != "B" {
-		t.Errorf("▶ e OK deveriam exportar a música B: ação %d, música %s", got, s.Confirm().Title)
+		t.Errorf("▶ and OK should export song B: action %d, song %s", got, s.Confirm().Title)
 	}
 	for _, back := range []navKey{navLeft, navBack, navUp, navDown} {
 		press(s, navRight)
 		if got := press(s, back, navConfirm); got != actionPlay {
-			t.Errorf("tecla %d deveria sair do botão: ação %d", back, got)
+			t.Errorf("key %d should leave the button: action %d", back, got)
 		}
 	}
 
 	y := selectListStartY + rowHeight + 5
 	if got := s.PointAt(exportX+10, y, true); got != actionExport || s.selected != 1 {
-		t.Errorf("clique no botão: ação %d, linha %d", got, s.selected)
+		t.Errorf("click on the button: action %d, row %d", got, s.selected)
 	}
 	if got := s.PointAt(100, y, true); got != actionPlay {
-		t.Errorf("clique no título: ação %d", got)
+		t.Errorf("click on the title: action %d", got)
 	}
 	if got := press(newTestSelectScreen(nil), navRight, navConfirm); got != actionNone {
-		t.Errorf("lista vazia: ação %d", got)
+		t.Errorf("empty list: action %d", got)
 	}
 }
 
-// Tudo precisa ser alcançável só com as setas e OK de um controle remoto.
+// Everything must be reachable with just the arrows and OK of a remote.
 func TestTopButtonsReachableWithRemote(t *testing.T) {
 	s := newTestSelectScreen(testItems())
 	if press(s, navUp, navConfirm) != actionMenu {
-		t.Error("subir da primeira música e OK deveria abrir as configurações")
+		t.Error("going up from the first song and OK should open the settings")
 	}
 	press(s, navRight, navConfirm)
 	if s.focused != topView || !s.Settings().ByArtist {
-		t.Errorf("foco em %d, por artista %v", s.focused, s.Settings().ByArtist)
+		t.Errorf("focus on %d, by artist %v", s.focused, s.Settings().ByArtist)
 	}
 	press(s, navDown)
 	if s.focused != topNone || s.selected != 0 {
-		t.Errorf("descer deveria voltar à primeira música: foco %d, música %d", s.focused, s.selected)
+		t.Errorf("going down should return to the first song: focus %d, song %d", s.focused, s.selected)
 	}
 	if press(s, navDown, navConfirm) != actionPlay || s.Confirm().Title != "B" {
-		t.Error("de volta à lista, OK deveria tocar a música selecionada")
+		t.Error("back in the list, OK should play the selected song")
 	}
 }
 
@@ -153,14 +153,14 @@ func TestTopButtonsWithMouse(t *testing.T) {
 	s := newTestSelectScreen(testItems())
 	x, y, w, h := topBox(topMenu)
 	if s.PointAt(x+5, y+5, true) != actionMenu {
-		t.Error("o botão deveria abrir as configurações")
+		t.Error("the button should open the settings")
 	}
 	s.PointAt(100, selectListStartY+5, false)
 	if s.focused != topNone {
-		t.Error("mover o mouse para a lista deveria tirar o foco dos botões")
+		t.Error("moving the mouse to the list should take the focus off the buttons")
 	}
 	if topAt(x-1, y) != topNone || topAt(x+w, y+h) != topNone {
-		t.Error("fora dos botões não há nada")
+		t.Error("there is nothing outside the buttons")
 	}
 }
 
@@ -168,7 +168,7 @@ func TestSettingsApplyToPlayback(t *testing.T) {
 	got := Settings{Timbre: synth.TimbreKarplus, Record: true, Transpose: -2, Speed: 90}.apply(playback.Options{SongFile: "x"})
 	want := playback.Options{Timbre: synth.TimbreKarplus, Record: true, NoGuide: true, Transpose: -2, Speed: 90, SongFile: "x"}
 	if got != want {
-		t.Errorf("opções = %+v, esperado %+v", got, want)
+		t.Errorf("options = %+v, want %+v", got, want)
 	}
 }
 
@@ -184,77 +184,77 @@ func TestSelectScreenScrollKeepsSelectionVisible(t *testing.T) {
 	}
 
 	if s.selected < s.scrollOffset || s.selected >= s.scrollOffset+visibleRows {
-		t.Fatalf("seleção (%d) saiu da janela visível [%d, %d)", s.selected, s.scrollOffset, s.scrollOffset+visibleRows)
+		t.Fatalf("the selection (%d) left the visible window [%d, %d)", s.selected, s.scrollOffset, s.scrollOffset+visibleRows)
 	}
 
-	// volta exatamente até o índice 0 (sem dar a volta pra ponta oposta, que é testado à parte em
-	// TestSelectScreenMoveSelectionWrapsAround).
+	// goes back exactly to index 0 (without wrapping around to the other end, which is tested
+	// separately in TestSelectScreenMoveSelectionWrapsAround).
 	for range visibleRows + 3 {
 		s.MoveSelection(-1)
 	}
 	if s.selected != 0 {
-		t.Fatalf("esperado selected=0, obtido %d", s.selected)
+		t.Fatalf("want selected=0, got %d", s.selected)
 	}
 	if s.scrollOffset != 0 {
-		t.Errorf("esperado scrollOffset=0 ao voltar pro topo, obtido %d", s.scrollOffset)
+		t.Errorf("want scrollOffset=0 back at the top, got %d", s.scrollOffset)
 	}
 }
 
-// Regressão: artista/título com espaço em branco estranho (quebra de linha embutida por algum
-// exportador de partitura) não deve virar texto multi-linha que atropela a linha vizinha na lista.
+// Regression: an artist/title with odd white space (a line break embedded by some score exporter)
+// must not become multi-line text that runs over the neighboring row of the list.
 func TestBuildSongLabelCollapsesWhitespace(t *testing.T) {
 	item := song.SongMetadata{Title: "Antigo Lugar", Artist: "Música de\nCARLOS NIEHUES\nMARCOS VENICIUS"}
 	label := buildSongLabel(item)
 	if strings.ContainsAny(label, "\n\r\t") {
-		t.Fatalf("label não deveria conter quebras de linha/tabs: %q", label)
+		t.Fatalf("the label should not have line breaks/tabs: %q", label)
 	}
 	if label != "Antigo Lugar · Música de CARLOS NIEHUES MARCOS VENICIUS" {
-		t.Errorf("esperava espaços colapsados numa linha só, obtido %q", label)
+		t.Errorf("want spaces collapsed into a single line, got %q", label)
 	}
 }
 
 func TestTruncateToWidthKeepsShortStringsUnchanged(t *testing.T) {
 	fonts := NewFonts()
-	if got := truncateToWidth("curto", fonts.Preview, 10000); got != "curto" {
-		t.Errorf("string curta não deveria ser truncada, obtido %q", got)
+	if got := truncateToWidth("short", fonts.Preview, 10000); got != "short" {
+		t.Errorf("a short string should not be cut, got %q", got)
 	}
 }
 
 func TestTruncateToWidthShrinksLongStrings(t *testing.T) {
 	fonts := NewFonts()
-	long := strings.Repeat("um texto bem longo ", 20)
+	long := strings.Repeat("a really long text ", 20)
 	got := truncateToWidth(long, fonts.Preview, 200)
 	if !strings.HasSuffix(got, "…") {
-		t.Fatalf("esperava reticências no fim do texto truncado, obtido %q", got)
+		t.Fatalf("want an ellipsis at the end of the cut text, got %q", got)
 	}
 	if text.Advance(got, fonts.Preview) > 200 {
-		t.Errorf("texto truncado ainda excede maxWidth: %q", got)
+		t.Errorf("the cut text still exceeds maxWidth: %q", got)
 	}
 }
 
 func TestIdleMouseDoesNotOverrideKeyboard(t *testing.T) {
 	items := []song.SongMetadata{{Title: "A"}, {Title: "B"}, {Title: "C"}}
 	s := newTestSelectScreen(items)
-	const x, y = 100, selectListStartY + 5 // sobre a primeira linha
+	const x, y = 100, selectListStartY + 5 // over the first row
 
 	s.PointAt(x, y, false)
 	s.MoveSelection(2)
 	s.PointAt(x, y, false)
 	if s.selected != 2 {
-		t.Errorf("mouse parado mudou a seleção para %d", s.selected)
+		t.Errorf("a still mouse changed the selection to %d", s.selected)
 	}
 
 	s.PointAt(x, y+rowHeight, false)
 	if s.selected != 1 {
-		t.Errorf("mover o mouse deveria selecionar a linha 1, obtido %d", s.selected)
+		t.Errorf("moving the mouse should select row 1, got %d", s.selected)
 	}
 
 	s.MoveSelection(1)
 	if s.PointAt(x, y+rowHeight, true) != actionPlay || s.selected != 1 {
-		t.Errorf("clique com o mouse parado deveria confirmar a linha 1, obtido %d", s.selected)
+		t.Errorf("a click with the mouse still should confirm row 1, got %d", s.selected)
 	}
 	if s.PointAt(x, 5, true) != actionNone {
-		t.Error("clique fora da lista não deveria confirmar")
+		t.Error("a click outside the list should not confirm")
 	}
 }
 
@@ -271,13 +271,13 @@ func TestToneAndSpeedWrapAround(t *testing.T) {
 			}
 		}
 		if !slices.Equal(got, want) {
-			t.Errorf("passo %d: tons %v, esperado %v", step, got, want)
+			t.Errorf("step %d: keys %v, want %v", step, got, want)
 		}
 	}
 	for _, tc := range []struct{ from, step, want int }{{100, 1, 110}, {100, -1, 90}, {150, 1, 50}, {50, -1, 150}, {85, 1, 90}, {85, -1, 80}} {
 		s.Speed = tc.from
 		if speed.change(&s, tc.step); s.Speed != tc.want {
-			t.Errorf("velocidade %d passo %d = %d, esperado %d", tc.from, tc.step, s.Speed, tc.want)
+			t.Errorf("speed %d step %d = %d, want %d", tc.from, tc.step, s.Speed, tc.want)
 		}
 	}
 }
@@ -290,35 +290,35 @@ func TestSearch(t *testing.T) {
 	for query, want := range map[string]int{"": 3, "MANHA": 1, "chiquinha": 2, "gonzaga ioio": 1, "bells amor": 0, "  ": 3} {
 		s.SetQuery(query)
 		if len(s.items) != want || len(s.labels) != want || s.selected != 0 {
-			t.Errorf("busca %q achou %d músicas (linha %d), esperado %d", query, len(s.items), s.selected, want)
+			t.Errorf("search %q found %d songs (row %d), want %d", query, len(s.items), s.selected, want)
 		}
 	}
 
 	s.SetQuery("jingle")
 	if press(s, navConfirm) != actionPlay || s.Confirm().Title != "Jingle Bells" {
-		t.Errorf("Enter deveria tocar a música encontrada, e não %v", s.Confirm())
+		t.Errorf("Enter should play the song found, not %v", s.Confirm())
 	}
-	s.SetQuery("nada disso")
+	s.SetQuery("none of this")
 	if press(s, navConfirm) != actionNone || press(s, navRight, navConfirm) != actionNone {
-		t.Error("sem resultado não há o que tocar")
+		t.Error("without a result there is nothing to play")
 	}
 	press(s, navBack)
 	if s.query != "" || len(s.items) != 3 {
-		t.Error("Esc deveria limpar a busca")
+		t.Error("Esc should clear the search")
 	}
 }
 
 func TestChangeOptionDuringSong(t *testing.T) {
 	s := newTestSelectScreen(testItems())
-	if got := s.changeOption(optionTone, -1); got != "Tom -1" || s.Settings().Transpose != -1 {
-		t.Errorf("tom: %q, %+v", got, s.Settings())
+	if got := s.changeOption(optionTone, -1); got != "Key -1" || s.Settings().Transpose != -1 {
+		t.Errorf("key: %q, %+v", got, s.Settings())
 	}
 	s.changeOption(optionTone, 1)
-	if got := s.changeOption(optionTone, 1); got != "Tom +1" {
-		t.Errorf("tom: %q", got)
+	if got := s.changeOption(optionTone, 1); got != "Key +1" {
+		t.Errorf("key: %q", got)
 	}
-	if got := s.changeOption(optionSpeed, -1); got != "Velocidade 90%" || s.Settings().Speed != 90 {
-		t.Errorf("velocidade: %q, %+v", got, s.Settings())
+	if got := s.changeOption(optionSpeed, -1); got != "Speed 90%" || s.Settings().Speed != 90 {
+		t.Errorf("speed: %q, %+v", got, s.Settings())
 	}
 }
 
@@ -327,25 +327,25 @@ func TestLyricsOnlyFilter(t *testing.T) {
 		{Title: "Estudo", FilePath: "1"}, {Title: "Roda", FilePath: "2", HasLyrics: true}, {Title: "Tema", FilePath: "3"}, {Title: "Tema cantado", FilePath: "4", HasLyrics: true},
 	})
 	s.MoveSelection(3)
-	s.setOption(rowOf("Músicas"), 1)
+	s.setOption(rowOf("Songs"), 1)
 	if len(s.items) != 2 || s.Confirm().Title != "Tema cantado" {
-		t.Errorf("com letra: %d músicas, selecionada %v", len(s.items), s.Confirm())
+		t.Errorf("with lyrics: %d songs, selected %v", len(s.items), s.Confirm())
 	}
 	s.SetQuery("tema")
 	if len(s.items) != 1 {
-		t.Errorf("busca com o filtro achou %d músicas, esperado 1", len(s.items))
+		t.Errorf("search with the filter found %d songs, want 1", len(s.items))
 	}
 	s.SetQuery("estudo")
 	if press(s, navConfirm) != actionNone {
-		t.Error("a música sem letra deveria estar escondida")
+		t.Error("the song without lyrics should be hidden")
 	}
-	// Mesmo com a lista vazia dá para chegar à opção e desligar o filtro.
+	// Even with an empty list it is possible to get to the option and turn the filter off.
 	if press(s, navUp, navConfirm) != actionMenu {
-		t.Error("não abriu as configurações")
+		t.Error("did not open the settings")
 	}
-	s.setOption(rowOf("Músicas"), 1)
+	s.setOption(rowOf("Songs"), 1)
 	if s.Settings().LyricsOnly || len(s.items) != 1 {
-		t.Errorf("filtro desligado: %+v, %d músicas", s.Settings(), len(s.items))
+		t.Errorf("filter off: %+v, %d songs", s.Settings(), len(s.items))
 	}
 }
 
@@ -362,29 +362,29 @@ func TestViewByArtist(t *testing.T) {
 		}
 		got = append(got, item.Title)
 	}
-	want := []string{"[Chiquinha Gonzaga]", "Manhã", "Roda", "[Schubert]", "Ave Maria", "[Sem artista]", "Baião"}
+	want := []string{"[Chiquinha Gonzaga]", "Manhã", "Roda", "[Schubert]", "Ave Maria", "[No artist]", "Baião"}
 	if !slices.Equal(got, want) {
-		t.Errorf("por artista: %q", got)
+		t.Errorf("by artist: %q", got)
 	}
 	if s.Confirm().Title != "Roda" || s.labels[1] != "Roda" {
-		t.Errorf("a seleção deveria seguir a música: %v, %q", s.Confirm(), s.labels)
+		t.Errorf("the selection should follow the song: %v, %q", s.Confirm(), s.labels)
 	}
 
 	s.MoveSelection(-1)
 	s.toggleView()
 	s.toggleView()
 	if s.selected != 0 {
-		t.Errorf("quem está no topo deveria continuar no topo, e não em %d", s.selected)
+		t.Errorf("whoever is at the top should stay at the top, not at %d", s.selected)
 	}
 
 	s.SetQuery("gonzaga")
 	if len(s.items) != 2 || len(s.artists) != 2 {
-		t.Errorf("busca por artista achou %d músicas", len(s.items))
+		t.Errorf("search by artist found %d songs", len(s.items))
 	}
 	s.SetQuery("")
 	x, y, _, _ := topBox(topView)
-	s.PointAt(x+5, y+5, true) // o botão ao lado da busca
+	s.PointAt(x+5, y+5, true) // the button next to the search
 	if s.Settings().ByArtist || s.items[0].Title != "Ave Maria" || s.artists != nil {
-		t.Errorf("de volta à ordem por música: %+v", s.items)
+		t.Errorf("back to song order: %+v", s.items)
 	}
 }

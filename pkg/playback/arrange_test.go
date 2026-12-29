@@ -27,33 +27,33 @@ func TestArrange(t *testing.T) {
 	s := arrangeSong()
 	got := Options{Transpose: 3, Speed: 80}.Arrange(s)
 	if !reflect.DeepEqual(s, arrangeSong()) {
-		t.Fatal("a música original foi alterada")
+		t.Fatal("the original song was changed")
 	}
 	if err := got.Validate(); err != nil {
 		t.Fatal(err)
 	}
 	if got.Key != "Eb" || got.BPM() != 72 || got.DurationMS != 2223 {
-		t.Errorf("tom %s, BPM %d e duração %d; esperado Eb, 72 e 2223", got.Key, got.BPM(), got.DurationMS)
+		t.Errorf("key %s, BPM %d and duration %d; want Eb, 72 and 2223", got.Key, got.BPM(), got.DurationMS)
 	}
 	if want := []model.Chord{{DurationMS: 1251, Name: "Eb"}, {StartMS: 1251, DurationMS: 972, Name: "Bb7/D"}}; !reflect.DeepEqual(got.Chords, want) {
-		t.Errorf("cifras = %+v", got.Chords)
+		t.Errorf("chords = %+v", got.Chords)
 	}
 	if a, b := got.Melody[0], got.Melody[1]; a.Key != 63 || b.Key != 67 || a.EndMS() != b.StartMS || b.EndMS() != 1251 {
-		t.Errorf("melodia = %+v", got.Melody)
+		t.Errorf("melody = %+v", got.Melody)
 	}
 	if a, b := got.Lyrics[0], got.Lyrics[1]; a.EndMS() != b.StartMS || b.EndMS() != 1251 {
-		t.Errorf("letra = %+v", got.Lyrics)
+		t.Errorf("lyrics = %+v", got.Lyrics)
 	}
 	drums, bass := got.Tracks[0], got.Tracks[1]
 	if n := drums.Notes[0]; n.Key != 38 || n.Velocity != 90 {
-		t.Errorf("a percussão não tem tom: %+v", n)
+		t.Errorf("percussion has no key: %+v", n)
 	}
 	if n := bass.Notes[0]; n.Key != 46 || bass.Program != 33 || n.StartMS != drums.Notes[0].EndMS() {
-		t.Errorf("baixo = %+v", bass)
+		t.Errorf("bass = %+v", bass)
 	}
 }
 
-// Nas velocidades extremas as notas curtas não podem sumir, se sobrepor nem passar do fim.
+// At extreme speeds the short notes must not disappear, overlap or go past the end.
 func TestArrangeKeepsSongsValid(t *testing.T) {
 	s := &model.Karaoke{Title: "T", DurationMS: 5, Tempos: []model.Tempo{{BPM: 100}}, Tracks: []model.Track{{Program: 1}}}
 	for i := range int64(5) {
@@ -65,7 +65,7 @@ func TestArrangeKeepsSongsValid(t *testing.T) {
 	for _, o := range []Options{{Speed: MaxSpeed}, {Speed: MinSpeed}, {Transpose: MaxTranspose}} {
 		got := o.Arrange(s)
 		if err := got.Validate(); err != nil || len(got.Melody) != 5 {
-			t.Errorf("%+v: %d notas, %v", o, len(got.Melody), err)
+			t.Errorf("%+v: %d notes, %v", o, len(got.Melody), err)
 		}
 	}
 }
@@ -74,10 +74,10 @@ func TestArrangeKeepsOriginal(t *testing.T) {
 	s := arrangeSong()
 	for _, o := range []Options{{}, {Speed: 100}} {
 		if o.Arrange(s) != s || o.ArrangementLabel() != "" {
-			t.Errorf("%+v deveria manter a música", o)
+			t.Errorf("%+v should keep the song", o)
 		}
 	}
-	if got := (Options{Transpose: -2, Speed: 110}).ArrangementLabel(); got != "tom -2, 110%" {
-		t.Errorf("descrição = %q", got)
+	if got := (Options{Transpose: -2, Speed: 110}).ArrangementLabel(); got != "key -2, 110%" {
+		t.Errorf("description = %q", got)
 	}
 }

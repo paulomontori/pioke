@@ -7,26 +7,31 @@ import (
 	"unicode"
 
 	"golang.org/x/text/unicode/norm"
+
+	"pioke/pkg/i18n"
 )
 
 var (
-	// creditRe reconhece textos @T que não são o título nem o artista: autoria, contato e quem fez o arquivo.
-	// "Words" ou "Lyric" sozinhos podem ser o título, como em "Boyzone - Words".
+	// creditRe recognizes @T texts that are neither the title nor the artist: authorship, contact
+	// and who made the file. "Words" or "Lyric" by themselves can be the title, as in "Boyzone -
+	// Words".
 	creditRe = regexp.MustCompile(`(?i)\b(lyrics?|words)\s*(and\b|&|by\b|:)|\b(written|composed|composer|productions?|sequenced?|sequence|seq|copyright|midi|karaoke|kar|prod)\b(\s*(and|&|by|-|:|\.|\)|$))|\bwords\s+music\b|\b(music|version)\s*(by\b|:)|\b(letra|música|autor(es)?)\s*:|\(c\)|©|@|www\.|https?:|\be-?mail\s*:|sincronizad`)
-	// makerRe reconhece, dentro do título, quem fez o arquivo, um número de versão ou parênteses vazios.
+	// makerRe recognizes, inside the title, who made the file, a version number or empty
+	// parentheses.
 	makerRe = regexp.MustCompile(`(?i)\s*\((kar|seq|midi|karaoke)\b[^)]*\)|\s*\(\s*(\d{1,2}(\s*(,|e|&)\s*\d{1,2})*)?\s*\)\s*$`)
 	byRe    = regexp.MustCompile(`(?i)^(.+?)\s+by\s+(.+)$`)
 )
 
-// cleanTitle tira os enfeites em volta de um texto, como em ">>> TÍTULO <<<".
+// cleanTitle removes the decoration around a text, as in ">>> TITLE <<<".
 func cleanTitle(s string) string {
 	s = makerRe.ReplaceAllString(collapseWhitespace(s), "")
 	return collapseWhitespace(strings.Trim(s, " \t\r\n<>*=~_-|#\"+"))
 }
 
-// chooseTitle decide título e artista a partir das marcas @T e do nome do arquivo. As marcas são livres e
-// muitas trazem os dois juntos, em qualquer ordem, ou só o título; "Artista - Título.kar" é a convenção mais
-// constante das coleções. O nome do arquivo vale quando as marcas o confirmam ou estão incompletas.
+// chooseTitle decides the title and the artist from the @T marks and the file name. The marks are
+// free-form and many bring the two together, in any order, or only the title; "Artist - Title.kar"
+// is the most constant convention of the collections. The file name is used when the marks confirm
+// it or are incomplete.
 func chooseTitle(title, artist, path string) (string, string) {
 	name := strings.TrimSuffix(filepath.Base(path), filepath.Ext(path))
 	if !strings.Contains(name, " ") {
@@ -40,14 +45,14 @@ func chooseTitle(title, artist, path string) (string, string) {
 		switch {
 		case fileArtist == "" || fileTitle == "":
 		case artist != "" && sameName(title, fileArtist) && sameName(artist, fileTitle):
-			return spelling(artist, fileTitle), spelling(title, fileArtist) // as marcas é que estão invertidas
+			return spelling(artist, fileTitle), spelling(title, fileArtist) // it is the marks that are the other way around
 		case artist == "" || containsName(tags, fileTitle) || containsName(tags, fileArtist):
-			// A grafia das marcas costuma ter os acentos que o nome do arquivo perdeu.
+			// The spelling in the marks usually has the accents that the file name lost.
 			return spelling(title, fileTitle), spelling(artist, fileArtist)
 		}
 	}
 	if title == "" {
-		return firstNonEmpty(cleanTitle(name), "Sem título"), artist
+		return firstNonEmpty(cleanTitle(name), i18n.T("Untitled")), artist
 	}
 	if artist == "" {
 		title, artist = splitTitle(title, name)
@@ -57,8 +62,9 @@ func chooseTitle(title, artist, path string) (string, string) {
 	return title, artist
 }
 
-// splitTitle separa um título que traz o artista junto: "Título - Artista", a ordem mais comum, ou "Título by
-// Artista". Se os dois aparecem no nome do arquivo, vale a ordem de lá, com o artista antes.
+// splitTitle separates a title that brings the artist along: "Title - Artist", the most common
+// order, or "Title by Artist". If both appear in the file name, its order is used, with the artist
+// first.
 func splitTitle(s, fileName string) (title, artist string) {
 	if m := byRe.FindStringSubmatch(s); m != nil {
 		return cleanTitle(m[1]), cleanTitle(m[2])
@@ -76,7 +82,7 @@ func splitTitle(s, fileName string) (title, artist string) {
 	return a, b
 }
 
-// spelling prefere a grafia da marca quando é o mesmo nome e ela não está toda em maiúsculas.
+// spelling prefers the spelling of the mark when it is the same name and is not all in capitals.
 func spelling(tag, file string) string {
 	if sameName(tag, file) && strings.ToUpper(tag) != tag {
 		return tag
@@ -91,7 +97,7 @@ func containsName(key, name string) bool {
 	return len(k) >= 3 && strings.Contains(key, k)
 }
 
-// titleKey reduz um nome a letras e números, sem acentos, para comparar grafias diferentes.
+// titleKey reduces a name to letters and digits, without accents, to compare different spellings.
 func titleKey(s string) string {
 	return strings.Map(func(r rune) rune {
 		if unicode.IsLetter(r) || unicode.IsDigit(r) {

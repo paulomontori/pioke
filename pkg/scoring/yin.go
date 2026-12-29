@@ -2,21 +2,21 @@ package scoring
 
 import "math"
 
-// yinResult é a saída de uma detecção de pitch YIN para um único frame de áudio.
+// yinResult is the output of a YIN pitch detection for a single audio frame.
 type yinResult struct {
 	FreqHz     float64
-	Confidence float64 // 0-1: 1 = periodicidade perfeita, 0 = ruído puro
+	Confidence float64 // 0-1: 1 = perfect periodicity, 0 = pure noise
 	OK         bool
 }
 
-// detectPitchYIN estima a frequência fundamental de frame usando o algoritmo YIN (de Cheveigné &
-// Kawahara, 2002): função de diferença normalizada + limiar absoluto + interpolação parabólica.
-// Robusto a oitavas erradas em comparação com autocorrelação simples, que é o motivo de YIN ser a
-// escolha padrão para detecção de pitch de voz cantada.
+// detectPitchYIN estimates the fundamental frequency of frame with the YIN algorithm (de Cheveigné
+// & Kawahara, 2002): normalized difference function + absolute threshold + parabolic interpolation.
+// It is robust against wrong octaves compared with simple autocorrelation, which is why YIN is the
+// standard choice for detecting the pitch of a singing voice.
 //
-// frame deve ter pelo menos 2*maxTau amostras: a função de diferença compara frame[j] com
-// frame[j+tau] para tau até maxTau, então precisa de amostras além da janela de análise
-// (maxTau = sampleRate/minFreqHz) para "olhar à frente".
+// frame must have at least 2*maxTau samples: the difference function compares frame[j] with
+// frame[j+tau] for tau up to maxTau, so it needs samples beyond the analysis window (maxTau =
+// sampleRate/minFreqHz) to "look ahead".
 func detectPitchYIN(frame []float64, sampleRate int, minFreqHz, maxFreqHz, threshold float64) yinResult {
 	maxTau := int(float64(sampleRate) / minFreqHz)
 	minTau := max(int(float64(sampleRate)/maxFreqHz), 1)
@@ -24,8 +24,8 @@ func detectPitchYIN(frame []float64, sampleRate int, minFreqHz, maxFreqHz, thres
 		return yinResult{}
 	}
 
-	// Passo 1: função de diferença d(tau) = soma_j (frame[j] - frame[j+tau])^2, para j no início
-	// da janela (tamanho maxTau).
+	// Step 1: difference function d(tau) = sum_j (frame[j] - frame[j+tau])^2, for j at the start of
+	// the window (size maxTau).
 	diff := make([]float64, maxTau)
 	for tau := 1; tau < maxTau; tau++ {
 		var sum float64
@@ -36,8 +36,8 @@ func detectPitchYIN(frame []float64, sampleRate int, minFreqHz, maxFreqHz, thres
 		diff[tau] = sum
 	}
 
-	// Passo 2: função de diferença média normalizada cumulativa (CMNDF). cmndf[0] é fixado em 1
-	// por convenção (nunca escolhido como tau).
+	// Step 2: cumulative mean normalized difference function (CMNDF). cmndf[0] is fixed at 1 by
+	// convention (never chosen as tau).
 	cmndf := make([]float64, maxTau)
 	cmndf[0] = 1
 	var runningSum float64
@@ -50,9 +50,9 @@ func detectPitchYIN(frame []float64, sampleRate int, minFreqHz, maxFreqHz, thres
 		}
 	}
 
-	// Passo 3: limiar absoluto — primeiro mínimo local abaixo do limiar, dentro da faixa de tau
-	// válida [minTau, maxTau). Sem isso, o algoritmo tenderia a escolher tau muito pequenos
-	// (frequências altas espúrias) que também produzem cmndf baixo.
+	// Step 3: absolute threshold, the first local minimum below the threshold, within the valid
+	// range of tau [minTau, maxTau). Without this, the algorithm would tend to choose very small
+	// tau values (spurious high frequencies) that also produce a low cmndf.
 	bestTau := -1
 	for tau := minTau; tau < maxTau-1; tau++ {
 		if cmndf[tau] < threshold {
@@ -64,8 +64,8 @@ func detectPitchYIN(frame []float64, sampleRate int, minFreqHz, maxFreqHz, thres
 		}
 	}
 
-	// Nenhum tau cruzou o limiar: usa o mínimo global como estimativa de fallback, com
-	// confiança mais baixa (o chamador decide, via gate de vozeamento, se aceita essa amostra).
+	// No tau crossed the threshold: use the global minimum as a fallback estimate, with lower
+	// confidence (the caller decides, through the voicing gate, whether to accept this sample).
 	if bestTau < 0 {
 		minVal := math.Inf(1)
 		for tau := minTau; tau < maxTau; tau++ {
@@ -79,8 +79,8 @@ func detectPitchYIN(frame []float64, sampleRate int, minFreqHz, maxFreqHz, thres
 		return yinResult{}
 	}
 
-	// Passo 4: interpolação parabólica em torno de bestTau para refinar a estimativa de período
-	// além da resolução de uma amostra.
+	// Step 4: parabolic interpolation around bestTau to refine the period estimate beyond the
+	// resolution of one sample.
 	tauRefined := parabolicInterpolate(cmndf, bestTau)
 	if tauRefined <= 0 {
 		return yinResult{}
@@ -99,8 +99,9 @@ func detectPitchYIN(frame []float64, sampleRate int, minFreqHz, maxFreqHz, thres
 	return yinResult{FreqHz: freq, Confidence: confidence, OK: true}
 }
 
-// parabolicInterpolate ajusta uma parábola por (tau-1, tau, tau+1) em cmndf e retorna o tau
-// (fracionário) do vértice — refina a estimativa de período para além da resolução de uma amostra.
+// parabolicInterpolate fits a parabola through (tau-1, tau, tau+1) in cmndf and returns the
+// (fractional) tau of the vertex, which refines the period estimate beyond the resolution of one
+// sample.
 func parabolicInterpolate(cmndf []float64, tau int) float64 {
 	if tau <= 0 || tau+1 >= len(cmndf) {
 		return float64(tau)

@@ -3,8 +3,6 @@ package audio
 import (
 	"bytes"
 	"encoding/binary"
-	"errors"
-	"fmt"
 	"math"
 	"os"
 	"path/filepath"
@@ -12,10 +10,12 @@ import (
 	"unicode/utf16"
 
 	"github.com/braheezy/shine-mp3/pkg/mp3"
+
+	"pioke/pkg/i18n"
 )
 
-// ExportPath confere se dá para exportar para path, cujo formato vem da extensão: .mp3 ou .wav. Sem
-// extensão, acrescenta .mp3.
+// ExportPath checks whether it is possible to export to path, whose format comes from the
+// extension: .mp3 or .wav. Without an extension, it adds .mp3.
 func ExportPath(path string) (string, error) {
 	switch ext := strings.ToLower(filepath.Ext(path)); ext {
 	case ".mp3", ".wav":
@@ -23,12 +23,12 @@ func ExportPath(path string) (string, error) {
 	case "":
 		return path + ".mp3", nil
 	default:
-		return "", fmt.Errorf("não sei exportar para %s: use .mp3 ou .wav", ext)
+		return "", i18n.Errorf("can't export to %s: use .mp3 or .wav", ext)
 	}
 }
 
-// Export salva áudio PCM estéreo de 16 bits no formato indicado pela extensão de path (ver
-// ExportPath). title e artist identificam a música nos tocadores; só o MP3 os guarda.
+// Export saves 16-bit stereo PCM audio in the format given by the extension of path (see
+// ExportPath). title and artist identify the song in music players; only the MP3 keeps them.
 func Export(path string, pcm []byte, sampleRate int, title, artist string) error {
 	path, err := ExportPath(path)
 	if err != nil {
@@ -42,30 +42,31 @@ func Export(path string, pcm []byte, sampleRate int, title, artist string) error
 		return err
 	}
 	if err := os.WriteFile(path, append(id3Tag(title, artist), data...), 0o644); err != nil {
-		return fmt.Errorf("falha ao salvar o MP3: %w", err)
+		return i18n.Errorf("failed to save the MP3: %w", err)
 	}
 	return nil
 }
 
 const (
 	mp3Bitrate      = 256 // kbps
-	mp3BitrateIndex = 13  // posição de mp3Bitrate na tabela do MPEG-1 Layer III
+	mp3BitrateIndex = 13  // position of mp3Bitrate in the MPEG-1 Layer III table
 	mp3FrameSamples = 1152
-	// mp3Gain compensa o codificador, que aumenta o volume em 1 dB e poderia distorcer os picos.
+	// mp3Gain makes up for the encoder, which raises the volume by 1 dB and could distort the
+	// peaks.
 	mp3Gain = 0.89
 )
 
-// encodeMP3 converte áudio PCM estéreo de 16 bits em MP3.
+// encodeMP3 converts 16-bit stereo PCM audio to MP3.
 func encodeMP3(pcm []byte, sampleRate int) ([]byte, error) {
 	if sampleRate != 44100 && sampleRate != 48000 {
-		return nil, fmt.Errorf("taxa de amostragem não suportada no MP3: %d Hz", sampleRate)
+		return nil, i18n.Errorf("sample rate not supported in MP3: %d Hz", sampleRate)
 	}
 	if len(pcm) == 0 {
-		return nil, errors.New("não há áudio para exportar")
+		return nil, i18n.Error("there is no audio to export")
 	}
 
-	// O codificador atrasa o som em cerca de um quadro, então vai um quadro de silêncio a mais para o
-	// fim da música não ser cortado.
+	// The encoder delays the sound by about one frame, so an extra frame of silence goes in to keep
+	// the end of the song from being cut.
 	const frame = 2 * mp3FrameSamples
 	n := len(pcm) / 2
 	samples := make([]int16, (n+frame-1)/frame*frame+frame)
@@ -75,7 +76,7 @@ func encodeMP3(pcm []byte, sampleRate int) ([]byte, error) {
 	}
 
 	enc := mp3.NewEncoder(sampleRate, 2)
-	// O construtor fixa 128 kbps; estes são os campos que ele deriva da taxa de bits.
+	// The constructor fixes 128 kbps; these are the fields it derives from the bit rate.
 	slots := mp3FrameSamples * mp3Bitrate * 1000 / 8 / float64(sampleRate)
 	enc.Mpeg.Bitrate = mp3Bitrate
 	enc.Mpeg.BitrateIndex = mp3BitrateIndex
@@ -90,20 +91,20 @@ func encodeMP3(pcm []byte, sampleRate int) ([]byte, error) {
 		out.Write(data[:written])
 		size += int(enc.Mpeg.WholeSlotsPerFrame + enc.Mpeg.Padding)
 	}
-	// O codificador só entrega múltiplos de 4 bytes e retém o resto do último quadro, que é silêncio:
-	// completa com zeros para o arquivo não terminar cortado.
+	// The encoder only delivers multiples of 4 bytes and holds back the rest of the last frame,
+	// which is silence: fill it with zeros so that the file does not end cut short.
 	out.Write(make([]byte, max(size-out.Len(), 0)))
 	return out.Bytes(), nil
 }
 
-// id3Tag monta uma etiqueta ID3v2.3 com o título e o artista.
+// id3Tag builds an ID3v2.3 tag with the title and the artist.
 func id3Tag(title, artist string) []byte {
 	var frames bytes.Buffer
 	for _, f := range []struct{ id, text string }{{"TIT2", title}, {"TPE1", artist}} {
 		if f.text == "" {
 			continue
 		}
-		text := []byte{1, 0xFF, 0xFE} // UTF-16 com marca de ordem
+		text := []byte{1, 0xFF, 0xFE} // UTF-16 with a byte order mark
 		for _, u := range utf16.Encode([]rune(f.text)) {
 			text = binary.LittleEndian.AppendUint16(text, u)
 		}
@@ -115,7 +116,7 @@ func id3Tag(title, artist string) []byte {
 	if frames.Len() == 0 {
 		return nil
 	}
-	// O tamanho da etiqueta usa só 7 bits de cada byte.
+	// The size of the tag uses only 7 bits of each byte.
 	n := frames.Len()
 	header := []byte{'I', 'D', '3', 3, 0, 0, byte(n >> 21 & 0x7F), byte(n >> 14 & 0x7F), byte(n >> 7 & 0x7F), byte(n & 0x7F)}
 	return append(header, frames.Bytes()...)

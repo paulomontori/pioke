@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
-# Confere um pacote de dist/ como quem acabou de baixar: extrai em outro lugar e usa o programa de lá.
-# Uso: packaging/smoke.sh <versão>
+# Checks a package from dist/ like someone who has just downloaded it: extracts it elsewhere and uses the
+# program from there.
+# Usage: packaging/smoke.sh <version>
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-version=${1:?informe a versão}
+version=${1:?give the version}
 work=$(mktemp -d)
 if [ "$(go env GOOS)" = windows ]; then
 	7z x -bso0 "-o$work" dist/*.zip
@@ -21,24 +22,24 @@ test "$("${run[@]}" "$app/$exe" -version)" = "PioKe $version"
 
 cd "$app"
 for song in songs/*.musicxml songs/*.mxl; do
-	"${run[@]}" "./$exe" -timbre additive -out "$work/teste.wav" "$song" >/dev/null
+	"${run[@]}" "./$exe" -timbre additive -out "$work/test.wav" "$song" >/dev/null
 done
-"${run[@]}" "./$exe" -out "$work/teste.mp3" songs/peixe-vivo-baiao.musicxml
-test "$(wc -c <"$work/teste.mp3")" -gt 500000
+"${run[@]}" "./$exe" -out "$work/test.mp3" songs/peixe-vivo-baiao.musicxml
+test "$(wc -c <"$work/test.mp3")" -gt 500000
 
-# A janela precisa abrir a partir de qualquer pasta e continuar aberta.
-mkdir "$work/outra"
-cd "$work/outra"
-"${run[@]}" "$app/$exe" >"$work/janela.log" 2>&1 &
+# The window has to open from any folder and stay open.
+mkdir "$work/other"
+cd "$work/other"
+"${run[@]}" "$app/$exe" >"$work/window.log" 2>&1 &
 pid=$!
 sleep 15
 if ! kill -0 $pid 2>/dev/null; then
-	echo "a janela fechou sozinha:" >&2
-	cat "$work/janela.log" >&2
+	echo "the window closed by itself:" >&2
+	cat "$work/window.log" >&2
 	exit 1
 fi
 kill $pid
-if grep "aviso: \|erro ao \|panic" "$work/janela.log"; then
+if grep "warning: \|error [a-z]*ing \|panic" "$work/window.log"; then
 	exit 1
 fi
-echo "pacote conferido"
+echo "package checked"

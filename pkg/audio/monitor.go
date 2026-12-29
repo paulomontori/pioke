@@ -2,27 +2,27 @@ package audio
 
 import (
 	"errors"
-	"fmt"
 	"unsafe"
 
 	"github.com/gen2brain/malgo"
 
+	"pioke/pkg/i18n"
 	"pioke/pkg/voice"
 )
 
-// Monitor toca a voz do microfone enquanto a pessoa canta, com os efeitos de pkg/voice. É independente da
-// gravação que vale nota, que continua com a voz original.
+// Monitor plays the microphone voice while the person sings, with the effects of pkg/voice. It is
+// independent of the recording that is scored, which keeps the original voice.
 type Monitor struct {
 	ctx    *malgo.AllocatedContext
 	device *malgo.Device
 }
 
-// StartMonitor liga o microfone padrão à saída de som com o nome output; vazio, ou uma saída que não existe
-// mais, é a padrão. controls pode mudar enquanto ele funciona.
+// StartMonitor connects the default microphone to the sound output named output; empty, or an
+// output that no longer exists, means the default one. controls may change while it runs.
 func StartMonitor(controls *voice.Controls, output string) (*Monitor, error) {
 	ctx, err := malgo.InitContext(nil, malgo.ContextConfig{}, nil)
 	if err != nil {
-		return nil, fmt.Errorf("erro ao iniciar o áudio: %w", err)
+		return nil, i18n.Errorf("error starting the audio: %w", err)
 	}
 	cfg := malgo.DefaultDeviceConfig(malgo.Duplex)
 	cfg.Capture.Format, cfg.Capture.Channels = malgo.FormatF32, 1
@@ -40,8 +40,8 @@ func StartMonitor(controls *voice.Controls, output string) (*Monitor, error) {
 		}
 	}
 
-	// O atraso é o que mais incomoda quem canta: primeiro tenta o caminho mais curto do Windows, que exige a
-	// frequência do próprio aparelho.
+	// The delay is what bothers the singer the most: first try the shortest path in Windows, which
+	// requires the device's own sample rate.
 	fast := cfg
 	fast.PerformanceProfile = malgo.LowLatency
 	fast.PeriodSizeInMilliseconds = 5
@@ -74,17 +74,17 @@ func StartMonitor(controls *voice.Controls, output string) (*Monitor, error) {
 	}
 	_ = ctx.Uninit()
 	ctx.Free()
-	return nil, fmt.Errorf("erro ao ligar o retorno da voz: %w", errs)
+	return nil, i18n.Errorf("error turning on the voice playback: %w", errs)
 }
 
-// Stop desliga o retorno. Pode levar um instante.
+// Stop turns the voice playback off. It may take a moment.
 func (m *Monitor) Stop() {
 	m.device.Uninit()
 	_ = m.ctx.Uninit()
 	m.ctx.Free()
 }
 
-// Outputs retorna os nomes das saídas de som do computador.
+// Outputs returns the names of the computer's sound outputs.
 func Outputs() []string {
 	ctx, err := malgo.InitContext(nil, malgo.ContextConfig{}, nil)
 	if err != nil {

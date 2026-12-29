@@ -20,14 +20,14 @@ func TestPassages(t *testing.T) {
 	)
 	got := r.Passages()
 	if len(got) != 2 || got[0].Lyric != "Parabéns pra você" || got[1].Lyric != "nesta data querida" {
-		t.Fatalf("trechos = %+v", got)
+		t.Fatalf("passages = %+v", got)
 	}
 	if got[1].StartMS != 1800 {
-		t.Errorf("início do segundo trecho = %d", got[1].StartMS)
+		t.Errorf("start of the second passage = %d", got[1].StartMS)
 	}
 	best, worst, ok := r.BestAndWorst()
 	if !ok || best.Lyric != got[0].Lyric || worst.Lyric != got[1].Lyric {
-		t.Errorf("melhor = %+v, pior = %+v", best, worst)
+		t.Errorf("best = %+v, worst = %+v", best, worst)
 	}
 }
 
@@ -38,15 +38,15 @@ func TestPassagesBreakOnPauseAndHandleNoLyrics(t *testing.T) {
 		r.Notes[i].StartMS += 2000
 	}
 	got := r.Passages()
-	// 3 notas, pausa, 10 notas e uma sobra, que se junta às 10
+	// 3 notes, a rest, 10 notes and a leftover, which joins the 10
 	if len(got) != 2 || got[1].StartMS != r.Notes[3].StartMS {
-		t.Errorf("trechos = %+v", got)
+		t.Errorf("passages = %+v", got)
 	}
 	if _, _, ok := r.BestAndWorst(); ok {
-		t.Error("trechos empatados não têm melhor e pior")
+		t.Error("tied passages have no best and worst")
 	}
 	if _, _, ok := (Result{}).BestAndWorst(); ok {
-		t.Error("sem notas não há trechos")
+		t.Error("without notes there are no passages")
 	}
 }
 
@@ -54,7 +54,7 @@ func TestPassagesLeftoverCountsInScore(t *testing.T) {
 	r := notesWith([]string{"a", "b", "c", "d", "e ", "fim"}, []float64{100, 100, 100, 100, 100, 40})
 	got := r.Passages()
 	if len(got) != 1 || got[0].Lyric != "abcde fim" || got[0].Score != 90 {
-		t.Errorf("trechos = %+v", got)
+		t.Errorf("passages = %+v", got)
 	}
 }
 
@@ -68,7 +68,7 @@ func TestVerdict(t *testing.T) {
 	}
 	for want, r := range tests {
 		if got := r.Verdict(); got != want {
-			t.Errorf("Verdict = %v, esperado %v", got, want)
+			t.Errorf("Verdict = %v, want %v", got, want)
 		}
 	}
 }

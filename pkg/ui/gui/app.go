@@ -3,7 +3,6 @@ package gui
 import (
 	"context"
 	"errors"
-	"fmt"
 	"log"
 	"math"
 	"os"
@@ -15,6 +14,7 @@ import (
 	"github.com/hajimehoshi/ebiten/v2/text/v2"
 
 	"pioke/pkg/audio"
+	"pioke/pkg/i18n"
 	"pioke/pkg/model"
 	"pioke/pkg/party"
 	"pioke/pkg/playback"
@@ -37,52 +37,52 @@ const (
 	screenQueue
 )
 
-// App é o ponto de entrada da GUI: mantém a biblioteca de músicas, a tela de seleção e a tela de
-// reprodução (reaproveitando GUIRenderer), alternando entre elas conforme o usuário escolhe uma
-// música ou volta pra lista.
+// App is the entry point of the GUI: it holds the song library, the selection screen and the
+// playback screen (reusing GUIRenderer), and switches between them as the person picks a song or
+// goes back to the list.
 type App struct {
 	library *song.Library
 	sel     *SelectScreen
 	player  *GUIRenderer
 	state   screenState
 
-	// Valores iniciais, vindos da linha de comando; a tela de seleção permite mudar.
+	// Initial values, from the command line; the selection screen can change them.
 	opts playback.Options
 
 	loadCh     <-chan loadedSong
-	cancelLoad context.CancelFunc // nil fora da tela de carregamento
+	cancelLoad context.CancelFunc // nil outside the loading screen
 	preset     scoring.ScoringPreset
 	scoreCh    <-chan scoring.Result
 	result     *ResultScreen
 
 	exportDir string
-	volume    int        // volume da reprodução, de 0 a 100
-	export    *exportJob // nil fora da tela de exportação
+	volume    int        // playback volume, from 0 to 100
+	export    *exportJob // nil outside the export screen
 
 	profile  *profile.Profile
-	given    map[string]bool // flags da linha de comando, que valem mais que as preferências salvas
-	songFile string          // música tocando
+	given    map[string]bool // command line flags, which outweigh the saved preferences
+	songFile string          // song being played
 	ticks    int
-	restart  int // quadros até a música recomeçar com o novo tom ou velocidade; 0 = nada a fazer
+	restart  int // frames until the song restarts with the new key or speed; 0 = nothing to do
 
-	session *playback.Session // nil fora da tela de reprodução
+	session *playback.Session // nil outside the playback screen
 
 	menu    Menu
-	menuHad bool          // o menu ficou com o teclado e o mouse deste quadro, mesmo que tenha se fechado nele
-	outputs chan []string // nomes das saídas de som, procuradas em segundo plano
+	menuHad bool          // the menu had this frame's keyboard and mouse, even if it closed during it
+	outputs chan []string // names of the sound outputs, looked up in the background
 	voice   *voiceReturn
-	applied Settings // as do quadro anterior
+	applied Settings // the previous frame's
 	videos  videoWall
 
 	crowd        *crowd
-	singer       string  // quem pediu a música tocando pelo celular
-	audienceOnly bool    // o resultado na tela é só o do público, e sai sozinho
-	songSpeed    int     // velocidade em que a música tocou, em porcentagem
-	kept         *[2]int // tom e velocidade da tela, enquanto toca um pedido de celular, que tem os seus
-	resultTicks  int     // há quantos quadros o resultado está na tela
+	singer       string  // who asked for the current song from a phone
+	audienceOnly bool    // the result on screen is only the audience's, and leaves by itself
+	songSpeed    int     // speed the song was played at, as a percentage
+	kept         *[2]int // the screen's key and speed, while a phone request plays, which has its own
+	resultTicks  int     // how many frames the result has been on screen
 }
 
-// loadedSong é o resultado de carregar uma música em segundo plano, já com som bastante para começar.
+// loadedSong is the result of loading a song in the background, with enough sound to start.
 type loadedSong struct {
 	song  *model.Karaoke
 	sound *synth.Stream
@@ -90,11 +90,11 @@ type loadedSong struct {
 	err   error
 }
 
-// exportJob é uma exportação em segundo plano.
+// exportJob is an export in the background.
 type exportJob struct {
 	title     string
-	cancelled chan struct{}     // fechado quando a pessoa desiste
-	done      chan exportResult // com buffer, pelo mesmo motivo de startLoading
+	cancelled chan struct{}     // closed when the person gives up
+	done      chan exportResult // buffered, for the same reason as in startLoading
 }
 
 type exportResult struct {
@@ -102,8 +102,8 @@ type exportResult struct {
 	err  error
 }
 
-// NewApp cria a aplicação GUI, que varre songsDir em busca de músicas quando Run é chamado.
-// given diz quais flags a pessoa passou.
+// NewApp creates the GUI application, which scans songsDir for songs when Run is called. given
+// tells which flags the person passed.
 func NewApp(songsDir string, opts playback.Options, preset scoring.ScoringPreset, given map[string]bool) *App {
 	return &App{
 		given:   given,
@@ -119,8 +119,8 @@ func NewApp(songsDir string, opts playback.Options, preset scoring.ScoringPreset
 	}
 }
 
-// Run configura a janela, varre a biblioteca de músicas e bloqueia rodando o loop do Ebiten até a
-// janela ser fechada.
+// Run sets up the window, scans the song library and blocks running the Ebiten loop until the
+// window is closed.
 func (a *App) Run() error {
 	ebiten.SetWindowSize(1280, 720)
 	ebiten.SetWindowTitle("PioKe - Karaoke Player")
@@ -128,11 +128,11 @@ func (a *App) Run() error {
 
 	items, err := a.library.Scan()
 	if err != nil {
-		log.Printf("aviso: erro ao varrer biblioteca de músicas: %v", err)
+		log.Printf(i18n.T("warning: error scanning the song library: %v"), err)
 	}
 	a.profile, err = profile.Load(filepath.Join(filepath.Dir(a.exportDir), profile.FileName))
 	if err != nil {
-		log.Printf("aviso: %v", err)
+		log.Printf(i18n.T("warning: %v"), err)
 	}
 	a.usePreferences()
 	settings := Settings{
@@ -143,6 +143,8 @@ func (a *App) Run() error {
 
 		Transpose: a.opts.Transpose,
 		Speed:     a.opts.Speed,
+
+		Language: i18n.Current(),
 
 		LyricsOnly: a.profile.Preferences != nil && a.profile.Preferences.LyricsOnly,
 		ByArtist:   a.profile.Preferences != nil && a.profile.Preferences.ByArtist,
@@ -161,8 +163,8 @@ func (a *App) Run() error {
 	a.crowd.turn(a.sel.Settings().Party)
 
 	err = ebiten.RunGame(a)
-	// Fechar a janela no meio de uma música também precisa encerrar a reprodução: é isso que
-	// salva a gravação do microfone em andamento.
+	// Closing the window in the middle of a song also has to end the playback: that is what saves
+	// the microphone recording in progress.
 	a.backToSelect()
 	a.crowd.turn(false)
 	a.voice.close()
@@ -170,7 +172,7 @@ func (a *App) Run() error {
 	return err
 }
 
-// usePreferences aplica o que ficou salvo da última vez, menos o que veio pela linha de comando.
+// usePreferences applies what was saved last time, except what came from the command line.
 func (a *App) usePreferences() {
 	p := a.profile.Preferences
 	if p == nil {
@@ -189,6 +191,9 @@ func (a *App) usePreferences() {
 	if preset, err := scoring.PresetByName(p.Level); err == nil && !a.given["level"] {
 		a.preset = preset
 	}
+	if lang, err := i18n.Parse(p.Language); err == nil && !a.given["lang"] {
+		i18n.Set(lang)
+	}
 	a.volume = min(max(p.Volume, 0), 100)
 }
 
@@ -197,14 +202,14 @@ func (a *App) savePreferences() {
 	a.profile.Preferences = &profile.Preferences{
 		Timbre: string(s.Timbre), GuideVolume: s.Guide, Record: s.Record, Level: s.Preset.Name, Volume: a.volume,
 		LyricsOnly: s.LyricsOnly, ByArtist: s.ByArtist, PartyOff: !s.Party, VideosOff: !s.Videos, Waves: s.Waves,
-		Effect: string(s.Effect), VoiceVolume: s.VoiceVolume, VoiceOutput: s.VoiceOutput,
+		Effect: string(s.Effect), VoiceVolume: s.VoiceVolume, VoiceOutput: s.VoiceOutput, Language: string(s.Language),
 	}
 	if err := a.profile.Save(); err != nil {
-		log.Printf("aviso: %v", err)
+		log.Printf(i18n.T("warning: %v"), err)
 	}
 }
 
-// guideVolume retorna o volume da melodia guia pedido em opts, de 0 a 100.
+// guideVolume returns the guide melody volume asked for in opts, from 0 to 100.
 func guideVolume(opts playback.Options) int {
 	switch {
 	case opts.NoGuide:
@@ -217,7 +222,7 @@ func guideVolume(opts playback.Options) int {
 }
 
 func (a *App) Update() error {
-	// Só no instante em que a tecla desce: segurar F11 não pode ficar alternando a cada frame.
+	// Only at the moment the key goes down: holding F11 must not toggle on every frame.
 	if inpututil.IsKeyJustPressed(ebiten.KeyF11) {
 		ebiten.SetFullscreen(!ebiten.IsFullscreen())
 	}
@@ -258,7 +263,7 @@ func (a *App) Update() error {
 	return nil
 }
 
-// applySettings leva as escolhas atuais ao que já está funcionando.
+// applySettings takes the current choices to what is already running.
 func (a *App) applySettings() {
 	select {
 	case outputs := <-a.outputs:
@@ -299,17 +304,17 @@ func (a *App) openMenu() {
 	go func() {
 		select {
 		case a.outputs <- audio.Outputs():
-		default: // já há uma lista esperando
+		default: // there is already a list waiting
 		}
 	}()
 }
 
-// updateMenu trata o teclado e o mouse com o menu aberto. A música continua, para ouvir o efeito na voz; o
-// que só vale recomeçando fica para quando o menu fecha.
+// updateMenu handles the keyboard and mouse with the menu open. The song goes on, so the voice
+// effect can be heard; what only takes effect on a restart waits for the menu to close.
 func (a *App) updateMenu() {
 	a.menu.alert = ""
 	if a.voice.failed {
-		a.menu.alert = "Não consegui ligar o retorno da voz. Confira o microfone e a saída."
+		a.menu.alert = i18n.T("Could not play your voice back. Check the microphone and the output.")
 	}
 	a.menu.update(a.sel.setOption)
 	if a.menu.open {
@@ -317,7 +322,7 @@ func (a *App) updateMenu() {
 	}
 	a.savePreferences()
 	if a.state == screenPlayback && a.sel.Settings().needsRestart(a.menu.before) {
-		a.player.ShowMessage("A música vai recomeçar")
+		a.player.ShowMessage(i18n.T("The song is going to restart"))
 		a.restart = restartDelayTicks
 	}
 }
@@ -337,17 +342,18 @@ func (a *App) updateSelect() {
 	case actionQueue:
 		a.openQueue()
 	}
-	// O primeiro pedido chama a fila, menos se alguém está no meio de uma busca ou das configurações.
+	// The first request brings up the queue, unless someone is in the middle of a search or in the
+	// settings.
 	if a.state == screenSelect && !a.menu.open && a.crowd.arrived && a.sel.query == "" {
 		a.openQueue()
 	}
 }
 
-// play começa uma música escolhida na tela ou, com cantor, pedida pelo celular.
+// play starts a song picked on screen or, with a singer, asked for from a phone.
 func (a *App) play(r party.Request) {
 	a.singer = r.Singer
 	if r.Singer != "" {
-		// O tom de quem cantou antes não serve para esta pessoa, que muda o dela pelo celular.
+		// The previous singer's key is no use to this person, who changes their own from the phone.
 		a.kept = &[2]int{a.sel.settings.Transpose, a.sel.settings.Speed}
 		a.sel.settings.Transpose, a.sel.settings.Speed = 0, 100
 	}
@@ -380,7 +386,8 @@ func (a *App) updateQueue() {
 	}
 }
 
-// backHome encerra o que está na tela e volta para a fila, se há celulares participando, ou para a lista.
+// backHome ends what is on screen and goes back to the queue, if there are phones taking part, or
+// to the list.
 func (a *App) backHome() {
 	a.backToSelect()
 	a.crowd.party.CloseVoting()
@@ -389,8 +396,7 @@ func (a *App) backHome() {
 	}
 }
 
-// startExport salva a música em MP3, com as opções escolhidas na tela, fora do loop do
-// Ebiten.
+// startExport saves the song as MP3, with the options chosen on screen, outside the Ebiten loop.
 func (a *App) startExport(item song.SongMetadata) {
 	opts := a.sel.Settings().apply(a.opts)
 	job := &exportJob{title: item.Title, cancelled: make(chan struct{}), done: make(chan exportResult, 1)}
@@ -402,7 +408,7 @@ func (a *App) startExport(item song.SongMetadata) {
 	a.state = screenExporting
 }
 
-var errCancelled = errors.New("exportação cancelada")
+var errCancelled = i18n.Error("export cancelled")
 
 func exportSong(library *song.Library, filePath, dir string, opts playback.Options, cancelled <-chan struct{}) (string, error) {
 	s, err := library.GetSong(filePath)
@@ -438,10 +444,10 @@ func (a *App) updateExporting() {
 	case r := <-a.export.done:
 		a.result = NewResultScreen(a.sel.fonts, a.export.title)
 		if r.err != nil {
-			log.Printf("erro ao exportar %s: %v", a.export.title, r.err)
-			a.result.SetMessage("Não consegui exportar", "Confira o espaço em disco e se o PioKe pode gravar na pasta "+a.exportDir+".")
+			log.Printf(i18n.T("error exporting %s: %v"), a.export.title, r.err)
+			a.result.SetMessage(i18n.T("Could not export"), i18n.Sprintf("Check the disk space and that PioKe can write to the folder %s.", a.exportDir))
 		} else {
-			a.result.SetMessage("Música exportada", "Está em "+r.path+", ao lado da pasta de músicas.")
+			a.result.SetMessage(i18n.T("Song exported"), i18n.Sprintf("It is in %s, next to the songs folder.", r.path))
 		}
 		a.export = nil
 		a.state = screenResult
@@ -449,16 +455,16 @@ func (a *App) updateExporting() {
 	}
 }
 
-// startLoading carrega a música e gera o começo do som fora do loop do Ebiten, para não congelar a janela. O
-// resto do som é gerado enquanto ela toca.
+// startLoading loads the song and generates the start of the sound outside the Ebiten loop, so as
+// not to freeze the window. The rest of the sound is generated while it plays.
 func (a *App) startLoading(filePath string) {
 	opts := a.sel.Settings().apply(a.opts)
 	opts.SongFile = filePath
 	opts.LeadIn = true
 	a.songFile, a.songSpeed = filePath, opts.Speed
 	a.menu.open = false
-	a.savePreferences() // já aqui, para não perder se o programa for encerrado à força
-	// Com buffer: se a pessoa cancelar, ninguém lê o resultado e a goroutine ainda termina.
+	a.savePreferences() // already here, so it is not lost if the program is killed
+	// Buffered: if the person cancels, nobody reads the result and the goroutine still ends.
 	ch := make(chan loadedSong, 1)
 	ctx, cancel := context.WithCancel(context.Background())
 	go func() {
@@ -487,7 +493,7 @@ func (a *App) updateLoading() {
 	select {
 	case loaded := <-a.loadCh:
 		if loaded.err != nil {
-			log.Printf("erro ao carregar música %s: %v", loaded.opts.SongFile, loaded.err)
+			log.Printf(i18n.T("error loading the song %s: %v"), loaded.opts.SongFile, loaded.err)
 			a.backHome()
 			return
 		}
@@ -499,7 +505,7 @@ func (a *App) updateLoading() {
 		case playback.Scorable(loaded.song):
 			a.player.ShowNotes()
 		default:
-			a.player.ShowMessage("Música sem letra ou sem melodia conhecida: grava sua voz, mas não vale nota")
+			a.player.ShowMessage(i18n.T("No lyrics or no known melody: your voice is recorded, but not scored"))
 		}
 		a.loadCh, a.cancelLoad = nil, nil
 		a.state = screenPlayback
@@ -507,13 +513,13 @@ func (a *App) updateLoading() {
 	}
 }
 
-// phoneControls são os comandos do celular de quem canta, iguais aos do teclado.
+// phoneControls are the commands from the singer's phone, the same as the keyboard's.
 var phoneControls = map[party.Command]control{
 	party.ToneUp: controlToneUp, party.ToneDown: controlToneDown, party.Faster: controlFaster, party.Slower: controlSlower,
 	party.Skip: controlSkip,
 }
 
-// playbackControls retorna o que foi pedido neste quadro, no computador ou pelo celular.
+// playbackControls returns what was asked for in this frame, on the computer or from the phone.
 func (a *App) playbackControls() []control {
 	var out []control
 	if !a.menuHad {
@@ -524,7 +530,8 @@ func (a *App) playbackControls() []control {
 			out = append(out, pressed)
 			continue
 		}
-		// O celular mostra a música com um pequeno atraso: pausar o que já parou não pode continuar.
+		// The phone shows the song with a small delay: pausing what has already stopped must not
+		// resume it.
 		_, paused, countdown := a.player.now()
 		if c == party.Pause && !paused || c == party.Resume && paused && countdown == 0 {
 			out = append(out, controlPause)
@@ -563,7 +570,7 @@ func (a *App) updatePlayback() {
 		}
 	}
 
-	// Reconhecer a nota custa algum processamento, então não a cada quadro.
+	// Recognizing the note takes some processing, so not on every frame.
 	const voiceEveryTicks = 4
 	if a.ticks++; a.ticks%voiceEveryTicks == 0 {
 		if freq, ok := a.session.VoicePitch(); ok {
@@ -586,18 +593,19 @@ func (a *App) updatePlayback() {
 	}
 }
 
-// changeAndRestart muda o tom ou a velocidade e agenda o recomeço da música (ver restartDelayTicks).
+// changeAndRestart changes the key or speed and schedules the restart of the song (see
+// restartDelayTicks).
 func (a *App) changeAndRestart(option string, step int) {
-	a.player.ShowMessage(a.sel.changeOption(option, step) + " (a música vai recomeçar)")
+	a.player.ShowMessage(a.sel.changeOption(option, step) + i18n.T(" (the song is going to restart)"))
 	a.restart = restartDelayTicks
 }
 
-// restartDelayTicks é a espera (cerca de 1s) para a pessoa terminar de escolher o tom ou a velocidade antes
-// de a música recomeçar.
+// restartDelayTicks is the wait (about 1s) for the person to finish choosing the key or speed
+// before the song restarts.
 const restartDelayTicks = 60
 
-// restartSong recomeça a música com as opções atuais. O que já foi cantado, em outro tom ou velocidade, não
-// vale nota.
+// restartSong restarts the song with the current options. What was already sung, in another key or
+// at another speed, is not scored.
 func (a *App) restartSong() {
 	a.session.Discard()
 	a.session = nil
@@ -609,10 +617,11 @@ const volumeStep = 10
 func (a *App) changeVolume(delta int) {
 	a.volume = min(max(a.volume+delta, 0), 100)
 	a.session.SetVolume(a.volume)
-	a.player.ShowMessage(fmt.Sprintf("Volume %d%%", a.volume))
+	a.player.ShowMessage(i18n.Sprintf("Volume %d%%", a.volume))
 }
 
-// skipSong desiste da música, sem nota, e começa a próxima da fila ou, sem ninguém nela, volta para a lista.
+// skipSong gives up the song, without a score, and starts the next one in the queue or, with nobody in it,
+// goes back to the list.
 func (a *App) skipSong() {
 	a.menu.open = false
 	a.session.Discard()
@@ -627,9 +636,9 @@ func (a *App) skipSong() {
 	}
 }
 
-// finishSong encerra a música, que tocou até o fim ou foi interrompida, e, se o canto foi gravado,
-// começa a calcular a nota do que foi cantado. Com celulares na plateia, a nota deles aparece mesmo sem a do
-// PioKe.
+// finishSong ends the song, which played to the end or was interrupted, and, if the singing was
+// recorded, starts working out the score of what was sung. With phones in the audience, their score
+// appears even without PioKe's.
 func (a *App) finishSong() {
 	a.menu.open = false
 	session := a.session
@@ -643,22 +652,22 @@ func (a *App) finishSong() {
 	if settings.Record && session.HasSinging() {
 		recording := session.Recording()
 		if recording == nil {
-			a.result.SetMessage("Não consegui gravar sua voz", "Confira se há um microfone ligado e se o PioKe pode usá-lo.")
+			a.result.SetMessage(i18n.T("Could not record your voice"), i18n.T("Check that a microphone is on and that PioKe is allowed to use it."))
 			a.state = screenResult
 			return
 		}
 		preset := settings.Preset
-		ch := make(chan scoring.Result, 1) // com buffer, pelo mesmo motivo de startLoading
+		ch := make(chan scoring.Result, 1) // buffered, for the same reason as in startLoading
 		go func() { ch <- recording.Score(preset) }()
 		a.scoreCh = ch
 		a.result.SetPartial(recording.StoppedAtMS, recording.Song.DurationMS)
 		a.state = screenScoring
 		return
 	}
-	// Quem desiste logo no começo não precisa de votação.
+	// Someone who gives up right at the start does not need a vote.
 	const enoughMS = 30_000
 	if a.result.audience.Votes > 0 || a.result.hasAudience() && sungMS >= min(enoughMS, session.Song().DurationMS/2) {
-		a.result.SetMessage("E aí, plateia?", "A nota do público aparece aqui.")
+		a.result.SetMessage(i18n.T("What do you say, audience?"), i18n.T("The audience's score appears here."))
 		a.audienceOnly = true
 		a.state = screenResult
 		return
@@ -681,8 +690,8 @@ func (a *App) updateScoring() {
 	}
 }
 
-// updateRecord guarda a nota se for um recorde. Uma música interrompida ou mais lenta que a original não
-// conta.
+// updateRecord keeps the score if it is a record. A song that was interrupted or slower than the
+// original does not count.
 func (a *App) updateRecord(result scoring.Result) {
 	if a.result.partial != "" || a.songSpeed < 100 || result.Verdict() != scoring.VerdictOK {
 		return
@@ -695,7 +704,7 @@ func (a *App) updateRecord(result scoring.Result) {
 	}
 }
 
-// backToSelect para a reprodução em andamento (se houver) e volta pra tela de seleção.
+// backToSelect stops the current playback (if any) and goes back to the selection screen.
 func (a *App) backToSelect() {
 	if a.session != nil {
 		a.session.Stop()
@@ -719,7 +728,7 @@ func (a *App) backToSelect() {
 	if a.cancelLoad != nil {
 		a.cancelLoad()
 		select {
-		case loaded := <-a.loadCh: // ficou pronta neste instante
+		case loaded := <-a.loadCh: // it got ready at this very moment
 			if loaded.sound != nil {
 				loaded.sound.Cancel()
 			}
@@ -735,17 +744,17 @@ func (a *App) Draw(screen *ebiten.Image) {
 	case screenSelect:
 		a.sel.Draw(screen)
 	case screenLoading:
-		a.drawWaiting(screen, "Preparando a música...")
+		a.drawWaiting(screen, i18n.T("Getting the song ready..."))
 	case screenScoring:
-		a.drawWaiting(screen, "Calculando sua nota...")
+		a.drawWaiting(screen, i18n.T("Working out your score..."))
 	case screenExporting:
-		a.drawWaiting(screen, "Exportando a música...")
+		a.drawWaiting(screen, i18n.T("Exporting the song..."))
 	case screenResult:
 		a.result.Draw(screen)
 	case screenPlayback:
 		a.player.Draw(screen)
 		if a.singer != "" {
-			drawTextAt(screen, "Canta: "+a.singer, a.sel.fonts.Preview, ColorCurrent, sidePadding, 50, text.AlignStart, text.AlignStart)
+			drawTextAt(screen, i18n.Sprintf("Singing: %s", a.singer), a.sel.fonts.Preview, ColorCurrent, sidePadding, 50, text.AlignStart, text.AlignStart)
 		}
 	case screenQueue:
 		a.crowd.drawQueue(screen)
@@ -753,7 +762,7 @@ func (a *App) Draw(screen *ebiten.Image) {
 	switch a.state {
 	case screenSelect:
 		a.crowd.drawCorner(screen, selectListStartY, 5)
-	case screenQueue: // já tem o código grande
+	case screenQueue: // already has the big code
 	default:
 		a.crowd.drawCorner(screen, qrTopY, 1)
 	}
