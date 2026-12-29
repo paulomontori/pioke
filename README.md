@@ -127,7 +127,7 @@ Only `title` is required. Without `syllables` with `pitch`, the song plays the c
 
 ### Ready-made version
 
-Download the package for your system from the [releases](https://github.com/paulomontori/pioke/releases) page, extract it and open `pioke`. There are packages for Windows, Linux and Raspberry Pi (64-bit), and none of them needs Go. The current version, `v0.1.0-beta.4`, is a test version. To build a package on your computer, use `packaging/build.sh v1.0.0`; a `v*` tag on GitHub builds, checks and publishes all of them.
+Download the package for your system from the [releases](https://github.com/paulomontori/pioke/releases) page, extract it and open `pioke`. There are packages for Windows, Linux and Raspberry Pi (64-bit), and none of them needs Go. The current version, `v0.1.0-beta.5`, is a test version. To build a package on your computer, use `packaging/build.sh v1.0.0`; a `v*` tag on GitHub builds, checks and publishes all of them.
 
 The rest of this section is for those who run from the source code.
 

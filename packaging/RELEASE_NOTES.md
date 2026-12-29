@@ -1,4 +1,4 @@
-The singer's voice gets effects, such as Reverb and Autotune, and the audience scores and sends videos from their phones. This is a test version, ready to use without installing Go.
+PioKe is now in English and Portuguese, skips to the next song in the queue and has more natural voice effects. This is a test version, ready to use without installing Go.
 
 | Your computer | File |
 | :--- | :--- |
@@ -13,13 +13,12 @@ The singer's voice gets effects, such as Reverb and Autotune, and the audience s
 ## What's new
 
 - **English and Portuguese:** PioKe starts in English; to change it, press F1 and choose "Language (Idioma)". It applies to the phones' page too.
-- **Voice effects:** the microphone comes out of the speakers with Reverb, Chorus, In tune (pulls the voice to the right note) or Autotune. They come turned off.
-- **Audience's score:** the audience votes from 1 to 10 on their phones, and the average appears next to PioKe's score.
-- **Audience videos:** up to 4 seconds, without sound. They can be turned off.
-- **Controls on the phone:** whoever sings their own request starts, pauses and changes the key and speed.
-- **Settings menu:** the options moved from the top of the list. It opens with F1 and, during the song, with M.
-- **Melody as waves:** another way of drawing the notes on screen.
-- **More distinct levels:** medium is more demanding. Old records on it may be harder to beat.
+- **Skip the song:** the N key, or the Skip button on the phone of whoever is singing, goes straight to the next one in the queue.
+- **List by artist on the phones:** the page shows the songs by title or by artist.
+- **More natural voice effects:** pitch correction neither clicks nor makes the voice nasal, and Reverb and Chorus are softer.
+- **More even volume:** with the real instruments, a single loud hit no longer makes the whole song quiet.
+
+**If you are updating:** your `songs` and `recordings` folders and `pioke.json` keep working. `LEIA-ME.txt` is now `README.txt`, and the `licencas` folder is now `licenses`.
 
 To use the effects, turn off Windows' "Listen to this device", or the voice comes out twice. If the voice lags on the TV, choose the computer's speakers in "Voice output". If it squeals, turn down the "Voice volume".
 

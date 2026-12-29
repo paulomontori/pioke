@@ -2,7 +2,7 @@
 
 What changed in each version of PioKe. The full history is in the [commits](https://github.com/paulomontori/pioke/commits/main).
 
-## Unreleased
+## v0.1.0-beta.5 (2026-12-29)
 
 PioKe in English and Portuguese, and more natural voice effects.
 
@@ -11,6 +11,7 @@ PioKe in English and Portuguese, and more natural voice effects.
 - Skip the song and go straight to the next one in the queue: the N key on the computer, or the Skip button on the phone of whoever is singing.
 - The list by artist, on the phones' page too.
 - More natural voice effects: pitch correction neither clicks nor makes the voice nasal, Reverb and Chorus are softer, and a loud voice no longer sounds harsh.
+- With the real instruments, the songs have a more even volume: a single loud hit no longer makes the whole song quiet.
 
 ## v0.1.0-beta.4 (2026-12-24)
 
