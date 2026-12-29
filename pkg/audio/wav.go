@@ -3,15 +3,16 @@ package audio
 import (
 	"bytes"
 	"encoding/binary"
-	"fmt"
 	"os"
+
+	"pioke/pkg/i18n"
 )
 
-// WriteWAV salva dados PCM estéreo de 16-bit 44100Hz em um arquivo .wav
+// WriteWAV saves 16-bit 44100Hz stereo PCM data to a .wav file
 func WriteWAV(filename string, pcmData []byte, sampleRate int, numChannels int) error {
 	file, err := os.Create(filename)
 	if err != nil {
-		return fmt.Errorf("falha ao criar arquivo WAV: %w", err)
+		return i18n.Errorf("failed to create the WAV file: %w", err)
 	}
 	defer file.Close()
 
@@ -22,15 +23,15 @@ func WriteWAV(filename string, pcmData []byte, sampleRate int, numChannels int) 
 
 	var header bytes.Buffer
 
-	// RIFF Header
+	// RIFF header
 	header.WriteString("RIFF")
 	_ = binary.Write(&header, binary.LittleEndian, uint32(36+dataSize))
 	header.WriteString("WAVE")
 
 	// fmt chunk
 	header.WriteString("fmt ")
-	_ = binary.Write(&header, binary.LittleEndian, uint32(16))          // Subchunk1Size (16 para PCM)
-	_ = binary.Write(&header, binary.LittleEndian, uint16(1))           // AudioFormat (1 para PCM)
+	_ = binary.Write(&header, binary.LittleEndian, uint32(16))          // Subchunk1Size (16 for PCM)
+	_ = binary.Write(&header, binary.LittleEndian, uint16(1))           // AudioFormat (1 for PCM)
 	_ = binary.Write(&header, binary.LittleEndian, uint16(numChannels)) // NumChannels
 	_ = binary.Write(&header, binary.LittleEndian, uint32(sampleRate))  // SampleRate
 	_ = binary.Write(&header, binary.LittleEndian, byteRate)            // ByteRate
@@ -42,26 +43,26 @@ func WriteWAV(filename string, pcmData []byte, sampleRate int, numChannels int) 
 	_ = binary.Write(&header, binary.LittleEndian, dataSize)
 
 	if _, err := file.Write(header.Bytes()); err != nil {
-		return fmt.Errorf("erro ao escrever cabeçalho WAV: %w", err)
+		return i18n.Errorf("error writing the WAV header: %w", err)
 	}
 
 	if _, err := file.Write(pcmData); err != nil {
-		return fmt.Errorf("erro ao escrever dados PCM: %w", err)
+		return i18n.Errorf("error writing the PCM data: %w", err)
 	}
 
 	return nil
 }
 
-// ReadWAV lê um arquivo .wav PCM 16-bit (o formato escrito por WriteWAV) e retorna os dados PCM
-// crus junto da taxa de amostragem e número de canais declarados no cabeçalho.
+// ReadWAV reads a 16-bit PCM .wav file (the format written by WriteWAV) and returns the raw PCM
+// data with the sample rate and number of channels declared in the header.
 func ReadWAV(filename string) (pcmData []byte, sampleRate int, numChannels int, err error) {
 	data, err := os.ReadFile(filename)
 	if err != nil {
-		return nil, 0, 0, fmt.Errorf("falha ao ler arquivo WAV: %w", err)
+		return nil, 0, 0, i18n.Errorf("failed to read the WAV file: %w", err)
 	}
 
 	if len(data) < 12 || string(data[0:4]) != "RIFF" || string(data[8:12]) != "WAVE" {
-		return nil, 0, 0, fmt.Errorf("arquivo não é um WAV RIFF válido: %s", filename)
+		return nil, 0, 0, i18n.Errorf("the file is not a valid RIFF WAV: %s", filename)
 	}
 
 	var channels uint16
@@ -89,15 +90,15 @@ func ReadWAV(filename string) (pcmData []byte, sampleRate int, numChannels int, 
 
 		pos = chunkEnd
 		if chunkSize%2 == 1 {
-			pos++ // chunks têm padding para tamanho par
+			pos++ // chunks are padded to an even size
 		}
 	}
 
 	if pcm == nil {
-		return nil, 0, 0, fmt.Errorf("chunk 'data' não encontrado em %s", filename)
+		return nil, 0, 0, i18n.Errorf("'data' chunk not found in %s", filename)
 	}
 	if bitsPerSample != 0 && bitsPerSample != 16 {
-		return nil, 0, 0, fmt.Errorf("formato WAV não suportado em %s: %d bits por amostra (esperado 16)", filename, bitsPerSample)
+		return nil, 0, 0, i18n.Errorf("unsupported WAV format in %s: %d bits per sample (expected 16)", filename, bitsPerSample)
 	}
 
 	return pcm, int(rate), int(channels), nil

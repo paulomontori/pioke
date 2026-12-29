@@ -11,9 +11,9 @@ import (
 //go:embed assets/logo.png
 var logoPNG []byte
 
-// Logo é a marca do PioKe, embutida no binário (em vez de lida de um caminho relativo em disco) —
-// consistente com o objetivo do projeto de ser um binário único, leve, que roda igual não importa
-// de onde é copiado (Raspberry Pi, Smart TV, etc.).
+// logoImage is the PioKe logo, built into the binary instead of read from a relative path on disk:
+// the project aims to be a single, light binary that runs the same wherever it is copied to
+// (Raspberry Pi, Smart TV, etc.).
 var logoImage = loadLogo()
 
 func loadLogo() *ebiten.Image {

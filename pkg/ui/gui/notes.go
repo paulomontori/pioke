@@ -13,29 +13,29 @@ import (
 const (
 	notesTop    = 470
 	notesBottom = 625
-	notesPastMS = 2000 // quanto da música aparece antes e depois do instante atual
+	notesPastMS = 2000 // how much of the song appears before and after the current moment
 	notesNextMS = 4000
 	noteH       = 10
 )
 
-// voicePoint é a altura da voz em um instante da música.
+// voicePoint is the pitch of the voice at a moment of the song.
 type voicePoint struct {
 	ms   int64
 	midi float64
 }
 
-// noteLane mostra as notas da melodia passando e, sobre elas, a voz de quem canta.
+// noteLane shows the notes of the melody going by and, over them, the singer's voice.
 type noteLane struct {
 	notes    []scoring.ReferenceNote
 	midis    []float64
-	low, top float64 // faixa de alturas visível
-	voices   [][]int // índices das notas de cada voz, sem duas ao mesmo tempo (duetos têm mais de uma)
+	low, top float64 // visible pitch range
+	voices   [][]int // indexes of the notes of each voice, never two at once (duets have more than one)
 }
 
-// laneStyle é como a pista aparece; muda com as configurações.
+// laneStyle is how the lane looks; it changes with the settings.
 type laneStyle struct {
 	waves  bool
-	inTune float64 // até quantos semitons da nota a voz aparece como afinada
+	inTune float64 // up to how many semitones from the note the voice is shown as in tune
 }
 
 func newNoteLane(notes []scoring.ReferenceNote) noteLane {
@@ -62,7 +62,7 @@ func newNoteLane(notes []scoring.ReferenceNote) noteLane {
 
 func midiOf(freqHz float64) float64 { return 69 + 12*math.Log2(freqHz/440) }
 
-// target retorna a altura da nota que soa em ms ou, numa pausa, da mais próxima.
+// target returns the pitch of the note sounding at ms or, in a rest, of the nearest one.
 func (l noteLane) target(ms int64) float64 {
 	best, distance := 0.0, int64(math.MaxInt64)
 	for i, n := range l.notes {
@@ -73,8 +73,8 @@ func (l noteLane) target(ms int64) float64 {
 	return best
 }
 
-// place põe a voz na oitava mais próxima da nota esperada: cada um canta na sua. inTune diz se ela está a
-// menos de tolerance semitons da nota.
+// place puts the voice in the octave nearest to the expected note: each person sings in their own.
+// inTune tells whether it is less than tolerance semitones from the note.
 func (l noteLane) place(p voicePoint, tolerance float64) (midi float64, inTune bool) {
 	target := l.target(p.ms)
 	diff := p.midi - target

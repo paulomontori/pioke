@@ -35,11 +35,11 @@ func TestSpansExpandsSyllables(t *testing.T) {
 	}
 }
 
-// Spans nunca inventa espaço nenhum entre eventos — confia só no que já vem embutido no
-// texto (ver comentário em Spans). Arquivos vindos de MusicXML cortam sílabas em
-// compassos, que às vezes terminam no meio de uma palavra (aí não deve entrar espaço nenhum) e às
-// vezes no fim de uma frase (aí o próprio parser, pkg/parser/musicxml.go, já embute o espaço no
-// texto da sílaba) — só ele tem a informação (<syllabic>) pra saber qual dos dois é o caso.
+// Spans never makes up a space between events: it only trusts what is already in the text (see the
+// comment on Spans). Files from MusicXML cut syllables at bar lines, which sometimes fall in the
+// middle of a word (then no space may be added) and sometimes at the end of a phrase (then the
+// parser itself, pkg/parser/musicxml.go, puts the space in the syllable's text). Only the parser
+// has the information (<syllabic>) to know which of the two it is.
 func TestSpansNeverInsertsSpaceAtEventBoundary(t *testing.T) {
 	s := parser.FromSong(&songfile.Song{
 		Timeline: []songfile.TimelineEvent{
@@ -47,13 +47,13 @@ func TestSpansNeverInsertsSpaceAtEventBoundary(t *testing.T) {
 				TimeMS: 0,
 				Syllables: []songfile.Syllable{
 					{Text: "vo", OffsetMS: 0, DurationMS: 600},
-					{Text: "cê", OffsetMS: 600, DurationMS: 1200}, // sem espaço: continua no próximo evento
+					{Text: "cê", OffsetMS: 600, DurationMS: 1200}, // no space: goes on in the next event
 				},
 			},
 			{
 				TimeMS: 3600,
 				Syllables: []songfile.Syllable{
-					{Text: "nes", OffsetMS: 0, DurationMS: 300}, // meio de palavra: "vocênes", sem espaço
+					{Text: "nes", OffsetMS: 0, DurationMS: 300}, // middle of a word: "vocênes", no space
 				},
 			},
 		},
@@ -61,13 +61,13 @@ func TestSpansNeverInsertsSpaceAtEventBoundary(t *testing.T) {
 
 	got := Spans(s)
 	if full := Text(got); full != "vocênes" {
-		t.Fatalf("esperava concatenação sem espaço ('vocênes'), obtido %q", full)
+		t.Fatalf("want them joined without a space ('vocênes'), got %q", full)
 	}
 }
 
-// Quando o texto da sílaba já traz o espaço embutido (como o parser de MusicXML agora garante pra
-// início de frase, e como os arquivos YAML/JSON hand-authored já faziam), esse espaço deve
-// aparecer normalmente na concatenação.
+// When the syllable's text already brings the space (as the MusicXML parser guarantees at the start
+// of a phrase, and as the hand-written YAML/JSON files do), that space must appear normally in the
+// joined text.
 func TestSpansRespectsEmbeddedSpace(t *testing.T) {
 	s := parser.FromSong(&songfile.Song{
 		Timeline: []songfile.TimelineEvent{
@@ -75,7 +75,7 @@ func TestSpansRespectsEmbeddedSpace(t *testing.T) {
 				TimeMS: 0,
 				Syllables: []songfile.Syllable{
 					{Text: "vo", OffsetMS: 0, DurationMS: 600},
-					{Text: "cê ", OffsetMS: 600, DurationMS: 1200}, // espaço já embutido: fim de frase
+					{Text: "cê ", OffsetMS: 600, DurationMS: 1200}, // space already included: end of a phrase
 				},
 			},
 			{
@@ -89,7 +89,7 @@ func TestSpansRespectsEmbeddedSpace(t *testing.T) {
 
 	got := Spans(s)
 	if full := Text(got); full != "você Nes" {
-		t.Fatalf("esperava espaço embutido preservado ('você Nes'), obtido %q", full)
+		t.Fatalf("want the included space kept ('você Nes'), got %q", full)
 	}
 }
 
@@ -108,13 +108,13 @@ func TestSpansMergesRepeatedSectionMarkers(t *testing.T) {
 
 	full := Text(got)
 	if full != "[INTRO] Quando " {
-		t.Fatalf("esperava marcadores repetidos mesclados num só, separado da letra ('[INTRO] Quando '), obtido %q", full)
+		t.Fatalf("want repeated markers merged into one, apart from the lyrics ('[INTRO] Quando '), got %q", full)
 	}
 	if len(got) != 3 {
-		t.Fatalf("esperava 3 spans ([INTRO] mesclado + Quan + do ), obteve %d: %+v", len(got), got)
+		t.Fatalf("want 3 spans (merged [INTRO] + Quan + do ), got %d: %+v", len(got), got)
 	}
 	if got[0].StartMS != 0 || got[0].EndMS != 891 {
-		t.Errorf("esperava o marcador mesclado cobrindo 0..891ms (do primeiro ao último evento repetido), obteve %+v", got[0])
+		t.Errorf("want the merged marker to cover 0..891ms (from the first to the last repeated event), got %+v", got[0])
 	}
 }
 
@@ -122,15 +122,15 @@ func TestSpansFallsBackToWholeEvent(t *testing.T) {
 	s := parser.FromSong(&songfile.Song{
 		Timeline: []songfile.TimelineEvent{
 			{TimeMS: 297, DurationMS: 297, Lyric: "Quan"},
-			{TimeMS: 594, Lyric: "sem duracao"}, // DurationMS <= 0 -> fallback
-			{TimeMS: 900, Lyric: ""},            // sem letra -> ignorado
+			{TimeMS: 594, Lyric: "no duration"}, // DurationMS <= 0 -> fallback
+			{TimeMS: 900, Lyric: ""},            // no lyrics -> ignored
 		},
 	})
 
 	got := Spans(s)
 	want := []Span{
 		{Text: "Quan", StartMS: 297, EndMS: 594},
-		{Text: "sem duracao", StartMS: 594, EndMS: 594 + songfile.DefaultEventDurationMS},
+		{Text: "no duration", StartMS: 594, EndMS: 594 + songfile.DefaultEventDurationMS},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("got %+v, want %+v", got, want)
@@ -139,11 +139,11 @@ func TestSpansFallsBackToWholeEvent(t *testing.T) {
 
 func TestSpansNilSong(t *testing.T) {
 	if got := Spans(nil); got != nil {
-		t.Fatalf("esperado nil, obtido %+v", got)
+		t.Fatalf("want nil, got %+v", got)
 	}
 }
 
-// widthMeasure é um medidor determinístico pros testes: cada caractere "pesa" 1 unidade.
+// widthMeasure is a deterministic measure for the tests: each character "weighs" 1 unit.
 func widthMeasure(s string) float64 {
 	return float64(len([]rune(s)))
 }
@@ -158,11 +158,12 @@ func TestWrapSpansIntoLinesRespectsMaxWidthWithoutSplittingSpans(t *testing.T) {
 		{Text: "cê", StartMS: 2400, EndMS: 3600},
 	}
 
-	// "Pa"+"ra"+"béns " = 9 caracteres, já ultrapassa 8 ao somar "pra " -> deve quebrar antes.
+	// "Pa"+"ra"+"béns " = 9 characters, already more than 8 when adding "pra " -> it must break
+	// before.
 	lines := Wrap(spans, 8, widthMeasure)
 
 	if len(lines) == 0 {
-		t.Fatal("esperava ao menos uma linha")
+		t.Fatal("want at least one line")
 	}
 
 	var totalSpans int
@@ -170,11 +171,11 @@ func TestWrapSpansIntoLinesRespectsMaxWidthWithoutSplittingSpans(t *testing.T) {
 		totalSpans += len(line)
 		w := widthMeasure(Text(line))
 		if w > 8 && len(line) > 1 {
-			t.Errorf("linha %+v excede maxWidth (%v > 8) com mais de um span", line, w)
+			t.Errorf("line %+v exceeds maxWidth (%v > 8) with more than one span", line, w)
 		}
 	}
 	if totalSpans != len(spans) {
-		t.Fatalf("esperava %d spans no total, obteve %d", len(spans), totalSpans)
+		t.Fatalf("want %d spans in total, got %d", len(spans), totalSpans)
 	}
 }
 
@@ -183,13 +184,13 @@ func TestWrapSpansIntoLinesNeverSplitsASingleOversizedSpan(t *testing.T) {
 	lines := Wrap(spans, 5, widthMeasure)
 
 	if len(lines) != 1 || len(lines[0]) != 1 || lines[0][0].Text != spans[0].Text {
-		t.Fatalf("span único não deveria ser quebrado, obteve %+v", lines)
+		t.Fatalf("a single span should not be broken, got %+v", lines)
 	}
 }
 
 func TestWrapSpansIntoLinesEmpty(t *testing.T) {
 	if lines := Wrap(nil, 100, widthMeasure); lines != nil {
-		t.Fatalf("esperado nil para spans vazio, obtido %+v", lines)
+		t.Fatalf("want nil for empty spans, got %+v", lines)
 	}
 }
 
@@ -204,10 +205,10 @@ func TestActiveSpanIndex(t *testing.T) {
 		posMS int64
 		want  int
 	}{
-		{posMS: 0, want: 0},   // antes do início
-		{posMS: 100, want: 0}, // exatamente no início do primeiro
-		{posMS: 250, want: 1}, // no meio
-		{posMS: 999, want: 2}, // depois do fim
+		{posMS: 0, want: 0},   // before the start
+		{posMS: 100, want: 0}, // exactly at the start of the first
+		{posMS: 250, want: 1}, // in the middle
+		{posMS: 999, want: 2}, // after the end
 	}
 	for _, c := range cases {
 		if got := Active(spans, c.posMS); got != c.want {
@@ -218,15 +219,15 @@ func TestActiveSpanIndex(t *testing.T) {
 
 func TestActiveSpanIndexEmpty(t *testing.T) {
 	if got := Active(nil, 500); got != 0 {
-		t.Errorf("esperado 0 com spans vazio, obtido %d", got)
+		t.Errorf("want 0 with empty spans, got %d", got)
 	}
 }
 
 func TestLineIndexForSpan(t *testing.T) {
 	lines := [][]Span{
-		{{Text: "a"}, {Text: "b"}}, // spans globais 0,1
-		{{Text: "c"}},              // span global 2
-		{{Text: "d"}, {Text: "e"}}, // spans globais 3,4
+		{{Text: "a"}, {Text: "b"}}, // global spans 0,1
+		{{Text: "c"}},              // global span 2
+		{{Text: "d"}, {Text: "e"}}, // global spans 3,4
 	}
 
 	cases := map[int]int{0: 0, 1: 0, 2: 1, 3: 2, 4: 2}
@@ -239,7 +240,7 @@ func TestLineIndexForSpan(t *testing.T) {
 
 func TestLineIndexForSpanEmptyLines(t *testing.T) {
 	if got := LineOf(nil, 0); got != 0 {
-		t.Errorf("esperado 0 com lines vazio, obtido %d", got)
+		t.Errorf("want 0 with empty lines, got %d", got)
 	}
 }
 
@@ -250,6 +251,6 @@ func TestWrapRespectsSongBreaks(t *testing.T) {
 		got = append(got, Text(line))
 	}
 	if want := []string{"um dois ", "três ", "quatro cinco "}; !reflect.DeepEqual(got, want) {
-		t.Errorf("linhas %q, esperava %q", got, want)
+		t.Errorf("lines %q, want %q", got, want)
 	}
 }

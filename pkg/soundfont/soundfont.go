@@ -1,21 +1,22 @@
-// Package soundfont fornece as amostras de instrumentos usadas pelo timbre realista.
+// Package soundfont provides the instrument samples used by the realistic timbre.
 //
-// O arquivo embutido, pioke.sf2, é uma seleção do Fluid R3 GM, de Frank Wen (licença MIT, ver
-// LICENSE-FluidR3.txt): 29 instrumentos e uma bateria, em mono e com taxa de amostragem reduzida,
-// para caber no binário. Quem quiser mais qualidade pode apontar para outro SoundFont com Use.
+// The built-in file, pioke.sf2, is a selection from Fluid R3 GM, by Frank Wen (MIT license, see
+// LICENSE-FluidR3.txt): 29 instruments and a drum kit, in mono and at a reduced sample rate, to fit
+// in the binary. Whoever wants more quality can point to another SoundFont with Use.
 package soundfont
 
 import (
 	"bufio"
 	"bytes"
 	_ "embed"
-	"fmt"
 	"io"
 	"log"
 	"os"
 	"sync"
 
 	"github.com/sinshu/go-meltysynth/meltysynth"
+
+	"pioke/pkg/i18n"
 )
 
 //go:embed pioke.sf2
@@ -28,10 +29,10 @@ var loadEmbedded = sync.OnceValues(func() (*meltysynth.SoundFont, error) {
 var (
 	mu     sync.Mutex
 	custom *meltysynth.SoundFont
-	local  string // arquivo a carregar no primeiro uso; vazio se não há ou se já foi lido
+	local  string // file to load on first use; empty if there is none or it has already been read
 )
 
-// Use troca as amostras embutidas pelas do arquivo .sf2 informado.
+// Use replaces the built-in samples with those of the given .sf2 file.
 func Use(path string) error {
 	sf, err := open(path)
 	if err != nil {
@@ -43,8 +44,8 @@ func Use(path string) error {
 	return nil
 }
 
-// UseLazily é como Use, mas só lê o arquivo quando o timbre real for tocado: um SoundFont completo tem
-// centenas de megabytes. Se ele não puder ser lido, as amostras embutidas continuam valendo.
+// UseLazily is like Use, but only reads the file when the real timbre is played: a full SoundFont
+// has hundreds of megabytes. If it can't be read, the built-in samples stay in use.
 func UseLazily(path string) {
 	mu.Lock()
 	defer mu.Unlock()
@@ -54,36 +55,36 @@ func UseLazily(path string) {
 func open(path string) (*meltysynth.SoundFont, error) {
 	f, err := os.Open(path)
 	if err != nil {
-		return nil, fmt.Errorf("erro ao abrir SoundFont: %w", err)
+		return nil, i18n.Errorf("error opening the SoundFont: %w", err)
 	}
 	defer f.Close()
 	sf, err := parse(bufio.NewReaderSize(f, 1<<20))
 	if err != nil {
-		return nil, fmt.Errorf("%s não é um SoundFont (.sf2) válido: %w", path, err)
+		return nil, i18n.Errorf("%s is not a valid SoundFont (.sf2): %w", path, err)
 	}
 	return sf, nil
 }
 
-// parse lê um SoundFont. A biblioteca entra em pânico com alguns arquivos corrompidos, então isso
-// também vira erro.
+// parse reads a SoundFont. The library panics on some corrupted files, so that becomes an error
+// too.
 func parse(r io.Reader) (sf *meltysynth.SoundFont, err error) {
 	defer func() {
 		if p := recover(); p != nil {
-			err = fmt.Errorf("arquivo corrompido: %v", p)
+			err = i18n.Errorf("corrupted file: %v", p)
 		}
 	}()
 	return meltysynth.NewSoundFont(r)
 }
 
-// Font retorna o SoundFont em uso. complete diz se ele tem todos os instrumentos General MIDI (um
-// arquivo do usuário) ou só a seleção embutida, caso em que o programa pedido deve passar por
+// Font returns the SoundFont in use. complete tells whether it has every General MIDI instrument (a
+// user's file) or only the built-in selection, in which case the requested program must go through
 // Closest.
 func Font() (sf *meltysynth.SoundFont, complete bool, err error) {
 	mu.Lock()
 	defer mu.Unlock()
 	if custom == nil && local != "" {
 		if custom, err = open(local); err != nil {
-			log.Printf("usando os instrumentos embutidos: %v", err)
+			log.Printf(i18n.T("using the built-in instruments: %v"), err)
 		}
 		local = ""
 	}
@@ -94,7 +95,8 @@ func Font() (sf *meltysynth.SoundFont, complete bool, err error) {
 	return sf, false, err
 }
 
-// Closest retorna, entre os instrumentos do arquivo embutido, o mais parecido com program (0 a 127).
+// Closest returns, among the instruments in the built-in file, the one most like program (0 to
+// 127).
 func Closest(program int) int {
 	if program < 0 || program >= len(closest) {
 		return 0
@@ -102,7 +104,7 @@ func Closest(program int) int {
 	return closest[program]
 }
 
-// ClosestDrum retorna, entre as peças da bateria embutida, a mais parecida com key.
+// ClosestDrum returns, among the pieces of the built-in drum kit, the one most like key.
 func ClosestDrum(key int) int {
 	if c, ok := closestDrum[key]; ok {
 		return c
@@ -110,28 +112,28 @@ func ClosestDrum(key int) int {
 	return key
 }
 
-// closestDrum cobre as peças que o arquivo embutido não tem; ele vai da tecla 35 à 81.
+// closestDrum covers the pieces that the built-in file does not have; it goes from key 35 to 81.
 var closestDrum = map[int]int{
-	27: 76, 28: 39, 29: 73, 30: 73, 31: 37, 32: 37, 33: 37, 34: 56, // efeitos e metrônomo
-	82: 70, 83: 54, 84: 81, 85: 75, 86: 43, 87: 41, // chocalho, guizos, sinos, castanholas, surdos
+	27: 76, 28: 39, 29: 73, 30: 73, 31: 37, 32: 37, 33: 37, 34: 56, // effects and metronome
+	82: 70, 83: 54, 84: 81, 85: 75, 86: 43, 87: 41, // shaker, jingle bells, bells, castanets, surdos
 }
 
-// closest tem uma linha por família de oito instrumentos General MIDI.
+// closest has one line per family of eight General MIDI instruments.
 var closest = [128]int{
-	0, 0, 0, 0, 4, 4, 0, 24, // pianos, cravo
-	8, 8, 8, 11, 12, 12, 14, 24, // percussão com altura
-	16, 16, 16, 16, 16, 21, 22, 21, // órgãos, sanfona, gaita
-	24, 25, 27, 27, 27, 27, 27, 25, // violões e guitarras
-	32, 33, 33, 33, 33, 33, 33, 33, // baixos
-	40, 40, 42, 42, 48, 46, 46, 47, // cordas
-	48, 48, 48, 48, 53, 53, 53, 57, // conjuntos e coro
-	56, 57, 58, 56, 60, 57, 57, 57, // metais
-	65, 65, 65, 65, 68, 68, 70, 71, // palhetas
-	73, 73, 73, 73, 73, 73, 73, 73, // flautas
-	71, 40, 73, 71, 27, 53, 48, 33, // solos sintéticos
+	0, 0, 0, 0, 4, 4, 0, 24, // pianos, harpsichord
+	8, 8, 8, 11, 12, 12, 14, 24, // pitched percussion
+	16, 16, 16, 16, 16, 21, 22, 21, // organs, accordion, harmonica
+	24, 25, 27, 27, 27, 27, 27, 25, // acoustic and electric guitars
+	32, 33, 33, 33, 33, 33, 33, 33, // basses
+	40, 40, 42, 42, 48, 46, 46, 47, // strings
+	48, 48, 48, 48, 53, 53, 53, 57, // ensembles and choir
+	56, 57, 58, 56, 60, 57, 57, 57, // brass
+	65, 65, 65, 65, 68, 68, 70, 71, // reeds
+	73, 73, 73, 73, 73, 73, 73, 73, // flutes
+	71, 40, 73, 71, 27, 53, 48, 33, // synthetic leads
 	48, 48, 48, 53, 48, 48, 53, 48, // pads
-	8, 48, 8, 24, 11, 48, 48, 24, // efeitos
-	25, 25, 25, 24, 12, 21, 40, 68, // étnicos
-	14, 12, 11, 12, 47, 47, 47, 14, // percussivos
-	24, 73, 48, 73, 14, 48, 48, 47, // efeitos sonoros
+	8, 48, 8, 24, 11, 48, 48, 24, // effects
+	25, 25, 25, 24, 12, 21, 40, 68, // ethnic
+	14, 12, 11, 12, 47, 47, 47, 14, // percussive
+	24, 73, 48, 73, 14, 48, 48, 47, // sound effects
 }

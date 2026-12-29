@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="pt-BR">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -10,55 +10,56 @@
 </head>
 <body>
 <header>
-  <p id="now" aria-live="polite">Carregando…</p>
+  <p id="now" aria-live="polite">Loading…</p>
   <p id="turn" hidden></p>
-  <div id="controls" role="group" aria-label="Comandos da sua música" hidden>
-    <button id="play" class="primary">Pausar</button>
-    <div class="step"><button data-command="tone-down" aria-label="Baixar o tom">−</button><span>Tom<b id="tone">0</b></span><button data-command="tone-up" aria-label="Subir o tom">+</button></div>
-    <div class="step"><button data-command="slower" aria-label="Mais devagar">−</button><span>Velocidade<b id="speed">100%</b></span><button data-command="faster" aria-label="Mais rápido">+</button></div>
+  <div id="controls" role="group" aria-label="Controls for your song" hidden>
+    <button id="play" class="primary">Pause</button>
+    <div class="step"><button data-command="tone-down" aria-label="Lower the key">−</button><span>Key<b id="tone">0</b></span><button data-command="tone-up" aria-label="Raise the key">+</button></div>
+    <div class="step"><button data-command="slower" aria-label="Slower">−</button><span>Speed<b id="speed">100%</b></span><button data-command="faster" aria-label="Faster">+</button></div>
   </div>
-  <button id="start" class="primary" hidden>Começar a cantar</button>
+  <button id="start" class="primary" hidden>Start singing</button>
   <div id="voting" hidden>
     <p id="vote-title"></p>
     <div id="votes" role="group" aria-labelledby="vote-title"></div>
   </div>
   <nav role="tablist">
-    <button role="tab" id="tab-songs" aria-controls="songs" aria-selected="true">Músicas</button>
-    <button role="tab" id="tab-queue" aria-controls="queue" aria-selected="false">Fila <span id="count">0</span></button>
+    <button role="tab" id="tab-songs" aria-controls="songs" aria-selected="true">Songs</button>
+    <button role="tab" id="tab-queue" aria-controls="queue" aria-selected="false">Queue <span id="count">0</span></button>
   </nav>
 </header>
 <main>
   <section id="songs" role="tabpanel" aria-labelledby="tab-songs">
-    <input id="search" type="search" placeholder="Buscar por música ou artista" aria-label="Buscar por música ou artista" autocomplete="off" enterkeyhint="search">
+    <input id="search" type="search" placeholder="Search by song or artist" aria-label="Search by song or artist" autocomplete="off" enterkeyhint="search">
     <p id="total"></p>
     <ul id="results"></ul>
-    <button id="more" hidden>Mostrar mais</button>
+    <button id="more" hidden>Show more</button>
   </section>
   <section id="queue" role="tabpanel" aria-labelledby="tab-queue" hidden>
     <ol id="waiting"></ol>
-    <p id="empty">Ninguém na fila. Escolha uma música e seja o primeiro!</p>
-    <button id="rename">Trocar meu nome</button>
+    <p id="empty">Nobody in the queue. Pick a song and be the first!</p>
+    <button id="rename">Change my name</button>
   </section>
 </main>
 <footer>
-  <button id="video" aria-label="Mandar um vídeo para a tela" hidden>🎬</button>
-  <div id="emojis" aria-label="Mandar um emoji para a tela"></div>
+  <button id="video" aria-label="Send a video to the screen" hidden>🎬</button>
+  <div id="emojis" aria-label="Send an emoji to the screen"></div>
 </footer>
 <input id="video-file" type="file" accept="video/*" hidden>
 <p id="toast" role="status" hidden></p>
 <dialog id="ask" aria-labelledby="ask-title">
-  <h2 id="ask-title">Como você se chama?</h2>
-  <p>Seu nome aparece na tela quando chegar a sua vez.</p>
-  <input id="name" maxlength="20" autocomplete="given-name" enterkeyhint="done" aria-label="Seu nome">
-  <div><button id="ask-cancel">Voltar</button><button id="ask-ok" class="primary">Pronto</button></div>
+  <h2 id="ask-title">What's your name?</h2>
+  <p>Your name appears on the screen when it's your turn.</p>
+  <input id="name" maxlength="20" autocomplete="given-name" enterkeyhint="done" aria-label="Your name">
+  <div><button id="ask-cancel">Back</button><button id="ask-ok" class="primary">Done</button></div>
 </dialog>
 <dialog id="clip" aria-labelledby="clip-title">
-  <h2 id="clip-title">Mandar para a tela?</h2>
+  <h2 id="clip-title">Send to the screen?</h2>
   <p id="clip-info"></p>
   <video id="clip-video" muted playsinline loop></video>
-  <label id="clip-from" hidden>Começar em <input id="clip-start" type="range" min="0" step="0.1" value="0"></label>
-  <div><button id="clip-cancel">Voltar</button><button id="clip-ok" class="primary">Mandar</button></div>
+  <label id="clip-from" hidden>Start at <input id="clip-start" type="range" min="0" step="0.1" value="0"></label>
+  <div><button id="clip-cancel">Back</button><button id="clip-ok" class="primary">Send</button></div>
 </dialog>
+<script src="pt.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

@@ -6,21 +6,23 @@ import (
 	"sync"
 	"time"
 
+	"pioke/pkg/i18n"
 	"pioke/pkg/model"
 )
 
 const bytesPerFrame = ChannelCount * BytesPerSample
 
-// Stream é o som de uma música, em PCM estéreo de 16 bits, que pode ser tocado enquanto o resto ainda é
-// gerado. O resultado não depende de quando é lido: tocar e exportar dão exatamente o mesmo som.
+// Stream is the sound of a song, as 16-bit stereo PCM, which can be played while the rest is still
+// being generated. The result does not depend on when it is read: playing and exporting give
+// exactly the same sound.
 type Stream struct {
 	mu        sync.Mutex
 	changed   *sync.Cond
-	pcm       []byte // já do tamanho final; só pcm[:ready] vale
+	pcm       []byte // already of the final size; only pcm[:ready] is valid
 	ready     int
 	done      bool
 	cancelled bool
-	started   time.Time // quando o primeiro trecho ficou pronto a ser gerado
+	started   time.Time // when the first part was ready to be generated
 }
 
 func newStream() *Stream {
@@ -29,15 +31,15 @@ func newStream() *Stream {
 	return st
 }
 
-// NewStream embrulha um som já pronto.
+// NewStream wraps a sound that is already complete.
 func NewStream(pcm []byte) *Stream {
 	st := newStream()
 	st.pcm, st.ready, st.done = pcm, len(pcm), true
 	return st
 }
 
-// StreamSong começa a gerar o som da música em segundo plano. guideGain é o volume da melodia guia, de 0 (só o
-// acompanhamento, ver RenderBackingWithTimbre) a 1.
+// StreamSong starts generating the song's sound in the background. guideGain is the volume of the
+// guide melody, from 0 (only the accompaniment, see RenderBackingWithTimbre) to 1.
 func StreamSong(s *model.Karaoke, timbre Timbre, guideGain float64) *Stream {
 	st := newStream()
 	go func() {
@@ -46,9 +48,10 @@ func StreamSong(s *model.Karaoke, timbre Timbre, guideGain float64) *Stream {
 			if err == nil {
 				return
 			}
-			log.Printf("timbre %s indisponível, usando %s: %v", TimbreReal, TimbreAdditive, err)
+			log.Printf(i18n.T("timbre %s unavailable, using %s: %v"), TimbreReal, TimbreAdditive, err)
 		}
-		// Os timbres leves são gerados linha por linha, e não do começo ao fim: ficam prontos de uma vez.
+		// The light timbres are generated line by line, not from start to finish: they are ready
+		// all at once.
 		pcm := renderLight(s, timbre, guideGain)
 		st.begin(len(pcm))
 		copy(st.pcm, pcm)
@@ -66,7 +69,7 @@ func (st *Stream) begin(size int) {
 	st.changed.Broadcast()
 }
 
-// advance informa que mais n bytes ficaram prontos, e retorna false se ninguém mais quer o som.
+// advance reports that n more bytes are ready, and returns false if nobody wants the sound anymore.
 func (st *Stream) advance(n int) bool {
 	st.mu.Lock()
 	defer st.mu.Unlock()
@@ -82,7 +85,7 @@ func (st *Stream) finish() {
 	st.changed.Broadcast()
 }
 
-// Cancel interrompe a geração. O que já estava pronto continua valendo.
+// Cancel interrupts the generation. What was already done stays valid.
 func (st *Stream) Cancel() {
 	st.mu.Lock()
 	defer st.mu.Unlock()
@@ -90,7 +93,7 @@ func (st *Stream) Cancel() {
 	st.changed.Broadcast()
 }
 
-// Bytes espera a música inteira ficar pronta e retorna o som.
+// Bytes waits for the whole song to be ready and returns the sound.
 func (st *Stream) Bytes() []byte {
 	st.mu.Lock()
 	defer st.mu.Unlock()
@@ -100,7 +103,7 @@ func (st *Stream) Bytes() []byte {
 	return st.pcm[:st.ready]
 }
 
-// Rendered retorna o que já está pronto, sem esperar.
+// Rendered returns what is already done, without waiting.
 func (st *Stream) Rendered() []byte {
 	st.mu.Lock()
 	defer st.mu.Unlock()
@@ -108,18 +111,19 @@ func (st *Stream) Rendered() []byte {
 }
 
 const (
-	// minLead é quanto som precisa estar pronto antes de começar a tocar, para cobrir as oscilações da
-	// máquina.
+	// minLead is how much sound has to be ready before playback starts, to cover the machine's ups
+	// and downs.
 	minLead = 4 * time.Second
-	// minMeasure é o mínimo gerado para medir a velocidade da máquina.
+	// minMeasure is the minimum generated to measure the machine's speed.
 	minMeasure = 2 * time.Second
-	// paceMargin é a folga exigida: gerar o resto precisa levar bem menos que tocá-lo, porque durante a
-	// música a máquina também desenha a tela e ouve o microfone.
+	// paceMargin is the slack required: generating the rest has to take much less than playing it,
+	// because during the song the machine also draws the screen and listens to the microphone.
 	paceMargin = 1.6
 )
 
-// WaitPlayable espera até dar para tocar a música do começo ao fim sem o som faltar: um pequeno trecho, numa
-// máquina que gera o som mais rápido do que ele toca, ou mais, numa lenta. Retorna false se foi cancelada.
+// WaitPlayable waits until the song can be played from start to finish without running out of
+// sound: a small part, on a machine that generates the sound faster than it plays, or more, on a
+// slow one. It returns false if it was cancelled.
 func (st *Stream) WaitPlayable() bool {
 	st.mu.Lock()
 	defer st.mu.Unlock()
@@ -136,14 +140,16 @@ func (st *Stream) playableLocked() bool {
 	return playable(duration(st.ready), duration(len(st.pcm)), time.Since(st.started))
 }
 
-// playable decide se ready já basta para começar uma música que dura total, tendo levado spent para gerá-lo.
+// playable decides whether ready is already enough to start a song that lasts total, having taken
+// spent to generate it.
 func playable(ready, total, spent time.Duration) bool {
 	if ready < min(minMeasure, total) {
 		return false
 	}
 	left := total - ready
 	needed := time.Duration(float64(left) * float64(spent) / float64(ready) * paceMargin)
-	// Enquanto toca, o resto é gerado: só o que passar da duração da música precisa estar pronto antes.
+	// While it plays, the rest is generated: only what exceeds the song's duration has to be ready
+	// beforehand.
 	return ready >= minLead && needed <= total || left == 0
 }
 
@@ -151,8 +157,9 @@ func duration(bytes int) time.Duration {
 	return time.Duration(bytes/bytesPerFrame) * time.Second / SampleRate
 }
 
-// NewReader lê o som desde o começo. Se a leitura alcança o que está pronto, Read retorna 0 bytes, e não
-// espera: o tocador faz silêncio e continua do mesmo ponto quando houver mais.
+// NewReader reads the sound from the start. If the reading catches up with what is ready, Read
+// returns 0 bytes instead of waiting: the player goes silent and continues from the same point when
+// there is more.
 func (st *Stream) NewReader() io.Reader { return &streamReader{st: st} }
 
 type streamReader struct {
@@ -172,6 +179,6 @@ func (r *streamReader) Read(p []byte) (int, error) {
 	case ended:
 		return 0, io.EOF
 	}
-	time.Sleep(2 * time.Millisecond) // quem lê costuma tentar de novo na hora
+	time.Sleep(2 * time.Millisecond) // readers tend to try again right away
 	return 0, nil
 }

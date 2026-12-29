@@ -3,7 +3,6 @@ package gui
 import (
 	"bytes"
 	"embed"
-	"fmt"
 	"image"
 	"image/color"
 	"image/png"
@@ -18,17 +17,18 @@ import (
 	"github.com/hajimehoshi/ebiten/v2/vector"
 	"rsc.io/qr"
 
+	"pioke/pkg/i18n"
 	"pioke/pkg/party"
 	"pioke/pkg/song"
 )
 
 const (
-	// QR code no canto direito, em todas as telas.
+	// QR code in the right corner, on every screen.
 	qrSize = 174
 	qrX    = screenWidth - sidePadding - qrSize
 	qrTopY = 20
 
-	// Tela da fila.
+	// Queue screen.
 	queueStartY  = 190
 	queueRowH    = 46
 	queueRows    = 8
@@ -39,35 +39,35 @@ const (
 	queueButtonY = 600
 	queueButtonH = 54
 
-	// autoplayTicks é a espera antes de a próxima da fila começar sozinha, para a troca de cantor.
+	// autoplayTicks is the wait before the next in the queue starts by itself, for singers to swap.
 	autoplayTicks = 15 * 60
-	// resultTicks é quanto a nota fica na tela quando há gente esperando.
+	// resultTicks is how long the score stays on screen when there are people waiting.
 	resultTicks = 12 * 60
 
-	emojiTicks    = 210 // quanto dura um emoji na tela
+	emojiTicks    = 210 // how long an emoji lasts on screen
 	maxOnScreen   = 40
-	urlEveryTicks = 300 // de quanto em quanto confere se o endereço na rede mudou
+	urlEveryTicks = 300 // how often to check whether the network address changed
 )
 
 //go:embed assets/emoji/*.png
 var emojiFiles embed.FS
 
-// crowd é a participação da plateia pelos celulares na tela: QR code, fila e emojis.
+// crowd is the audience taking part on screen from their phones: QR code, queue and emojis.
 type crowd struct {
 	fonts  *Fonts
 	party  *party.Party
-	server *party.Server // nil com a opção desligada
-	failed bool          // não conseguiu abrir a página
+	server *party.Server // nil with the option off
+	failed bool          // could not open the page
 
 	url      string
 	qr       *ebiten.Image
 	urlTicks int
 
-	queue    []party.Request // a fila neste quadro
-	arrived  bool            // a fila deixou de estar vazia neste quadro
+	queue    []party.Request // the queue in this frame
+	arrived  bool            // the queue stopped being empty in this frame
 	selected int
-	wait     int  // quadros até a próxima começar
-	held     bool // a pessoa pediu para esperar
+	wait     int  // frames until the next one starts
+	held     bool // the person asked to wait
 
 	emojis map[string]*ebiten.Image
 	flying []flyingEmoji
@@ -97,14 +97,14 @@ func newCrowd(fonts *Fonts, songs []song.SongMetadata) *crowd {
 
 func (c *crowd) on() bool { return c.server != nil }
 
-// turn liga ou desliga a página dos celulares. A fila continua se ela for religada.
+// turn switches the phones' page on or off. The queue goes on if it is switched back on.
 func (c *crowd) turn(on bool) {
 	if on == (c.server != nil) {
 		return
 	}
 	c.failed, c.urlTicks = false, 0
 	if !on {
-		go c.server.Close() // espera os pedidos em andamento, então não aqui no loop da janela
+		go c.server.Close() // waits for the requests in progress, so not here in the window loop
 		c.server, c.flying = nil, nil
 		return
 	}
@@ -117,7 +117,7 @@ func (c *crowd) turn(on bool) {
 	c.server = server
 }
 
-// update atualiza fila, endereço e emojis; deve ser chamado uma vez por quadro.
+// update refreshes the queue, address and emojis; it must be called once per frame.
 func (c *crowd) update() {
 	if !c.on() {
 		c.queue, c.arrived = nil, false
@@ -160,11 +160,11 @@ func (c *crowd) setURL(url string) {
 	if url == "" {
 		return
 	}
-	// Só com maiúsculas o código guarda o mesmo endereço em menos pontos, que ficam maiores. HTTP:// vale o
-	// mesmo que http://.
+	// With capital letters only, the code stores the same address in fewer dots, which are bigger.
+	// HTTP:// is the same as http://.
 	code, err := qr.Encode(strings.ToUpper(url), qr.L)
 	if err != nil {
-		log.Printf("erro ao criar o QR code: %v", err)
+		log.Printf(i18n.T("error creating the QR code: %v"), err)
 		return
 	}
 	const border = 4
@@ -179,7 +179,8 @@ func (c *crowd) setURL(url string) {
 	c.qr = ebiten.NewImageFromImage(img)
 }
 
-// drawQR desenha o código em um quadrado de até size, com pontos de tamanho inteiro para a câmera ler bem.
+// drawQR draws the code in a square of up to size, with dots of whole pixels so that the camera
+// reads it well.
 func (c *crowd) drawQR(screen *ebiten.Image, x, y, size int) {
 	vector.FillRect(screen, float32(x), float32(y), float32(size), float32(size), color.White, false)
 	scale := size / c.qr.Bounds().Dx()
@@ -190,7 +191,7 @@ func (c *crowd) drawQR(screen *ebiten.Image, x, y, size int) {
 	screen.DrawImage(c.qr, op)
 }
 
-// drawCorner desenha o QR code no canto e, embaixo, os rows primeiros da fila.
+// drawCorner draws the QR code in the corner and, below it, the first rows of the queue.
 func (c *crowd) drawCorner(screen *ebiten.Image, y, rows int) {
 	const center = qrX + qrSize/2
 	line := func(s string, col color.Color) {
@@ -199,24 +200,24 @@ func (c *crowd) drawCorner(screen *ebiten.Image, y, rows int) {
 	}
 	switch {
 	case c.failed:
-		line("Celulares: erro", ColorWeak)
+		line(i18n.T("Phones: error"), ColorWeak)
 		return
 	case !c.on():
 		return
 	case c.qr == nil:
-		line("Sem rede Wi-Fi", ColorProgressText)
+		line(i18n.T("No Wi-Fi network"), ColorProgressText)
 		return
 	}
 	c.drawQR(screen, qrX, y, qrSize)
 	y += qrSize + 8
 	if len(c.queue) == 0 {
-		line("Peça sua música", ColorProgressText)
+		line(i18n.T("Request your song"), ColorProgressText)
 		return
 	}
-	line("A seguir", ColorProgressText)
+	line(i18n.T("Up next"), ColorProgressText)
 	for i, r := range c.queue {
 		if i == rows {
-			line(fmt.Sprintf("e mais %d", len(c.queue)-rows), ColorProgressText)
+			line(i18n.Sprintf("and %d more", len(c.queue)-rows), ColorProgressText)
 			return
 		}
 		line(r.Singer, ColorSung)
@@ -227,7 +228,7 @@ func (c *crowd) drawCorner(screen *ebiten.Image, y, rows int) {
 	}
 }
 
-// drawFlying desenha os emojis subindo pelo lado direito.
+// drawFlying draws the emojis going up the right side.
 func (c *crowd) drawFlying(screen *ebiten.Image) {
 	for _, f := range c.flying {
 		t := float64(f.age) / emojiTicks
@@ -245,7 +246,7 @@ func (c *crowd) drawFlying(screen *ebiten.Image) {
 	}
 }
 
-// queueAction é o que a pessoa pediu na tela da fila.
+// queueAction is what the person asked for on the queue screen.
 type queueAction int
 
 const (
@@ -256,7 +257,7 @@ const (
 	queueRemove
 )
 
-// queueButtons são os comandos da tela da fila, com a mesma ação da tecla.
+// queueButtons are the commands of the queue screen, with the same action as the key.
 var queueButtons = []struct {
 	action queueAction
 	x, w   int
@@ -265,19 +266,19 @@ var queueButtons = []struct {
 func queueButtonLabel(a queueAction, held bool) string {
 	switch a {
 	case queuePlay:
-		return "Enter: começar já"
+		return i18n.T("Enter: start now")
 	case queueHold:
-		return either(held, "Espaço: continuar", "Espaço: esperar")
+		return either(held, i18n.T("Space: resume"), i18n.T("Space: wait"))
 	default:
-		return "Esc: ver músicas"
+		return i18n.T("Esc: see songs")
 	}
 }
 
-// open prepara a tela da fila, com a contagem do começo.
+// open prepares the queue screen, with the countdown to the start.
 func (c *crowd) open() { c.wait, c.held, c.selected = autoplayTicks, false, 0 }
 
-// step conta o tempo da tela da fila, aplica act e informa se é hora de tocar a próxima ou de ir para a
-// lista de músicas.
+// step counts the time of the queue screen, applies act and tells whether it is time to play the
+// next one or to go to the song list.
 func (c *crowd) step(act queueAction) (play, list bool) {
 	if c.arrived {
 		c.wait = autoplayTicks
@@ -325,7 +326,7 @@ func (c *crowd) queueInput() queueAction {
 	return queueNone
 }
 
-// clickQueue seleciona a linha clicada ou retorna a ação do botão em (x, y).
+// clickQueue selects the clicked row or returns the action of the button at (x, y).
 func (c *crowd) clickQueue(x, y int) queueAction {
 	if y >= queueButtonY && y < queueButtonY+queueButtonH {
 		for _, b := range queueButtons {
@@ -358,14 +359,14 @@ func (c *crowd) drawQueue(screen *ebiten.Image) {
 	const width = queueRight - sidePadding
 
 	if len(c.queue) == 0 {
-		left("Quem canta agora?", c.fonts.Line, ColorSung, sidePadding, 80, width)
-		left("Peça uma música pelo celular, com o código ao lado.", c.fonts.Preview, ColorHeader, sidePadding, 150, width)
+		left(i18n.T("Who sings next?"), c.fonts.Line, ColorSung, sidePadding, 80, width)
+		left(i18n.T("Request a song from your phone, with the code on the right."), c.fonts.Preview, ColorHeader, sidePadding, 150, width)
 	} else {
 		next := c.queue[0]
-		left("Próximo: "+next.Singer, c.fonts.Line, ColorCurrent, sidePadding, 70, width)
-		status := "Começa quando você quiser"
+		left(i18n.Sprintf("Next: %s", next.Singer), c.fonts.Line, ColorCurrent, sidePadding, 70, width)
+		status := i18n.T("Starts whenever you want")
 		if !c.held {
-			status = fmt.Sprintf("Começa em %d s", (c.wait+59)/60)
+			status = i18n.Sprintf("Starts in %d s", (c.wait+59)/60)
 		}
 		left(status, c.fonts.Preview, ColorHeader, sidePadding, 130, width)
 	}
@@ -393,15 +394,15 @@ func (c *crowd) drawQueue(screen *ebiten.Image) {
 		drawTextAt(screen, queueButtonLabel(b.action, c.held), c.fonts.Header, col, float64(b.x+b.w/2), queueButtonY+queueButtonH/2, text.AlignCenter, text.AlignCenter)
 	}
 	if len(c.queue) > 0 {
-		left("↑ ↓ escolher   Delete tirar da fila", c.fonts.Small, ColorProgressText, sidePadding, 680, width)
+		left(i18n.T("↑ ↓ choose   Delete remove from the queue"), c.fonts.Small, ColorProgressText, sidePadding, 680, width)
 	}
 
 	const center = bigQRX + bigQRSize/2
 	if c.qr == nil {
-		drawTextAt(screen, "Este computador não está em nenhuma rede.", c.fonts.Small, ColorProgressText, center, bigQRY+40, text.AlignCenter, text.AlignStart)
+		drawTextAt(screen, i18n.T("This computer is not on any network."), c.fonts.Small, ColorProgressText, center, bigQRY+40, text.AlignCenter, text.AlignStart)
 		return
 	}
 	c.drawQR(screen, bigQRX, bigQRY, bigQRSize)
 	drawTextAt(screen, c.url, c.fonts.Header, ColorSung, center, bigQRY+bigQRSize+30, text.AlignCenter, text.AlignCenter)
-	drawTextAt(screen, "no mesmo Wi-Fi deste computador", c.fonts.Small, ColorProgressText, center, bigQRY+bigQRSize+60, text.AlignCenter, text.AlignCenter)
+	drawTextAt(screen, i18n.T("on the same Wi-Fi as this computer"), c.fonts.Small, ColorProgressText, center, bigQRY+bigQRSize+60, text.AlignCenter, text.AlignCenter)
 }

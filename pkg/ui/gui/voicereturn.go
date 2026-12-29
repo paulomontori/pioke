@@ -8,17 +8,17 @@ import (
 	"pioke/pkg/voice"
 )
 
-// voiceReturn liga e desliga o retorno da voz conforme as configurações. Abrir e fechar aparelhos de som leva
-// uma fração de segundo, então acontece fora do loop da janela.
+// voiceReturn turns the voice playback on and off according to the settings. Opening and closing
+// sound devices takes a fraction of a second, so it happens outside the window loop.
 type voiceReturn struct {
 	controls *voice.Controls
-	monitor  *audio.Monitor // nil desligado
-	on       bool           // como monitor está, ou como vai ficar
+	monitor  *audio.Monitor // nil when off
+	on       bool           // how monitor is, or is going to be
 	output   string
-	busy     chan voiceSwitched // nil sem troca em andamento
+	busy     chan voiceSwitched // nil when no switch is in progress
 	failed   bool
 
-	scaleOf *model.Karaoke // música cuja escala está em scale
+	scaleOf *model.Karaoke // song whose scale is in scale
 	scale   [12]bool
 }
 
@@ -29,8 +29,8 @@ type voiceSwitched struct {
 
 func newVoiceReturn() *voiceReturn { return &voiceReturn{controls: voice.NewControls()} }
 
-// apply deixa o retorno como em s; chamada a cada quadro. Depois de um erro, só tenta de novo quando a pessoa
-// muda o efeito ou a saída.
+// apply leaves the voice playback as in s; called on every frame. After an error, it only tries
+// again when the person changes the effect or the output.
 func (v *voiceReturn) apply(s, before Settings) {
 	v.controls.SetEffect(s.Effect)
 	v.controls.SetVolume(float64(s.VoiceVolume) / 100)
@@ -67,7 +67,7 @@ func (v *voiceReturn) apply(s, before Settings) {
 	}(v.busy, s.VoiceOutput)
 }
 
-// close desliga o retorno e espera.
+// close turns the voice playback off and waits.
 func (v *voiceReturn) close() {
 	if v.busy != nil {
 		v.monitor = (<-v.busy).monitor
@@ -80,12 +80,12 @@ func (v *voiceReturn) close() {
 }
 
 const (
-	// A voz pode vir um pouco atrasada ou adiantada em relação à nota.
+	// The voice may come a little late or early in relation to the note.
 	targetBeforeMS = 80
 	targetAfterMS  = 250
 )
 
-// follow aponta a afinação para as notas de song em torno de posMS; song nil é sem música.
+// follow points the tuning at the notes of song around posMS; a nil song means no song.
 func (v *voiceReturn) follow(song *model.Karaoke, posMS int64) {
 	if song == nil {
 		v.controls.SetTarget(voice.Target{})
@@ -103,7 +103,7 @@ func (v *voiceReturn) follow(song *model.Karaoke, posMS int64) {
 	v.controls.SetTarget(t)
 }
 
-// scaleOf retorna as notas que a melodia usa ou, sem melodia, as que o acompanhamento usa.
+// scaleOf returns the notes the melody uses or, without a melody, the ones the accompaniment uses.
 func scaleOf(song *model.Karaoke) (scale [12]bool) {
 	add := func(notes []model.Note) {
 		for _, n := range notes {

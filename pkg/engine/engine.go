@@ -7,67 +7,67 @@ import (
 	"pioke/pkg/model"
 )
 
-// Re-exporta ou mapeia os estados definidos em model para conveniência
+// Re-exports the states defined in model, for convenience
 const (
 	STOPPED = model.STOPPED
 	PLAYING = model.PLAYING
 	PAUSED  = model.PAUSED
 )
 
-// tickInterval é a resolução de emissão de eventos do motor.
+// tickInterval is how often the engine emits events.
 const tickInterval = 10 * time.Millisecond
 
-// Engine gerencia o ciclo de vida e tempo real de reprodução da música.
+// Engine manages the life cycle and real time of a song's playback.
 //
-// O canal de Events permanece aberto durante uma pausa e só é fechado quando a reprodução termina
-// (Stop ou fim da música). Tocar de novo depois disso abre um canal novo: chame Events outra vez.
+// The Events channel stays open during a pause and is only closed when the playback ends (Stop or
+// the end of the song). Playing again after that opens a new channel: call Events once more.
 type Engine struct {
-	durationMS int64 // 0 = desconhecida: não para sozinho
+	durationMS int64 // 0 = unknown: it does not stop by itself
 
 	mu         sync.Mutex
 	state      model.PlaybackState
 	positionMS int64
 	eventsChan chan model.PlaybackEvent
-	closed     bool // eventsChan já foi fechado
+	closed     bool // eventsChan has been closed
 
-	// stopChan pede o encerramento da goroutine run atual; runDone avisa que ela saiu.
+	// stopChan asks the current run goroutine to end; runDone tells that it has left.
 	stopChan chan struct{}
 	runDone  chan struct{}
 
-	// A posição durante a reprodução é basePos + tempo real decorrido desde baseTime, o que evita
-	// drift por contagem de ticks.
+	// The position during the playback is basePos + the real time elapsed since baseTime, which
+	// avoids the drift of counting ticks.
 	basePos  int64
 	baseTime time.Time
 
 	clock Clock
-	// Último valor lido de clock e quando ele mudou, para perceber um clock travado.
+	// Last value read from clock and when it changed, to notice a stuck clock.
 	clockPos     int64
 	clockMovedAt time.Time
 }
 
-// Clock informa a posição real da música em ms, tipicamente a do áudio que está tocando. ok é
-// false quando não há referência disponível no momento.
+// Clock tells the actual position of the song in ms, typically that of the audio being played. ok
+// is false when there is no reference available at the moment.
 type Clock func() (ms int64, ok bool)
 
-// maxDriftMS é a diferença para o Clock a partir da qual a posição é corrigida de uma vez.
+// maxDriftMS is the difference from the Clock beyond which the position is corrected all at once.
 const maxDriftMS = 250
 
-// clockStallTimeout é quanto tempo o Clock pode ficar parado antes de ser ignorado. Dispositivos de
-// áudio levam até uns 2s para começar, e vale esperar por eles; mas um que não funciona nunca
-// avança, e aí a letra precisa seguir sozinha pelo relógio do sistema.
+// clockStallTimeout is how long the Clock can stand still before being ignored. Audio devices take
+// up to about 2s to start, and they are worth waiting for; but one that does not work never
+// advances, and then the lyrics have to go on by themselves with the system clock.
 const clockStallTimeout = 3 * time.Second
 
-// SetClock faz o motor acompanhar clock em vez de só o relógio do sistema, para a letra não se
-// afastar do áudio. Chame antes de Play.
+// SetClock makes the engine follow clock instead of only the system clock, so that the lyrics do
+// not drift from the audio. Call it before Play.
 func (e *Engine) SetClock(clock Clock) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	e.clock = clock
 }
 
-// syncToClockLocked aproxima a posição da informada pelo Clock. O áudio avança em blocos, então
-// seguir seu valor exato faria a letra andar aos trancos: diferenças pequenas são corrigidas aos
-// poucos, sobre o relógio do sistema, e só as grandes de uma vez.
+// syncToClockLocked brings the position closer to the one given by the Clock. The audio advances in
+// blocks, so following its exact value would make the lyrics move in jerks: small differences are
+// corrected little by little, over the system clock, and only the big ones all at once.
 func (e *Engine) syncToClockLocked() {
 	if e.clock == nil {
 		return
@@ -90,7 +90,7 @@ func (e *Engine) syncToClockLocked() {
 	}
 }
 
-// NewEngine cria uma nova instância de Engine para uma música com a duração informada
+// NewEngine creates a new Engine for a song with the given duration
 func NewEngine(durationMS int64) *Engine {
 	return &Engine{
 		durationMS: durationMS,
@@ -99,28 +99,28 @@ func NewEngine(durationMS int64) *Engine {
 	}
 }
 
-// Events retorna o canal de leitura para eventos de reprodução
+// Events returns the channel to read playback events from
 func (e *Engine) Events() <-chan model.PlaybackEvent {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	return e.eventsChan
 }
 
-// State retorna o estado atual do motor de reprodução
+// State returns the current state of the playback engine
 func (e *Engine) State() model.PlaybackState {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	return e.state
 }
 
-// Position retorna a posição atual do tempo de reprodução em ms
+// Position returns the current playback position in ms
 func (e *Engine) Position() int64 {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	return e.positionMS
 }
 
-// Play inicia ou retoma a reprodução a partir da posição atual
+// Play starts or resumes the playback from the current position
 func (e *Engine) Play() {
 	e.mu.Lock()
 	defer e.mu.Unlock()
@@ -142,8 +142,9 @@ func (e *Engine) Play() {
 	go e.run(e.eventsChan, e.stopChan, e.runDone)
 }
 
-// Prepare deixa a música pausada no início, pronta para Play, e emite um evento com State PAUSED para a
-// tela já mostrar o começo. Só tem efeito num motor que ainda não tocou.
+// Prepare leaves the song paused at the start, ready for Play, and emits an event with State PAUSED
+// so that the screen already shows the beginning. It only has an effect on an engine that has not
+// played yet.
 func (e *Engine) Prepare() {
 	e.mu.Lock()
 	defer e.mu.Unlock()
@@ -152,11 +153,11 @@ func (e *Engine) Prepare() {
 	}
 	e.state = model.PAUSED
 	e.runDone = make(chan struct{})
-	close(e.runDone) // não há goroutine rodando para Stop esperar
+	close(e.runDone) // there is no running goroutine for Stop to wait for
 	e.eventsChan <- model.PlaybackEvent{CurrentTimeMS: e.positionMS, State: model.PAUSED}
 }
 
-// Pause pausa a reprodução mantendo a posição atual, e emite um último evento com State PAUSED
+// Pause pauses the playback keeping the current position, and emits a last event with State PAUSED
 func (e *Engine) Pause() {
 	e.mu.Lock()
 	if e.state != model.PLAYING {
@@ -177,11 +178,11 @@ func (e *Engine) Pause() {
 	}
 	select {
 	case e.eventsChan <- model.PlaybackEvent{CurrentTimeMS: e.positionMS, State: model.PAUSED}:
-	default: // ninguém está lendo os eventos: não trava quem pediu a pausa
+	default: // nobody is reading the events: do not block whoever asked for the pause
 	}
 }
 
-// Stop encerra a reprodução, reinicia a posição e fecha o canal de eventos
+// Stop ends the playback, resets the position and closes the event channel
 func (e *Engine) Stop() {
 	e.mu.Lock()
 	if e.state == model.STOPPED {
@@ -196,7 +197,7 @@ func (e *Engine) Stop() {
 	done := e.runDone
 	e.mu.Unlock()
 
-	// Só fecha o canal depois que run saiu: ninguém mais pode estar enviando nele.
+	// Only close the channel after run has left: nobody else can be sending on it.
 	<-done
 	e.mu.Lock()
 	defer e.mu.Unlock()
@@ -206,7 +207,7 @@ func (e *Engine) Stop() {
 	}
 }
 
-// SeekTo altera a posição atual da reprodução, em milissegundos
+// SeekTo changes the current playback position, in milliseconds
 func (e *Engine) SeekTo(ms int64) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
@@ -219,7 +220,7 @@ func (e *Engine) currentPositionLocked() int64 {
 	return e.basePos + time.Since(e.baseTime).Milliseconds()
 }
 
-// run é executado em uma goroutine e emite eventos conforme a linha do tempo avança
+// run executes in a goroutine and emits events as the timeline advances
 func (e *Engine) run(events chan<- model.PlaybackEvent, stop <-chan struct{}, done chan<- struct{}) {
 	defer close(done)
 	ticker := time.NewTicker(tickInterval)
@@ -240,7 +241,7 @@ func (e *Engine) run(events chan<- model.PlaybackEvent, stop <-chan struct{}, do
 			return
 		}
 		e.syncToClockLocked()
-		pos := max(e.currentPositionLocked(), e.positionMS) // correções não fazem a letra voltar
+		pos := max(e.currentPositionLocked(), e.positionMS) // corrections do not make the lyrics go back
 		e.positionMS = pos
 		e.mu.Unlock()
 
@@ -250,7 +251,7 @@ func (e *Engine) run(events chan<- model.PlaybackEvent, stop <-chan struct{}, do
 			return
 		}
 
-		// Se ultrapassou o fim da música, encerra a reprodução
+		// If it went past the end of the song, end the playback
 		if totalMS > 0 && pos >= totalMS+500 {
 			e.mu.Lock()
 			if e.state == model.PLAYING {

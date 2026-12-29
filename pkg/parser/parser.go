@@ -10,16 +10,18 @@ import (
 	"strings"
 	"time"
 
+	"pioke/pkg/i18n"
 	"pioke/pkg/songfile"
 
 	"gopkg.in/yaml.v3"
 )
 
-// ParseSong lê um arquivo (.json ou .yaml), valida sua estrutura, converte marcas de tempo e carrega para a memória.
+// ParseSong reads a file (.json or .yaml), validates its structure, converts time marks and loads
+// it into memory.
 func ParseSong(filePath string) (*songfile.Song, error) {
 	data, err := os.ReadFile(filePath)
 	if err != nil {
-		return nil, fmt.Errorf("erro ao ler arquivo de música: %w", err)
+		return nil, i18n.Errorf("error reading the song file: %w", err)
 	}
 
 	ext := strings.ToLower(filepath.Ext(filePath))
@@ -28,24 +30,24 @@ func ParseSong(filePath string) (*songfile.Song, error) {
 	switch ext {
 	case ".json":
 		if err := json.Unmarshal(data, &s); err != nil {
-			return nil, fmt.Errorf("erro ao decodificar JSON: %w", err)
+			return nil, i18n.Errorf("error decoding the JSON: %w", err)
 		}
 	case ".yaml", ".yml":
 		if err := yaml.Unmarshal(data, &s); err != nil {
-			return nil, fmt.Errorf("erro ao decodificar YAML: %w", err)
+			return nil, i18n.Errorf("error decoding the YAML: %w", err)
 		}
 	default:
-		return nil, fmt.Errorf("formato de arquivo não suportado: %s", ext)
+		return nil, i18n.Errorf("unsupported file format: %s", ext)
 	}
 
 	if err := validateAndProcessSong(&s); err != nil {
-		return nil, fmt.Errorf("falha na validação e processamento da música: %w", err)
+		return nil, i18n.Errorf("error validating and processing the song: %w", err)
 	}
 
 	return &s, nil
 }
 
-// validateAndProcessSong valida campos obrigatórios e converte timestamps para time.Duration
+// validateAndProcessSong validates required fields and converts timestamps to time.Duration
 func validateAndProcessSong(s *songfile.Song) error {
 	if s.Title == "" && s.Metadata.Title != "" {
 		s.Title = s.Metadata.Title
@@ -55,10 +57,10 @@ func validateAndProcessSong(s *songfile.Song) error {
 	}
 
 	if s.Title == "" && s.Metadata.Title == "" {
-		return fmt.Errorf("metadado obrigatório 'title' está ausente")
+		return i18n.Errorf("the required metadata 'title' is missing")
 	}
 
-	// Promove os demais metadados aninhados para a raiz, que é onde o resto do app os lê
+	// Promotes the other nested metadata to the root, which is where the rest of the app reads them
 	if s.BPM == 0 {
 		s.BPM = s.Metadata.BPM
 	}
@@ -71,7 +73,7 @@ func validateAndProcessSong(s *songfile.Song) error {
 	bpm := s.BPM
 	timeSig := s.TimeSig
 
-	// Define batidas por compasso padrão (4/4)
+	// Sets the default beats per measure (4/4)
 	beatsPerMeasure := 4
 	if timeSig != "" {
 		parts := strings.Split(timeSig, "/")
@@ -82,39 +84,40 @@ func validateAndProcessSong(s *songfile.Song) error {
 		}
 	}
 
-	// Calcula a duração padrão de 1 compasso (beatsPerMeasure batidas) baseado no BPM
+	// Computes the default duration of 1 measure (beatsPerMeasure beats) from the BPM
 	var defaultDurationMS int64 = 2000
 	if bpm > 0 {
 		beatDurationMS := 60000.0 / float64(bpm)
 		defaultDurationMS = int64(math.Round(beatDurationMS * float64(beatsPerMeasure)))
 	}
 
-	// Passo 1: Converter todos os Timestamps explícitos em TimeMS
+	// Step 1: Convert all explicit Timestamps to TimeMS
 	for i := range s.Timeline {
 		event := &s.Timeline[i]
 		if event.TimeMS == 0 && event.Timestamp != "" {
 			d, err := parseTimestamp(event.Timestamp)
 			if err != nil {
-				return fmt.Errorf("evento %d: timestamp %q: %w", i+1, event.Timestamp, err)
+				return i18n.Errorf("event %d: timestamp %q: %w", i+1, event.Timestamp, err)
 			}
 			event.TimeMS = d.Milliseconds()
 		}
 	}
 
-	// Passo 2: Calcular TimeMS e DurationMS ausentes
+	// Step 2: Compute missing TimeMS and DurationMS
 	var accumulatedTimeMS int64 = 0
 	for i := range s.Timeline {
 		event := &s.Timeline[i]
 
-		// Se TimeMS é 0 e não é o primeiro evento, significa que não havia timestamp.
-		// Assumimos que ele começa logo após o evento anterior.
+		// If TimeMS is 0 and it is not the first event, there was no timestamp. Assume it starts
+		// right after the previous event.
 		if event.TimeMS == 0 && i > 0 {
 			event.TimeMS = accumulatedTimeMS
 		}
 
-		// Se a duração não foi definida, tentamos inferir
+		// If the duration was not set, try to infer it
 		if event.DurationMS <= 0 {
-			// 1. Tenta inferir pelo início do próximo evento (se ele já tiver TimeMS definido explicitamente)
+			// 1. Try to infer it from the start of the next event (if its TimeMS was set
+			// explicitly)
 			if i+1 < len(s.Timeline) {
 				nextEvent := &s.Timeline[i+1]
 				if nextEvent.TimeMS > event.TimeMS {
@@ -122,21 +125,23 @@ func validateAndProcessSong(s *songfile.Song) error {
 				}
 			}
 
-			// 2. Se ainda não tem, herda a duração do evento anterior (comportamento comum em sequenciadores)
+			// 2. If there is still none, inherit the duration of the previous event (common in
+			// sequencers)
 			if event.DurationMS <= 0 && i > 0 {
 				event.DurationMS = s.Timeline[i-1].DurationMS
 			}
 
-			// 3. Se ainda assim não temos duração (ex: primeiro evento sem nada), usamos o padrão do BPM
+			// 3. If there is still no duration (e.g. a first event with nothing), use the BPM
+			// default
 			if event.DurationMS <= 0 {
 				event.DurationMS = defaultDurationMS
 			}
 		}
 
-		// Preenche Duration (time.Duration) com o TimeMS (usado como start time no sistema)
+		// Fills in Duration (time.Duration) with TimeMS (used as the start time in the system)
 		event.Duration = time.Duration(event.TimeMS) * time.Millisecond
 
-		// Preenche o Timestamp em string caso esteja vazio (útil para UI)
+		// Fills in the Timestamp string if it is empty (useful for the UI)
 		if event.Timestamp == "" {
 			totalSeconds := event.TimeMS / 1000
 			mins := totalSeconds / 60
@@ -144,7 +149,7 @@ func validateAndProcessSong(s *songfile.Song) error {
 			event.Timestamp = fmt.Sprintf("%02d:%05.3f", mins, secs)
 		}
 
-		// Garante que o objeto Chord esteja preenchido para o sintetizador
+		// Makes sure that the Chord object is filled in for the synthesizer
 		if event.ChordStr != "" && event.Chord == nil {
 			event.Chord = &songfile.ChordEvent{
 				Name:     event.ChordStr,
@@ -152,14 +157,14 @@ func validateAndProcessSong(s *songfile.Song) error {
 			}
 		}
 
-		// Atualiza o tempo acumulado para o próximo evento
+		// Updates the accumulated time for the next event
 		accumulatedTimeMS = event.TimeMS + event.DurationMS
 	}
 
 	return nil
 }
 
-// parseTimestamp converte formatos de tempo como "01:23.45" ou "12.34" em time.Duration
+// parseTimestamp converts time formats such as "01:23.45" or "12.34" to time.Duration
 func parseTimestamp(ts string) (time.Duration, error) {
 	parts := strings.Split(ts, ":")
 	var minutes float64
@@ -169,19 +174,19 @@ func parseTimestamp(ts string) (time.Duration, error) {
 	if len(parts) == 2 {
 		minutes, err = strconv.ParseFloat(parts[0], 64)
 		if err != nil {
-			return 0, fmt.Errorf("minutos inválidos: %w", err)
+			return 0, i18n.Errorf("invalid minutes: %w", err)
 		}
 		seconds, err = strconv.ParseFloat(parts[1], 64)
 		if err != nil {
-			return 0, fmt.Errorf("segundos inválidos: %w", err)
+			return 0, i18n.Errorf("invalid seconds: %w", err)
 		}
 	} else if len(parts) == 1 {
 		seconds, err = strconv.ParseFloat(parts[0], 64)
 		if err != nil {
-			return 0, fmt.Errorf("segundos inválidos: %w", err)
+			return 0, i18n.Errorf("invalid seconds: %w", err)
 		}
 	} else {
-		return 0, fmt.Errorf("formato de timestamp desconhecido")
+		return 0, i18n.Errorf("unknown timestamp format")
 	}
 
 	totalSeconds := (minutes * 60) + seconds

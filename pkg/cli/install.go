@@ -5,20 +5,20 @@ import (
 	"path/filepath"
 )
 
-// Preenchidas na compilação dos pacotes prontos (ver packaging/build.sh).
+// Filled in when the ready-made packages are built (see packaging/build.sh).
 var (
 	version = "dev"
-	// defaultUI é a interface de quem abre o programa sem dizer nada. Nos pacotes prontos é a janela,
-	// para funcionar com um clique duplo.
+	// defaultUI is the interface for someone who opens the program without saying anything. In the
+	// ready-made packages it is the window, so that a double click works.
 	defaultUI = uiTUI
 )
 
-// enterAppDir vai para a pasta do programa se a pasta atual não tiver as músicas: um clique duplo pode
-// abrir o programa em qualquer lugar. As pastas recordings/ e exports/ ficam então junto dele.
+// enterAppDir goes to the program's folder if the current one does not have the songs: a double
+// click can open the program anywhere. The recordings/ and exports/ folders then end up next to it.
 func enterAppDir() error {
 	exe, err := os.Executable()
 	if err != nil {
-		return nil // sem saber onde o programa está, fica onde está
+		return nil // without knowing where the program is, stay where we are
 	}
 	if resolved, err := filepath.EvalSymlinks(exe); err == nil {
 		exe = resolved
@@ -33,20 +33,14 @@ func enterDirWithSongs(dir string) error {
 	return os.Chdir(dir)
 }
 
-// localFontName é um SoundFont opcional que substitui os instrumentos embutidos sem precisar de flag.
+// localFontName is an optional SoundFont that replaces the built-in instruments without needing a
+// flag. The name is Portuguese because people already have the file in place.
 const localFontName = "instrumentos.sf2"
 
-// localFont retorna o caminho completo de localFontName, na pasta atual ou na do programa, ou "" se não
-// houver.
+// localFont returns the full path of localFontName, in the current folder or the program's, or ""
+// if there is none.
 func localFont() string {
-	dirs := []string{"."}
-	if exe, err := os.Executable(); err == nil {
-		if resolved, err := filepath.EvalSymlinks(exe); err == nil {
-			exe = resolved
-		}
-		dirs = append(dirs, filepath.Dir(exe))
-	}
-	return findLocalFont(dirs)
+	return findLocalFont(appDirs())
 }
 
 func findLocalFont(dirs []string) string {

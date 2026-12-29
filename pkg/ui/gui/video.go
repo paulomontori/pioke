@@ -11,22 +11,22 @@ import (
 )
 
 const (
-	videoPlays = 2 // quantas vezes seguidas um vídeo passa
+	videoPlays = 2 // how many times in a row a video plays
 
-	// Durante a música, à esquerda, acima da letra; fora dela, grande.
+	// During the song, on the left, above the lyrics; outside it, big.
 	songVideoX, songVideoY, songVideoW, songVideoH = sidePadding, 84, 330, 200
 	bigVideoX, bigVideoY, bigVideoW, bigVideoH     = 300, 130, 600, 440
 )
 
-// videoWall mostra na tela os vídeos da plateia, um de cada vez.
+// videoWall shows the audience's videos on screen, one at a time.
 type videoWall struct {
-	video *party.Video // nil sem nenhum
+	video *party.Video // nil when there is none
 	ticks int
-	shown int // quadro que está em image, ou -1
+	shown int // frame that is in image, or -1
 	image *ebiten.Image
 }
 
-// update passa o tempo do vídeo e, sem nenhum, pede o próximo.
+// update advances the video's time and, when there is none, asks for the next one.
 func (v *videoWall) update(next func() (party.Video, bool)) {
 	if v.video != nil {
 		v.ticks++
@@ -40,10 +40,10 @@ func (v *videoWall) update(next func() (party.Video, bool)) {
 	}
 }
 
-// frame é quantos quadros já passaram, contando as repetições.
+// frame is how many frames have gone by, counting the repeats.
 func (v *videoWall) frame() int { return v.ticks * v.video.FPS / ebiten.DefaultTPS }
 
-// skip tira o vídeo da tela.
+// skip takes the video off the screen.
 func (v *videoWall) skip() {
 	if v.image != nil {
 		v.image.Deallocate()
@@ -82,7 +82,7 @@ func (v *videoWall) draw(screen *ebiten.Image, fonts *Fonts, big bool) {
 	screen.DrawImage(v.image, op)
 	if big {
 		drawTextAt(screen, v.video.From, fonts.Preview, ColorSung, x+width/2, y+height+22, text.AlignCenter, text.AlignCenter)
-	} else { // ao lado, porque embaixo está a letra
+	} else { // on the side, because the lyrics are below
 		drawTextAt(screen, v.video.From, fonts.Header, ColorSung, x+width+12, y+height, text.AlignStart, text.AlignEnd)
 	}
 }

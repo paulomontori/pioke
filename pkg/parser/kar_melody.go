@@ -10,15 +10,15 @@ import (
 )
 
 const (
-	// syncToleranceMS é a distância até a qual uma nota e uma sílaba contam como juntas.
+	// syncToleranceMS is the distance up to which a note and a syllable count as together.
 	syncToleranceMS = 120
-	// chordSpreadMS é a distância entre notas de um mesmo acorde tocado à mão.
+	// chordSpreadMS is the distance between notes of the same chord played by hand.
 	chordSpreadMS = 15
-	// extendNoteMS é o maior intervalo entre notas que ainda contam como da mesma sílaba.
+	// extendNoteMS is the longest gap between notes that still count as the same syllable.
 	extendNoteMS = 400
 
-	// Mínimos para uma faixa ser a melodia. Abaixo deles a música não vale nota: avaliar o canto contra a
-	// faixa errada seria pior.
+	// Minimums for a track to be the melody. Below them the song is not scored: rating the singing
+	// against the wrong track would be worse.
 	minMelodyCoverage       = 0.6
 	minNamedMelodyCoverage  = 0.4
 	minMelodyPrecision      = 0.55
@@ -27,8 +27,8 @@ const (
 	clearPrecision          = 0.75
 	minMelodyScore          = 0.6
 
-	// interludeMS é a distância até a letra a partir da qual uma nota não conta em precision: a faixa da
-	// melodia às vezes também faz os solos.
+	// interludeMS is the distance from the lyrics beyond which a note does not count in precision:
+	// the melody track sometimes plays the solos too.
 	interludeMS = 1500
 )
 
@@ -36,19 +36,20 @@ var secondVoiceNameRe = regexp.MustCompile(`(?i)\b(harmony|harmonies|harm|back\w
 
 var (
 	melodyTrackNameRe = regexp.MustCompile(`(?i)\b(mel|melod\w*|voc\w*|voic\w*|vox|voz|vozes|lead vo\w*|canto|cantor\w*|singer|sing)\b`)
-	// padNameRe são sons de teclado que imitam voz, e não alguém cantando.
+	// padNameRe are keyboard sounds that imitate a voice, not someone singing.
 	padNameRe = regexp.MustCompile(`(?i)\b(pad|syn\w*|space|strings|aahs?|oohs?|doos?)\b`)
 )
 
-// melodyFit mede o quanto uma faixa acompanha a letra. coverage é a parte das sílabas que têm uma nota
-// começando junto, precision a parte das notas perto da letra que têm uma sílaba, e solo a parte dos instantes com uma
-// nota só. As duas primeiras se completam: um chimbal acompanha todas as sílabas mas tem notas demais, e um
-// baixo tem poucas notas mas não acompanha a letra.
+// melodyFit measures how well a track follows the lyrics. coverage is the share of the syllables
+// with a note starting along with them, precision the share of the notes near the lyrics that have
+// a syllable, and solo the share of the moments with a single note. The first two complete each
+// other: a hi-hat follows every syllable but has too many notes, and a bass has few notes but does
+// not follow the lyrics.
 type melodyFit struct {
 	coverage, precision, solo float64
 	named, vocalRange         bool
-	second                    bool // o nome diz que é a segunda voz ou um coro
-	bass                      bool // instrumento de baixo
+	second                    bool // the name says it is the second voice or a choir
+	bass                      bool // bass instrument
 }
 
 func (f melodyFit) score() float64 {
@@ -60,7 +61,7 @@ func (f melodyFit) score() float64 {
 		s += 0.05
 	}
 	if f.second {
-		s -= 0.1 // o bastante para a principal ganhar quando as duas cantam a mesma letra
+		s -= 0.1 // enough for the main one to win when both sing the same lyrics
 	}
 	return s
 }
@@ -71,16 +72,17 @@ func (f melodyFit) convincing() bool {
 	case f.named:
 		coverage, precision = minNamedMelodyCoverage, minNamedMelodyPrecision
 	case f.precision >= 0.9 && f.solo >= 0.9 && !f.bass:
-		coverage = minDuetCoverage // só toca junto com a letra: um dos cantores de um dueto
+		coverage = minDuetCoverage // only plays along with the lyrics: one of the singers of a duet
 	}
-	// Uma base de acordes ou um baixo movimentado também acerta muitas sílabas, mas com notas de sobra.
+	// A chord backing or a busy bass also hits many syllables, but with notes to spare.
 	if !f.named && f.precision < clearPrecision && (f.solo < 0.85 || f.bass) {
 		return false
 	}
 	return f.coverage >= coverage && f.precision >= precision && f.score() >= minMelodyScore
 }
 
-// findMelody retorna o índice da faixa cantada, ou -1 se nenhuma convence. O arquivo não diz qual é.
+// findMelody returns the index of the sung track, or -1 if none is convincing. The file does not
+// say which one it is.
 func findMelody(tracks []midiTrack, lyrics []model.Syllable) int {
 	sung := distinctStarts(lyrics, func(s model.Syllable) int64 { return s.StartMS }, 0)
 	if len(sung) == 0 {
@@ -123,13 +125,13 @@ func fitMelody(t midiTrack, sung []int64) melodyFit {
 		precision:  pairs / float64(max(countNear(onsets, sung, interludeMS), 1)),
 		solo:       float64(solo) / float64(len(onsets)),
 		named:      melodyTrackNameRe.MatchString(t.Name) && !padNameRe.MatchString(t.Name),
-		vocalRange: average >= 48 && average <= 79, // Dó3 a Sol5
+		vocalRange: average >= 48 && average <= 79, // C3 to G5
 		second:     secondVoiceNameRe.MatchString(t.Name),
 		bass:       t.Program >= 33 && t.Program <= 40,
 	}
 }
 
-// distinctStarts retorna os inícios em ordem, juntando os que estão a até spread ms do anterior.
+// distinctStarts returns the starts in order, joining those within spread ms of the previous one.
 func distinctStarts[T any](items []T, start func(T) int64, spread int64) []int64 {
 	var out []int64
 	for _, item := range items {
@@ -140,7 +142,7 @@ func distinctStarts[T any](items []T, start func(T) int64, spread int64) []int64
 	return out
 }
 
-// countNear conta quantos instantes de a estão a até distance ms de algum de b.
+// countNear counts how many moments of a are within distance ms of some moment of b.
 func countNear(a, b []int64, distance int64) int {
 	n, j := 0, 0
 	for _, at := range a {
@@ -154,8 +156,8 @@ func countNear(a, b []int64, distance int64) int {
 	return n
 }
 
-// pairStarts associa, em ordem, cada instante de a ao mais próximo de b dentro da tolerância. Cada instante
-// entra em um par só. Retorna pares de índices.
+// pairStarts matches, in order, each moment of a with the nearest one of b within the tolerance.
+// Each moment goes in only one pair. It returns pairs of indexes.
 func pairStarts(a, b []int64) [][2]int {
 	var pairs [][2]int
 	j := 0
@@ -163,8 +165,8 @@ func pairStarts(a, b []int64) [][2]int {
 		for j < len(b) && b[j] < at-syncToleranceMS {
 			j++
 		}
-		// Avança enquanto a próxima nota estiver mais perto desta sílaba do que a atual, sem tomar a nota
-		// que combina melhor com a sílaba seguinte.
+		// Move on while the next note is closer to this syllable than the current one, without
+		// taking the note that better matches the next syllable.
 		for j+1 < len(b) && abs64(b[j+1]-at) < abs64(b[j]-at) && (i+1 == len(a) || abs64(b[j+1]-at) <= abs64(b[j+1]-a[i+1])) {
 			j++
 		}
@@ -176,15 +178,16 @@ func pairStarts(a, b []int64) [][2]int {
 	return pairs
 }
 
-// extractMelody escolhe a faixa cantada e a passa de tracks para k.Melody. Num dueto, em que cada cantor tem
-// sua faixa, junta as das outras vozes nas sílabas que a principal não canta.
+// extractMelody picks the sung track and moves it from tracks to k.Melody. In a duet, in which each
+// singer has their own track, it adds those of the other voices on the syllables the main one does
+// not sing.
 func extractMelody(k *model.Karaoke, tracks []midiTrack) {
 	main := findMelody(tracks, k.Lyrics)
 	if main < 0 {
 		return
 	}
 	k.MelodyProgram = tracks[main].Program
-	pending := make([]int, len(k.Lyrics)) // sílabas ainda sem nota
+	pending := make([]int, len(k.Lyrics)) // syllables still without a note
 	for i := range pending {
 		pending[i] = i
 	}
@@ -205,8 +208,9 @@ func extractMelody(k *model.Karaoke, tracks []midiTrack) {
 	slices.SortStableFunc(k.Melody, func(a, b model.Note) int { return cmp.Compare(a.StartMS, b.StartMS) })
 }
 
-// findOtherVoice procura a faixa de outro cantor para as sílabas pending, ou retorna -1. Só vale a que canta a
-// maioria delas e quase só toca junto com a letra, para um instrumento que passa por ali não virar voz.
+// findOtherVoice looks for another singer's track for the pending syllables, or returns -1. It is
+// only valid if it sings most of them and plays almost only along with the lyrics, so that a
+// passing instrument does not become a voice.
 func findOtherVoice(tracks []midiTrack, lyrics []model.Syllable, pending []int) int {
 	const minSyllables, minShare, minCoverage, minPrecision, minSolo = 8, 0.08, 0.5, 0.85, 0.7
 	if len(pending) < minSyllables || float64(len(pending)) < minShare*float64(len(lyrics)) {
@@ -235,8 +239,9 @@ func findOtherVoice(tracks []midiTrack, lyrics []model.Syllable, pending []int) 
 	return best
 }
 
-// sing separa, das notas de uma faixa, as que cantam as sílabas indicadas: uma por vez, a mais aguda. As outras
-// notas de cada acorde e as frases sem letra ficam em rest e voltam como acompanhamento.
+// sing separates, from the notes of a track, those that sing the given syllables: one at a time,
+// the highest. The other notes of each chord and the phrases without lyrics stay in rest and go
+// back as accompaniment.
 func sing(notes []model.Note, lyrics []model.Syllable, syllables []int) (sung, rest []model.Note) {
 	notes = slices.Clone(notes)
 	slices.SortStableFunc(notes, func(a, b model.Note) int { return cmp.Compare(a.StartMS, b.StartMS) })
@@ -278,9 +283,10 @@ func sing(notes []model.Note, lyrics []model.Syllable, syllables []int) (sung, r
 	return sung, rest
 }
 
-// splitInstrumental separa da melodia as frases que a mesma faixa toca sem letra, como introduções e
-// respostas entre os versos: ninguém as canta, então não valem nota. Uma nota sem sílaba própria continua
-// sendo canto se emenda na anterior e a sílaba ainda pode estar soando.
+// splitInstrumental separates from the melody the phrases that the same track plays without lyrics,
+// such as introductions and answers between the verses: nobody sings them, so they are not scored.
+// A note without a syllable of its own is still singing if it follows straight on from the previous
+// one and the syllable may still be sounding.
 func splitInstrumental(melody []model.Note, lyrics []model.Syllable) (sung, instrumental []model.Note) {
 	syllableMS, endMS := int64(math.MinInt64/2), int64(math.MinInt64/2)
 	for _, n := range melody {
@@ -296,8 +302,8 @@ func splitInstrumental(melody []model.Note, lyrics []model.Syllable) (sung, inst
 	return sung, instrumental
 }
 
-// setLyricDurations faz cada sílaba durar até o fim das notas em que é cantada ou, sem melodia, até a
-// seguinte.
+// setLyricDurations makes each syllable last until the end of the notes it is sung on or, without a
+// melody, until the next one.
 func setLyricDurations(k *model.Karaoke) {
 	lyrics := k.Lyrics
 	ends := make([]int64, len(lyrics))
@@ -306,14 +312,14 @@ func setLyricDurations(k *model.Karaoke) {
 		if n.Syllable >= 0 {
 			syllable = n.Syllable
 		} else if n.StartMS > last+extendNoteMS {
-			syllable = -1 // depois de uma pausa, já não é a mesma sílaba
+			syllable = -1 // after a rest, it is no longer the same syllable
 		}
 		last = n.EndMS()
 		if syllable >= 0 {
 			ends[syllable] = last
 		}
 	}
-	next := int64(math.MaxInt64) // início da próxima sílaba que começa depois
+	next := int64(math.MaxInt64) // start of the next syllable that starts later
 	for i := len(lyrics) - 1; i >= 0; i-- {
 		s := &lyrics[i]
 		if i+1 < len(lyrics) && lyrics[i+1].StartMS > s.StartMS {

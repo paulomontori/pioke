@@ -8,23 +8,24 @@ import (
 	"pioke/pkg/model"
 )
 
-// RenderSong sintetiza a timeline completa de uma música em um único buffer PCM estéreo 16-bit,
-// combinando a melodia (Melody) e o acompanhamento (Tracks). Cada linha é sintetizada
-// separadamente, para manter a fase contínua entre notas vizinhas da mesma linha, e depois somada.
+// RenderSong synthesizes a song's full timeline into a single 16-bit stereo PCM buffer, combining
+// the melody (Melody) and the accompaniment (Tracks). Each line is synthesized separately, to keep
+// the phase continuous between neighboring notes of the same line, and then added.
 func RenderSong(s *model.Karaoke) []byte { return renderSong(s, addSequence, 1) }
 
 func renderSong(s *model.Karaoke, render sequenceRenderer, guideGain float64) []byte {
 	return mix(render, BuildSegments(s), guideGain, buildAccompanimentTracks(s), accompanimentGain, 0)
 }
 
-// RenderBackingWithTimbre sintetiza a música sem a melodia guia, para quem canta com caixa de som e
-// grava: o microfone captaria o guia e ele contaria como canto. Toca as vozes de acompanhamento ou,
-// se a música não tiver nenhuma, os acordes. O áudio tem sempre a duração da música.
+// RenderBackingWithTimbre synthesizes the song without the guide melody, for those who sing with
+// speakers and record: the microphone would pick up the guide and it would count as singing. It
+// plays the accompaniment voices or, if the song has none, the chords. The audio always lasts as
+// long as the song.
 func RenderBackingWithTimbre(s *model.Karaoke, timbre Timbre) []byte {
 	return StreamSong(s, timbre, 0).Bytes()
 }
 
-// renderLight gera a música com um dos timbres que não usam amostras.
+// renderLight generates the song with one of the timbres that do not use samples.
 func renderLight(s *model.Karaoke, timbre Timbre, guideGain float64) []byte {
 	render := sequenceRenderer(addSequence)
 	if timbre == TimbreKarplus {
@@ -40,14 +41,14 @@ func renderLight(s *model.Karaoke, timbre Timbre, guideGain float64) []byte {
 	return mix(render, nil, 0, accompaniment, backingGain, s.DurationMS)
 }
 
-// line monta uma linha de segmentos a partir de sons em ordem de início, com silêncio nos intervalos.
+// line builds a line of segments from sounds ordered by start, with silence in the gaps.
 type line struct {
 	segs  []Segment
 	endMS int64
 }
 
-// add acrescenta um som. Se ele começa antes de o anterior acabar, toca só o que sobra, para não atrasar
-// os seguintes.
+// add appends a sound. If it starts before the previous one ends, only what is left of it is
+// played, so as not to delay the following ones.
 func (l *line) add(start, end int64, freqs []float64) {
 	if start > l.endMS {
 		l.segs = append(l.segs, Segment{DurationMS: start - l.endMS})
@@ -59,7 +60,7 @@ func (l *line) add(start, end int64, freqs []float64) {
 	}
 }
 
-// chordSegments produz uma linha só com os acordes.
+// chordSegments produces a line with only the chords.
 func chordSegments(chords []model.Chord) []Segment {
 	var l line
 	for _, c := range chords {
@@ -68,8 +69,8 @@ func chordSegments(chords []model.Chord) []Segment {
 	return l.segs
 }
 
-// BuildSegments converte a melodia guia em uma linha de segmentos. Os acordes que tocam junto com a guia
-// (ver model.Chord.Sounds) entram na mesma linha, nos trechos em que não há melodia.
+// BuildSegments converts the guide melody into a line of segments. The chords that play along with
+// the guide (see model.Chord.Sounds) go in the same line, in the parts without a melody.
 func BuildSegments(s *model.Karaoke) []Segment {
 	var l line
 	chords := s.Chords
@@ -89,11 +90,12 @@ func BuildSegments(s *model.Karaoke) []Segment {
 	return l.segs
 }
 
-// buildAccompanimentTracks converte o acompanhamento, menos a percussão, em linhas de segmentos.
+// buildAccompanimentTracks converts the accompaniment, except the percussion, into lines of
+// segments.
 //
-// Uma linha só comporta uma nota por vez, e várias notas podem soar juntas. Por isso cada nota vai para a
-// primeira linha que já estiver livre no instante em que ela começa, abrindo outra quando todas estão
-// ocupadas.
+// A line only holds one note at a time, and several notes can sound together. So each note goes to
+// the first line that is already free at the moment it starts, opening another when all of them are
+// busy.
 func buildAccompanimentTracks(s *model.Karaoke) [][]Segment {
 	var notes []model.Note
 	for _, t := range s.Tracks {

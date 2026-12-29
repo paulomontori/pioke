@@ -11,14 +11,15 @@ import (
 const (
 	peakWindows    = 5
 	peakWindowMS   = 900
-	peakWarmUpMS   = 300 // antes de cada trecho, para pegar também o que já vinha soando
+	peakWarmUpMS   = 300 // before each part, to also catch what was already sounding
 	peakBinMS      = 100
-	peakSustainMS  = 800 // quanto uma nota longa ainda pesa: a maioria dos instrumentos decai
+	peakSustainMS  = 800 // how long a long note still counts: most instruments decay
 	peakSustaining = 0.5
 )
 
-// estimatePeak prevê o pico da música sem gerá-la inteira: gera só os trechos em que mais notas fortes
-// coincidem. O volume da música depende do pico, e sem ele não daria para começar a tocar antes do fim.
+// estimatePeak predicts the peak of the song without generating all of it: it only generates the
+// parts where the most loud notes coincide. The volume of the song depends on the peak, and without
+// it playback could not start before the end.
 func (p *realPlan) estimatePeak() (float64, error) {
 	peak := 0.0
 	for _, at := range p.loudestWindows() {
@@ -37,7 +38,7 @@ func (p *realPlan) estimatePeak() (float64, error) {
 	return peak, nil
 }
 
-// loudestWindows retorna o início dos trechos com mais som, do mais cheio para o menos.
+// loudestWindows returns the start of the parts with the most sound, from the fullest to the least.
 func (p *realPlan) loudestWindows() []int64 {
 	bins := make([]float64, p.endMS/peakBinMS+1)
 	levels := make([]trackLevel, len(p.mixers))
@@ -81,7 +82,7 @@ func (p *realPlan) loudestWindows() []int64 {
 	return windows
 }
 
-// trackLevel acompanha volume e expressão de uma faixa ao longo da música.
+// trackLevel follows a track's volume and expression over the song.
 type trackLevel struct {
 	controls           []model.Control
 	started            bool
@@ -104,7 +105,8 @@ func (l *trackLevel) at(ms int64) float64 {
 	return float64(l.volume) / defaultTrackVolume * float64(l.expression) / 127
 }
 
-// window recorta um trecho da música, com os controles já no estado em que estariam nele.
+// window cuts out a part of the song, with the controls already in the state they would be in
+// there.
 func (p *realPlan) window(from, to int64) *realPlan {
 	w := *p
 	w.endMS = to - from

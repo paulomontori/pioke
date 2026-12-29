@@ -9,20 +9,20 @@ import (
 )
 
 const (
-	waveStepMS = 16  // de quanto em quanto a curva é calculada
-	waveGapMS  = 350 // uma pausa maior que isso separa duas ondas
-	waveBendMS = 90  // até quanto antes e depois da troca de nota a curva sobe ou desce
-	waveThick  = 15  // no meio da nota, em pixels
-	waveThin   = 3   // entre as notas
+	waveStepMS = 16  // how often the curve is computed
+	waveGapMS  = 350 // a rest longer than this separates two waves
+	waveBendMS = 90  // up to how long before and after a note change the curve rises or falls
+	waveThick  = 15  // in the middle of the note, in pixels
+	waveThin   = 3   // between the notes
 )
 
-// wave é uma onda: notas seguidas de uma voz, sem pausa longa entre elas.
+// wave is a wave: consecutive notes of a voice, without a long rest between them.
 type wave struct {
 	lane  *noteLane
 	notes []int
 }
 
-// waves separa as notas de cada voz nas ondas que aparecem entre from e to.
+// waves splits the notes of each voice into the waves that appear between from and to.
 func (l *noteLane) waves(from, to int64) []wave {
 	var out []wave
 	for _, voice := range l.voices {
@@ -45,8 +45,8 @@ func (w wave) span() (from, to int64) {
 	return w.lane.notes[w.notes[0]].StartMS, w.lane.notes[w.notes[len(w.notes)-1]].EndMS()
 }
 
-// at retorna a altura e a espessura da onda em ms. No meio de cada nota a altura é a dela; perto da troca, a
-// curva passa de uma para a outra.
+// at returns the pitch and thickness of the wave at ms. In the middle of each note the pitch is the
+// note's own; near a change, the curve goes from one to the other.
 func (w wave) at(ms int64) (midi, thick float64) {
 	i := 0
 	for i+1 < len(w.notes) && ms >= w.border(i) {
@@ -73,7 +73,7 @@ func (w wave) at(ms int64) (midi, thick float64) {
 	return midi, waveThin + (waveThick-waveThin)*math.Sqrt(math.Sin(math.Pi*inside))
 }
 
-// border é o instante em que a onda passa da nota i para a seguinte.
+// border is the moment when the wave goes from note i to the next.
 func (w wave) border(i int) int64 {
 	return (w.lane.notes[w.notes[i]].EndMS() + w.lane.notes[w.notes[i+1]].StartMS) / 2
 }
@@ -83,7 +83,7 @@ func (l *noteLane) drawWaves(screen *ebiten.Image, posMS int64) {
 	for _, w := range l.waves(first, last) {
 		from, to := w.span()
 		from, to = max(from, first), min(to, last)
-		current := from // até onde vai a nota de agora
+		current := from // how far the current note goes
 		for _, i := range w.notes {
 			if n := l.notes[i]; n.StartMS <= posMS && posMS < n.EndMS() {
 				current = min(n.EndMS(), to)
@@ -96,7 +96,7 @@ func (l *noteLane) drawWaves(screen *ebiten.Image, posMS int64) {
 	}
 }
 
-// fill pinta o trecho de from a to, com a espessura multiplicada por scale.
+// fill paints the stretch between from and to, with the thickness multiplied by scale.
 func (w wave) fill(screen *ebiten.Image, posMS, from, to int64, scale float64, col color.Color) {
 	if from >= to {
 		return
@@ -114,7 +114,7 @@ func (w wave) fill(screen *ebiten.Image, posMS, from, to int64, scale float64, c
 		below = append(below, [2]float32{x, y + half})
 	}
 	add(from)
-	for ms := (from/waveStepMS + 1) * waveStepMS; ms < to; ms += waveStepMS { // múltiplos: a curva não treme ao andar
+	for ms := (from/waveStepMS + 1) * waveStepMS; ms < to; ms += waveStepMS { // multiples: the curve does not shake as it moves
 		add(ms)
 	}
 	add(to)

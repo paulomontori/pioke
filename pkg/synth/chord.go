@@ -6,33 +6,33 @@ import (
 	"strings"
 )
 
-// NoteToFrequency converte nota MIDI (ex: 60 = C4, 69 = A4) em frequência Hz
+// NoteToFrequency converts a MIDI note (e.g. 60 = C4, 69 = A4) to a frequency in Hz
 func NoteToFrequency(midiNote int) float64 {
 	return 440.0 * math.Pow(2.0, float64(midiNote-69)/12.0)
 }
 
-// FrequencyToNote retorna o número MIDI da nota mais próxima de freq.
+// FrequencyToNote returns the MIDI number of the note closest to freq.
 func FrequencyToNote(freq float64) int {
 	return int(math.Round(69 + 12*math.Log2(freq/440)))
 }
 
 var noteNames = []string{"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"}
 
-// NoteName retorna o nome de uma nota MIDI com oitava (ex: 61 = "C#4"), no formato aceito por
-// NoteNameToFrequency.
+// NoteName returns the name of a MIDI note with its octave (e.g. 61 = "C#4"), in the format
+// accepted by NoteNameToFrequency.
 func NoteName(midi int) string {
 	octave := int(math.Floor(float64(midi)/12)) - 1
 	return noteNames[((midi%12)+12)%12] + strconv.Itoa(octave)
 }
 
-// AccompanimentNotes distribui uma cifra para acompanhar uma melodia: uma nota de baixo e o acorde
-// na região média, abaixo de onde se costuma cantar.
+// AccompanimentNotes spreads a chord to accompany a melody: a bass note and the chord in the middle
+// range, below where people usually sing.
 func AccompanimentNotes(chord string) (bass int, upper []int, ok bool) {
 	freqs := GetChordFrequencies(chord)
 	if len(freqs) == 0 {
 		return 0, nil, false
 	}
-	const lowestBass, lowestUpper = 40, 52 // E2 e E3, a região do violão
+	const lowestBass, lowestUpper = 40, 52 // E2 and E3, the range of the guitar
 	seen := map[int]bool{}
 	for i, f := range freqs {
 		class := FrequencyToNote(f) % 12
@@ -47,18 +47,18 @@ func AccompanimentNotes(chord string) (bass int, upper []int, ok bool) {
 	return bass, upper, true
 }
 
-// letterNotes mapeia a letra da nota, sem acidente, para seu número MIDI na oitava 4 (C4 = 60)
+// letterNotes maps the note letter, without accidentals, to its MIDI number in octave 4 (C4 = 60)
 var letterNotes = map[byte]int{'C': 60, 'D': 62, 'E': 64, 'F': 65, 'G': 67, 'A': 69, 'B': 71}
 
-// GetChordFrequencies recebe uma cifra (ex: "C", "Am", "G7", "E5+", "C7M", "D7/F#") e retorna as
-// frequências Hz das notas, ou nil se a tônica não for reconhecida.
+// GetChordFrequencies takes a chord symbol (e.g. "C", "Am", "G7", "E5+", "C7M", "D7/F#") and
+// returns the frequencies of its notes in Hz, or nil if the root is not recognized.
 func GetChordFrequencies(chord string) []float64 {
 	chord = strings.TrimSpace(chord)
 	if chord == "" {
 		return nil
 	}
 
-	// Acordes pré-mapeados para o tom de Dó Maior (C) com notas e oitavas específicas
+	// Predefined chords for the key of C major, with specific notes and octaves
 	switch chord {
 	case "C":
 		// C4 (261.63 Hz), E4 (329.63 Hz), G4 (392.00 Hz)
@@ -79,8 +79,8 @@ func GetChordFrequencies(chord string) []float64 {
 		return nil
 	}
 
-	// Baixo invertido ("D7/F#"): só quando o que vem depois da barra é uma nota. Em "C6/9" a barra
-	// separa extensões e faz parte da qualidade do acorde.
+	// Inverted bass ("D7/F#"): only when what comes after the slash is a note. In "C6/9" the slash
+	// separates extensions and is part of the chord quality.
 	bass, hasBass := 0, false
 	if i := strings.LastIndexByte(quality, '/'); i >= 0 {
 		if b, rest, ok := splitNoteName(quality[i+1:]); ok && rest == "" {
@@ -91,7 +91,7 @@ func GetChordFrequencies(chord string) []float64 {
 
 	intervals, ok := chordIntervals(quality)
 	if !ok {
-		// Qualidade desconhecida: melhor uma tríade simples que silêncio.
+		// Unknown quality: a plain triad is better than silence.
 		intervals = []int{0, 4, 7}
 		if isMinorQuality(quality) {
 			intervals = []int{0, 3, 7}
@@ -111,9 +111,9 @@ func GetChordFrequencies(chord string) []float64 {
 	return freqs
 }
 
-// splitNoteName separa o nome de nota no início de s (ex: "F#" em "F#m7") do restante, e retorna
-// seu número MIDI na oitava 4. Aceita qualquer acidente, inclusive os que caem em tecla branca
-// ("Cb", "E#") e os dobrados ("F##", "Bbb").
+// splitNoteName separates the note name at the start of s (e.g. "F#" in "F#m7") from the rest, and
+// returns its MIDI number in octave 4. It accepts any accidental, including those that fall on a
+// white key ("Cb", "E#") and double ones ("F##", "Bbb").
 func splitNoteName(s string) (midi int, rest string, ok bool) {
 	if s == "" {
 		return 0, "", false
@@ -137,14 +137,14 @@ func splitNoteName(s string) (midi int, rest string, ok bool) {
 	return midi, "", true
 }
 
-// isMinorQuality distingue "m", "min" e "-" de "maj" e "M".
+// isMinorQuality tells "m", "min" and "-" from "maj" and "M".
 func isMinorQuality(q string) bool {
 	return strings.HasPrefix(q, "-") || strings.HasPrefix(q, "m") && !strings.HasPrefix(q, "maj")
 }
 
-// chordTokens são os símbolos aceitos depois da tônica e da marca de menor. A busca segue a ordem
-// da lista, então símbolos mais longos vêm antes dos que são prefixo deles. Inclui a notação
-// brasileira de cifras ("7M", "5+", "4").
+// chordTokens are the symbols accepted after the root and the minor mark. The search follows the
+// order of the list, so longer symbols come before those that are a prefix of them. It includes the
+// Brazilian chord notation ("7M", "5+", "4").
 var chordTokens = []struct {
 	symbol string
 	apply  func(c *chordShape)
@@ -197,27 +197,27 @@ var chordTokens = []struct {
 	{" ", func(c *chordShape) {}},
 }
 
-// chordShape acumula os intervalos de um acorde, em semitons a partir da tônica.
+// chordShape accumulates the intervals of a chord, in semitones from the root.
 type chordShape struct {
-	third, fifth, seventh int // seventh == 0: sem sétima
+	third, fifth, seventh int // seventh == 0: no seventh
 	sixth                 bool
 	extensions            []int
 }
 
 func (c *chordShape) add(intervals ...int) { c.extensions = append(c.extensions, intervals...) }
 
-// impliedSeventh acrescenta a sétima menor que "C9", "C11" e "C13" subentendem, exceto quando já
-// há uma sétima ou sexta ("C7M(9)", "C6/9").
+// impliedSeventh adds the minor seventh implied by "C9", "C11" and "C13", except when there is
+// already a seventh or sixth ("C7M(9)", "C6/9").
 func (c *chordShape) impliedSeventh() {
 	if c.seventh == 0 && !c.sixth {
 		c.seventh = 10
 	}
 }
 
-// chordIntervals converte a qualidade de uma cifra (o que vem depois da tônica, ex: "m7b5") em
-// intervalos. ok é false se houver algum símbolo não reconhecido.
+// chordIntervals converts a chord quality (what comes after the root, e.g. "m7b5") into intervals.
+// ok is false if there is any unrecognized symbol.
 func chordIntervals(quality string) (intervals []int, ok bool) {
-	if quality == "5" { // power chord: sem terça
+	if quality == "5" { // power chord: no third
 		return []int{0, 7}, true
 	}
 
@@ -254,8 +254,8 @@ scan:
 	return append(intervals, c.extensions...), true
 }
 
-// NoteNameToFrequency converte um nome de nota com oitava (ex: "G4", "C#5", "Bb3") em frequência Hz,
-// usando a notação científica onde C4 é o Dó central (nota MIDI 60).
+// NoteNameToFrequency converts a note name with its octave (e.g. "G4", "C#5", "Bb3") to a frequency
+// in Hz, using scientific notation, in which C4 is middle C (MIDI note 60).
 func NoteNameToFrequency(note string) (float64, bool) {
 	midi, rest, ok := splitNoteName(strings.TrimSpace(note))
 	if !ok {

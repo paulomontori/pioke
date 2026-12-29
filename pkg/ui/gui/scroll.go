@@ -8,14 +8,14 @@ import (
 )
 
 const (
-	// Barra de rolagem, na margem direita da lista, com um botão em cada ponta.
+	// Scroll bar, on the right edge of the list, with a button at each end.
 	scrollX = listRight + 12
 	scrollW = 32
 
-	wheelRows = 3 // linhas por passo da roda do mouse
+	wheelRows = 3 // rows per mouse wheel step
 )
 
-// Regiões da barra de rolagem.
+// Regions of the scroll bar.
 type scrollPart int
 
 const (
@@ -27,7 +27,8 @@ const (
 
 func listBottom() int { return selectListStartY + visibleRows*rowHeight }
 
-// scrollPartAt retorna a parte da barra em (x, y); a barra só existe se a lista não cabe na tela.
+// scrollPartAt returns the part of the bar at (x, y); the bar only exists if the list does not fit
+// on screen.
 func (s *SelectScreen) scrollPartAt(x, y int) scrollPart {
 	if len(s.items) <= visibleRows || x < scrollX || x >= scrollX+scrollW || y < selectListStartY || y >= listBottom() {
 		return scrollNone
@@ -42,15 +43,15 @@ func (s *SelectScreen) scrollPartAt(x, y int) scrollPart {
 	}
 }
 
-// thumb retorna o topo e a altura do marcador da barra.
+// thumb returns the top and height of the bar's thumb.
 func (s *SelectScreen) thumb() (y, h float64) {
 	top, track := float64(selectListStartY+scrollW), float64(listBottom()-selectListStartY-2*scrollW)
 	h = max(track*float64(visibleRows)/float64(len(s.items)), 24)
 	return top + (track-h)*float64(s.scrollOffset)/float64(len(s.items)-visibleRows), h
 }
 
-// scrollTo rola a lista para a primeira linha visível ser offset, sem passar das pontas, e mantém a seleção
-// à vista.
+// scrollTo scrolls the list so that the first visible row is offset, without going past the ends,
+// and keeps the selection in view.
 func (s *SelectScreen) scrollTo(offset int) {
 	s.scrollOffset = min(max(offset, 0), max(len(s.items)-visibleRows, 0))
 	if len(s.items) > 0 {
@@ -59,7 +60,7 @@ func (s *SelectScreen) scrollTo(offset int) {
 	}
 }
 
-// dragTo rola a lista para o centro do marcador acompanhar o mouse em y.
+// dragTo scrolls the list so that the center of the thumb follows the mouse at y.
 func (s *SelectScreen) dragTo(y int) {
 	_, h := s.thumb()
 	top, track := float64(selectListStartY+scrollW), float64(listBottom()-selectListStartY-2*scrollW)
@@ -67,7 +68,7 @@ func (s *SelectScreen) dragTo(y int) {
 	s.scrollTo(int(at*float64(len(s.items)-visibleRows) + 0.5))
 }
 
-// glide desloca a seleção parando nas pontas, sem dar a volta como MoveSelection.
+// glide moves the selection and stops at the ends, without wrapping around like MoveSelection.
 func (s *SelectScreen) glide(delta int) {
 	if len(s.items) == 0 {
 		return
@@ -76,10 +77,11 @@ func (s *SelectScreen) glide(delta int) {
 	s.ensureSelectedVisible()
 }
 
-// heldSteps retorna quantas músicas andar neste quadro com um botão segurado há ticks quadros: nada na
-// primeira fração de segundo, para um toque valer uma música só, e depois cada vez mais rápido.
+// heldSteps returns how many songs to move in this frame with a button held for ticks frames: none
+// in the first fraction of a second, so that a tap counts as a single song, and then faster and
+// faster.
 func heldSteps(ticks int) int {
-	const delay = 24 // 0,4s
+	const delay = 24 // 0.4s
 	total := func(ticks int) int {
 		t := float64(max(ticks-delay, 0)) / ebiten.DefaultTPS
 		return int(6*t + 8*t*t)
@@ -87,9 +89,9 @@ func heldSteps(ticks int) int {
 	return total(ticks) - total(ticks-1)
 }
 
-// updateHeld continua o movimento enquanto a seta do teclado ou um botão da barra está segurado. O primeiro
-// passo é o do toque (ver Navigate e pressScroll); dali em diante para na ponta, e só um toque novo dá a
-// volta na lista.
+// updateHeld continues the movement while the keyboard arrow or a button of the bar is held. The
+// first step is the tap's (see Navigate and pressScroll); from there on it stops at the end, and
+// only a new tap wraps around the list.
 func (s *SelectScreen) updateHeld() {
 	if s.focused == topNone && !s.enteredList {
 		s.glide(heldSteps(inpututil.KeyPressDuration(ebiten.KeyDown)))
@@ -114,7 +116,7 @@ func (s *SelectScreen) updateHeld() {
 	}
 }
 
-// pressScroll começa um clique na barra e informa se (x, y) está nela.
+// pressScroll starts a click on the bar and tells whether (x, y) is on it.
 func (s *SelectScreen) pressScroll(x, y int) bool {
 	s.pressed = s.scrollPartAt(x, y)
 	switch s.pressed {
@@ -131,12 +133,13 @@ func (s *SelectScreen) pressScroll(x, y int) bool {
 	return true
 }
 
-// wheel rola a lista com a roda do mouse, que está em (x, y). A música sob o mouse passa a ser a selecionada.
+// wheel scrolls the list with the mouse wheel; the mouse is at (x, y). The song under the mouse
+// becomes the selected one.
 func (s *SelectScreen) wheel(dy float64, x, y int) {
 	if dy == 0 {
 		return
 	}
-	s.wheelRest -= dy * wheelRows // touchpads mandam frações
+	s.wheelRest -= dy * wheelRows // touchpads send fractions
 	rows := int(s.wheelRest)
 	s.wheelRest -= float64(rows)
 	if rows == 0 {

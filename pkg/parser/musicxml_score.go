@@ -12,36 +12,36 @@ import (
 	"pioke/pkg/synth"
 )
 
-// defaultTempo vale até a primeira marca de andamento. É o padrão dos programas de partitura.
+// defaultTempo applies until the first tempo mark. It is the default of notation programs.
 const defaultTempo = 120.0
 
-// scoreNote é uma nota com altura, posicionada em semínimas a partir do início do compasso.
+// scoreNote is a pitched note, positioned in quarter notes from the start of the measure.
 type scoreNote struct {
 	start, dur float64
 	midi       int
-	name       string // ex: "Bb3", já na altura em que soa
-	voice      string // identifica a voz na partitura inteira
+	name       string // e.g. "Bb3", already at the pitch it sounds
+	voice      string // identifies the voice in the whole score
 	part       string
 	lyrics     []mxLyric
 	tieStop    bool
 
-	program, velocity, drum int // ver model.Note e model.Track
+	program, velocity, drum int // see model.Note and model.Track
 	ornaments               ornaments
 }
 
-// scoreMeasure junta o conteúdo de um compasso em todas as partes.
+// scoreMeasure joins the content of a measure in every part.
 type scoreMeasure struct {
 	notes     []scoreNote
-	length    float64 // em semínimas
+	length    float64 // in quarter notes
 	tempos    []tempoMark
 	harmonies []harmonyMark
 	marks     jumpMarks
 
-	startTempo float64 // andamento em vigor no início do compasso
-	startChord string  // cifra em vigor no início do compasso
-	beat       float64 // duração de um tempo, em semínimas
-	fullLength float64 // duração segundo a fórmula de compasso; 0 se desconhecida
-	fifths     int     // armadura em vigor
+	startTempo float64 // tempo in force at the start of the measure
+	startChord string  // chord in force at the start of the measure
+	beat       float64 // duration of a beat, in quarter notes
+	fullLength float64 // duration according to the time signature; 0 if unknown
+	fifths     int     // key signature in force
 }
 
 type tempoMark struct{ at, bpm float64 }
@@ -51,8 +51,8 @@ type harmonyMark struct {
 	chord string
 }
 
-// offsetMS converte uma posição do compasso em ms desde o início dele, seguindo as mudanças de
-// andamento no caminho.
+// offsetMS converts a position in the measure to ms from its start, following the tempo changes
+// along the way.
 func (m *scoreMeasure) offsetMS(at float64) float64 {
 	ms, pos, bpm := 0.0, 0.0, m.startTempo
 	for _, t := range m.tempos {
@@ -76,7 +76,7 @@ func (m *scoreMeasure) chordAt(at float64) string {
 	return chord
 }
 
-// translateScore preenche k a partir da partitura.
+// translateScore fills in k from the score.
 func translateScore(k *model.Karaoke, doc mxScorePartwise) {
 	measures := readMeasures(k, doc)
 
@@ -94,7 +94,7 @@ func translateScore(k *model.Karaoke, doc mxScorePartwise) {
 		addChordAccompaniment(measures)
 	}
 
-	b := karaokeBuilder{k: k, melody: melody, lastNote: -1, lastText: -1, tied: map[tieKey]noteRef{}, tracks: map[partTrack]int{}, partNames: map[string]string{"cifras": "Cifras"}}
+	b := karaokeBuilder{k: k, melody: melody, lastNote: -1, lastText: -1, tied: map[tieKey]noteRef{}, tracks: map[partTrack]int{}, partNames: map[string]string{"chords": "Chords"}}
 	for _, p := range doc.PartList.ScoreParts {
 		b.partNames[p.ID] = collapseWhitespace(p.PartName)
 	}
@@ -106,25 +106,25 @@ func translateScore(k *model.Karaoke, doc mxScorePartwise) {
 	b.finish()
 }
 
-// readMeasures lê todas as partes, na ordem do documento.
+// readMeasures reads every part, in document order.
 func readMeasures(k *model.Karaoke, doc mxScorePartwise) []*scoreMeasure {
 	var measures []*scoreMeasure
 	dynamics := map[string]*partDynamics{}
-	fifths := map[int]int{} // mudanças de armadura, por compasso
+	fifths := map[int]int{} // key signature changes, by measure
 	for _, part := range doc.Parts {
 		sounds := newPartSounds(doc.PartList, part.ID)
 		dyn := &partDynamics{}
 		dynamics[part.ID] = dyn
 		divisions := 1.0
 		transpose := 0
-		var ending []int // casa de repetição aberta
+		var ending []int // open repeat ending
 		for mi, src := range part.Measures {
 			if mi == len(measures) {
 				measures = append(measures, &scoreMeasure{})
 			}
 			m := measures[mi]
 			pos, lastStart := 0.0, 0.0
-			var grace []scoreNote // apojaturas à espera da nota principal
+			var grace []scoreNote // grace notes waiting for the main note
 			endingCloses := false
 			for _, item := range src.Items {
 				switch {
@@ -177,7 +177,7 @@ func readMeasures(k *model.Karaoke, doc mxScorePartwise) []*scoreMeasure {
 					}
 				case item.Note != nil:
 					n := item.Note
-					if n.Grace != nil { // não ocupa tempo no compasso: toca junto da nota seguinte
+					if n.Grace != nil { // takes no time in the measure: it plays along with the next note
 						if note, ok := newScoreNote(n, transpose); ok {
 							note.velocity = 0
 							grace = append(grace, note)
@@ -218,7 +218,7 @@ func readMeasures(k *model.Karaoke, doc mxScorePartwise) []*scoreMeasure {
 		}
 	}
 
-	starts := make([]float64, len(measures)) // início de cada compasso, em semínimas
+	starts := make([]float64, len(measures)) // start of each measure, in quarter notes
 	for i := 1; i < len(measures); i++ {
 		starts[i] = starts[i-1] + measures[i-1].length
 	}
@@ -257,8 +257,8 @@ func readMeasures(k *model.Karaoke, doc mxScorePartwise) []*scoreMeasure {
 	return measures
 }
 
-// newScoreNote converte uma nota com altura. velocity guarda, por enquanto, só o acréscimo dos
-// acentos; readMeasures soma a dinâmica do trecho depois.
+// newScoreNote converts a pitched note. velocity holds, for now, only what the accents add;
+// readMeasures adds the dynamics of the part later.
 func newScoreNote(n *mxNote, transpose int) (scoreNote, bool) {
 	orn, accent := readOrnaments(n)
 	if n.Pitch == nil {
@@ -298,13 +298,13 @@ func (m *scoreMeasure) applyDirection(d *mxDirection, at float64) {
 		}
 		m.marks.segno = m.marks.segno || t.Segno != nil
 	}
-	if d.Sound != nil { // depois do metrônomo: quando os dois existem, vale o <sound>
+	if d.Sound != nil { // after the metronome: when both exist, the <sound> is used
 		m.applySound(d.Sound, at)
 	}
 }
 
-// setTempo registra um andamento, substituindo outro no mesmo ponto (a mesma marca costuma aparecer
-// em várias partes).
+// setTempo registers a tempo, replacing another at the same point (the same mark often appears in
+// several parts).
 func (m *scoreMeasure) setTempo(at, bpm float64) {
 	for i := range m.tempos {
 		if math.Abs(m.tempos[i].at-at) < 1e-6 {
@@ -315,7 +315,7 @@ func (m *scoreMeasure) setTempo(at, bpm float64) {
 	m.tempos = append(m.tempos, tempoMark{at, bpm})
 }
 
-// quartersPerMinute converte uma marca como "♩. = 60" em semínimas por minuto.
+// quartersPerMinute converts a mark like "♩. = 60" to quarter notes per minute.
 func (t mxMetronome) quartersPerMinute() float64 {
 	unit, ok := map[string]float64{"whole": 4, "half": 2, "quarter": 1, "eighth": 0.5, "16th": 0.25}[t.BeatUnit]
 	perMinute, err := strconv.ParseFloat(strings.Trim(t.PerMinute, " ca.~"), 64)
@@ -330,8 +330,8 @@ func (t mxMetronome) quartersPerMinute() float64 {
 	return unit * perMinute
 }
 
-// beatOf retorna a duração de um tempo e a do compasso, em semínimas. Compassos compostos (6/8,
-// 9/8, 12/8) têm tempos de três colcheias.
+// beatOf returns the duration of a beat and of the measure, in quarter notes. Compound meters (6/8,
+// 9/8, 12/8) have beats of three eighth notes.
 func beatOf(t *mxTimeSig) (beat, full float64) {
 	beats := 0
 	for _, f := range strings.Split(t.Beats, "+") {
@@ -353,8 +353,8 @@ func beatOf(t *mxTimeSig) (beat, full float64) {
 	return beat, full
 }
 
-// melodyVoice escolhe a voz cantada: a que tem mais sílabas de letra. Numa partitura sem letra, é a
-// primeira voz da parte com nome sugestivo (ver selectMelodyPart).
+// melodyVoice picks the sung voice: the one with the most lyric syllables. In a score without
+// lyrics, it is the first voice of the part with a suggestive name (see selectMelodyPart).
 func melodyVoice(doc mxScorePartwise, measures []*scoreMeasure) string {
 	lyrics := map[string]int{}
 	best, first := "", ""
@@ -382,11 +382,11 @@ func melodyVoice(doc mxScorePartwise, measures []*scoreMeasure) string {
 	return first
 }
 
-// addChordAccompaniment cria um acompanhamento a partir das cifras, para partituras que só têm
-// melodia: baixo no tempo forte e acorde nos demais. Sem ele a música fica irreconhecível.
+// addChordAccompaniment creates an accompaniment from the chords, for scores that only have a
+// melody: bass on the strong beat and chord on the others. Without it the song is unrecognizable.
 func addChordAccompaniment(measures []*scoreMeasure) {
 	for _, m := range measures {
-		// Compasso incompleto (anacruse): a melodia entra sozinha.
+		// Incomplete measure (pickup): the melody comes in alone.
 		if m.beat <= 0 || m.length < m.fullLength-1e-6 {
 			continue
 		}
@@ -413,27 +413,27 @@ func addChordAccompaniment(measures []*scoreMeasure) {
 				if midi == bass && i == 0 && notes[0] == bass {
 					program = programBass
 				}
-				m.notes = append(m.notes, scoreNote{start: at, dur: min(m.beat, m.length-at), midi: midi, name: synth.NoteName(midi), voice: "cifras", part: "cifras", program: program, velocity: defaultVelocity})
+				m.notes = append(m.notes, scoreNote{start: at, dur: min(m.beat, m.length-at), midi: midi, name: synth.NoteName(midi), voice: "chords", part: "chords", program: program, velocity: defaultVelocity})
 			}
 		}
 	}
 }
 
-// karaokeBuilder monta a música compasso a compasso, na ordem de execução.
+// karaokeBuilder builds the song measure by measure, in playing order.
 type karaokeBuilder struct {
 	k         *model.Karaoke
-	melody    string // a voz cantada
+	melody    string // the sung voice
 	partNames map[string]string
 	nowMS     float64
 
-	lastNote int // índice em k.Melody, ou -1
-	lastText int // índice em k.Lyrics, ou -1
+	lastNote int // index in k.Melody, or -1
+	lastText int // index in k.Lyrics, or -1
 	chord    model.Chord
-	tracks   map[partTrack]int // índice em k.Tracks
+	tracks   map[partTrack]int // index in k.Tracks
 	tied     map[tieKey]noteRef
 }
 
-// partTrack identifica uma faixa: cada parte vira uma por instrumento.
+// partTrack identifies a track: each part becomes one per instrument.
 type partTrack struct {
 	part    string
 	program int
@@ -445,15 +445,14 @@ type tieKey struct {
 	midi  int
 }
 
-// noteRef aponta para uma nota do acompanhamento por índices, que continuam válidos quando os slices
-// crescem.
+// noteRef points to an accompaniment note by indexes, which stay valid when the slices grow.
 type noteRef struct{ track, note int }
 
-// add acrescenta um compasso; visit é quantas vezes ele já tocou, contando esta.
+// add appends a measure; visit is how many times it has played, counting this one.
 func (b *karaokeBuilder) add(m *scoreMeasure, visit int) {
 	startMS := b.nowMS
 	b.nowMS += m.offsetMS(m.length)
-	// Os tempos são arredondados sempre a partir da posição absoluta, para o erro não acumular.
+	// The times are always rounded from the absolute position, so that the error does not build up.
 	abs := func(at float64) int64 { return int64(math.Round(startMS + m.offsetMS(at))) }
 
 	b.setTempo(abs(0), m.startTempo)
@@ -467,7 +466,7 @@ func (b *karaokeBuilder) add(m *scoreMeasure, visit int) {
 	if len(m.notes) == 0 {
 		return
 	}
-	b.k.DurationMS = int64(math.Round(b.nowMS)) // compassos vazios no fim não contam
+	b.k.DurationMS = int64(math.Round(b.nowMS)) // empty measures at the end do not count
 
 	notes := slices.Clone(m.notes)
 	slices.SortStableFunc(notes, func(x, y scoreNote) int {
@@ -477,8 +476,8 @@ func (b *karaokeBuilder) add(m *scoreMeasure, visit int) {
 	for _, n := range notes {
 		start, end := abs(n.start), abs(n.start+n.dur)
 		if n.drum == 0 && n.voice == b.melody && n.start > melodyStart+1e-6 {
-			// Se a melodia traz um acorde, a nota mais aguda é a cantada (a ordenação a põe antes);
-			// as outras acompanham.
+			// If the melody brings a chord, the highest note is the sung one (the sorting puts it
+			// first); the others accompany.
 			melodyStart = n.start
 			b.addMelody(n, start, end, visit)
 			continue
@@ -499,7 +498,7 @@ func (b *karaokeBuilder) setTempo(ms int64, bpm float64) {
 	}
 }
 
-// setChord troca a cifra em vigor; vazia, encerra a anterior.
+// setChord changes the chord in force; empty ends the previous one.
 func (b *karaokeBuilder) setChord(ms int64, name string) {
 	if name == b.chord.Name {
 		return
@@ -513,7 +512,7 @@ func (b *karaokeBuilder) setChord(ms int64, name string) {
 func (b *karaokeBuilder) finish() {
 	b.setChord(int64(math.Round(b.nowMS)), "")
 	tidy(b.k)
-	// As cifras de compassos vazios no fim não contam.
+	// The chords of empty measures at the end do not count.
 	b.k.Chords = slices.DeleteFunc(b.k.Chords, func(c model.Chord) bool { return c.StartMS >= b.k.DurationMS })
 	if n := len(b.k.Chords); n > 0 {
 		last := &b.k.Chords[n-1]
@@ -565,7 +564,8 @@ func (b *karaokeBuilder) addMelody(n scoreNote, start, end int64, visit int) {
 		k.MelodyProgram = n.program
 	}
 	if n.tieStop && b.lastNote >= 0 {
-		// Nota ligada à anterior: prolonga a nota e a sílaba dela, sem novo ataque.
+		// Note tied to the previous one: it prolongs that note and its syllable, without a new
+		// attack.
 		if previous := &k.Melody[b.lastNote]; previous.Key == n.midi && abs64(previous.EndMS()-start) <= 2 {
 			previous.DurationMS = end - previous.StartMS
 			if i := previous.Syllable; i >= 0 {
@@ -581,8 +581,8 @@ func (b *karaokeBuilder) addMelody(n scoreNote, start, end int64, visit int) {
 	syllable := -1
 	if text, startsWord := verseText(n.lyrics, visit); text != "" {
 		if startsWord && b.lastText >= 0 {
-			// O espaço entre palavras fica embutido no fim da sílaba anterior: só aqui se sabe onde uma
-			// palavra acaba.
+			// The space between words is put at the end of the previous syllable: only here is it
+			// known where a word ends.
 			if previous := &k.Lyrics[b.lastText]; !strings.HasSuffix(previous.Text, " ") {
 				previous.Text += " "
 			}
@@ -595,9 +595,9 @@ func (b *karaokeBuilder) addMelody(n scoreNote, start, end int64, visit int) {
 	k.Melody = append(k.Melody, model.Note{StartMS: start, DurationMS: end - start, Key: n.midi, Velocity: velocityOr(n.velocity, defaultMelodyVelocity), Syllable: syllable})
 }
 
-// verseText escolhe a sílaba da estrofe certa: na segunda passagem pelo compasso, a segunda estrofe,
-// e assim por diante. Sem uma estrofe para a passagem, repete a última que existe. startsWord indica
-// se ela começa uma palavra.
+// verseText picks the syllable of the right verse: on the second pass through the measure, the
+// second verse, and so on. Without a verse for the pass, it repeats the last one there is.
+// startsWord tells whether it starts a word.
 func verseText(lyrics []mxLyric, visit int) (text string, startsWord bool) {
 	var chosen *mxLyric
 	for i := range lyrics {

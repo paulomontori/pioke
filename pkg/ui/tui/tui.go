@@ -8,37 +8,38 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/mattn/go-runewidth"
 
+	"pioke/pkg/i18n"
 	"pioke/pkg/model"
 	"pioke/pkg/song"
 	"pioke/pkg/ui"
 	"pioke/pkg/ui/lyrics"
 )
 
-// Model representa o estado do Bubble Tea para a interface do terminal
+// Model is the Bubble Tea state of the terminal interface
 type Model struct {
 	Song       *model.Karaoke
 	Event      model.PlaybackEvent
 	PositionMS int64
 	Countdown  int
 
-	width        int           // do terminal, em colunas; 0 = ainda não informada
-	spans        []lyrics.Span // de Song, ver layout
+	width        int           // of the terminal, in columns; 0 = not known yet
+	spans        []lyrics.Span // of Song, see layout
 	lines        [][]lyrics.Span
-	laidOut      *model.Karaoke // música e largura a que lines corresponde
+	laidOut      *model.Karaoke // song and width that lines corresponds to
 	laidOutWidth int
 
 	togglePause func()
 }
 
-// NewModel inicializa o modelo padrão do Bubble Tea
+// NewModel creates the default Bubble Tea model
 func NewModel() Model {
 	return Model{}
 }
 
-// EventMsg representa a mensagem enviada pelo evento de reprodução
+// EventMsg is the message sent by the playback event
 type EventMsg struct {
 	model.PlaybackEvent
-	Countdown int // ver ui.PlaybackEvent.Countdown
+	Countdown int // see ui.PlaybackEvent.Countdown
 }
 
 func (m Model) Init() tea.Cmd {
@@ -61,7 +62,8 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, tea.Quit
 		case " ", "p":
 			if toggle := m.togglePause; toggle != nil {
-				// Num comando, fora do Update: a pausa espera eventos que passam por este loop.
+				// In a command, outside Update: the pause waits for events that go through this
+				// loop.
 				return m, func() tea.Msg { toggle(); return nil }
 			}
 		}
@@ -69,10 +71,10 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	return m.layout(), nil
 }
 
-// lyricPrefix vem antes da letra, e ocupa parte da linha.
-const lyricPrefix = "Letra: "
+// lyricPrefix comes before the lyrics, and takes up part of the line.
+func lyricPrefix() string { return i18n.T("Lyrics: ") }
 
-// layout quebra a letra em linhas quando a música ou a largura do terminal muda.
+// layout breaks the lyrics into lines when the song or the terminal width changes.
 func (m Model) layout() Model {
 	width := m.width
 	if width <= 0 {
@@ -81,7 +83,7 @@ func (m Model) layout() Model {
 	if m.Song != m.laidOut || width != m.laidOutWidth {
 		m.laidOut, m.laidOutWidth = m.Song, width
 		m.spans = lyrics.Spans(m.Song)
-		m.lines = lyrics.Wrap(m.spans, float64(width-len(lyricPrefix)), func(s string) float64 {
+		m.lines = lyrics.Wrap(m.spans, float64(width-len(lyricPrefix())), func(s string) float64 {
 			return float64(runewidth.StringWidth(strings.TrimRight(s, " ")))
 		})
 	}
@@ -90,7 +92,7 @@ func (m Model) layout() Model {
 
 func (m Model) View() string {
 	if m.Song == nil {
-		return "Aguardando seleção de música...\n"
+		return i18n.T("Waiting for a song...\n")
 	}
 
 	seconds := m.PositionMS / 1000
@@ -107,27 +109,27 @@ func (m Model) View() string {
 	if len(m.lines) > 0 {
 		line = strings.TrimSpace(lyrics.Text(m.lines[lyrics.LineOf(m.lines, lyrics.Active(m.spans, m.PositionMS))]))
 	}
-	res += lyricPrefix + line + "\n"
+	res += lyricPrefix() + line + "\n"
 
 	if chord := m.Song.ChordAt(m.PositionMS); chord != "" {
-		res += fmt.Sprintf("Acorde: %s\n", chord)
+		res += i18n.Sprintf("Chord: %s\n", chord)
 	}
 
 	if m.Countdown > 0 {
-		verb := "Voltando"
+		notice := i18n.T("Resuming in %d...")
 		if m.PositionMS == 0 {
-			verb = "Começando"
+			notice = i18n.T("Starting in %d...")
 		}
-		res += fmt.Sprintf("\n** %s em %d... **\n\n(Espaço: cancelar | q: sair)\n", verb, m.Countdown)
+		res += "\n** " + fmt.Sprintf(notice, m.Countdown) + " **\n" + i18n.T("\n(Space: cancel | q: quit)\n")
 	} else if m.Event.State == model.PAUSED {
-		res += "\n** PAUSADO **\n\n(Espaço: continuar | q: sair)\n"
+		res += i18n.T("\n** PAUSED **\n\n(Space: resume | q: quit)\n")
 	} else {
-		res += "\n(Espaço: pausar | q: sair)\n"
+		res += i18n.T("\n(Space: pause | q: quit)\n")
 	}
 	return res
 }
 
-// TerminalUI encapsula o programa Bubble Tea e implementa a interface ui.Renderer
+// TerminalUI wraps the Bubble Tea program and implements the ui.Renderer interface
 type TerminalUI struct {
 	program *tea.Program
 	model   Model
@@ -141,7 +143,7 @@ func NewTerminalUI() *TerminalUI {
 	}
 }
 
-// NewTUI cria uma nova instância de TerminalUI
+// NewTUI creates a new TerminalUI
 func NewTUI() *TerminalUI {
 	return NewTerminalUI()
 }
@@ -152,7 +154,7 @@ func (t *TerminalUI) SetLibrary(lib *song.Library) {
 
 func (t *TerminalUI) Init() error {
 	if t.library != nil && t.model.Song == nil {
-		// Sem uma música definida, carrega a primeira encontrada
+		// Without a song set, load the first one found
 		if items, err := t.library.Scan(); err == nil && len(items) > 0 {
 			if s, err := t.library.GetSong(items[0].FilePath); err == nil {
 				t.model.Song = s
@@ -189,8 +191,7 @@ func (t *TerminalUI) RenderTick(event ui.PlaybackEvent) error {
 	return nil
 }
 
-// OnTogglePause define o que acontece quando a pessoa pede para pausar ou continuar. Chame antes de
-// Init.
+// OnTogglePause sets what happens when the person asks to pause or resume. Call it before Init.
 func (t *TerminalUI) OnTogglePause(toggle func()) {
 	t.model.togglePause = toggle
 }
@@ -207,7 +208,7 @@ func (t *TerminalUI) HandleEvent(event EventMsg) {
 
 func (t *TerminalUI) Run() error {
 	if t.program == nil {
-		return fmt.Errorf("programa TUI não foi inicializado")
+		return i18n.Errorf("the TUI program was not started")
 	}
 
 	_, err := t.program.Run()

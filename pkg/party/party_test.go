@@ -19,7 +19,7 @@ import (
 
 func testParty() *Party {
 	return New([]song.SongMetadata{
-		{FilePath: "segredo/1.kar", Title: "Evidências", Artist: "Chitãozinho &\nXororó"},
+		{FilePath: "secret/1.kar", Title: "Evidências", Artist: "Chitãozinho &\nXororó"},
 		{FilePath: "2", Title: "Papel Machê", Artist: "João Bosco"},
 		{FilePath: "3", Title: "Help!", Artist: "The Beatles"},
 		{FilePath: "4", Title: "Yesterday", Artist: "The Beatles"},
@@ -49,28 +49,28 @@ func TestQueue(t *testing.T) {
 	}
 	q := p.Queue()
 	if len(q) != 3 || q[0].Singer != "Ana" || q[0].Song.Artist != "Chitãozinho & Xororó" || q[2].Singer != strings.Repeat("é", maxName) {
-		t.Fatalf("fila: %+v", q)
+		t.Fatalf("queue: %+v", q)
 	}
 	if err := p.cancel(bia, q[0].ID); err != ErrNotYours {
-		t.Errorf("tirou o pedido dos outros: %v", err)
+		t.Errorf("took out someone else's request: %v", err)
 	}
 	if err := p.cancel(ana, q[0].ID); err != nil {
 		t.Error(err)
 	}
 	r, ok := p.Next()
 	if !ok || r.Song.Title != "Papel Machê" {
-		t.Errorf("próxima: %+v", r)
+		t.Errorf("next: %+v", r)
 	}
 	p.SetPlaying(r)
 	if s := p.state(ana); s.Playing == nil || !s.Playing.Mine || len(s.Queue) != 1 || s.Queue[0].Mine {
-		t.Errorf("para a Ana: %+v", s)
+		t.Errorf("for Ana: %+v", s)
 	}
 	if s := p.state(bia); s.Playing.Mine || !s.Queue[0].Mine {
-		t.Errorf("para a Bia: %+v", s)
+		t.Errorf("for Bia: %+v", s)
 	}
 	p.Remove(p.Queue()[0].ID)
 	if _, ok := p.Next(); ok {
-		t.Error("a fila deveria estar vazia")
+		t.Error("the queue should be empty")
 	}
 }
 
@@ -95,25 +95,25 @@ func TestReactions(t *testing.T) {
 	p.now = func() time.Time { return now }
 	sent := 0
 	for range 20 {
-		if p.react(guest{1}, "fogo", "Ana") == nil {
+		if p.react(guest{1}, "fire", "Ana") == nil {
 			sent++
 		}
 	}
 	if sent != reactionBurst {
-		t.Errorf("a rajada deixou passar %d", sent)
+		t.Errorf("the burst let %d through", sent)
 	}
 	now = now.Add(reactionEvery)
-	if err := p.react(guest{1}, "fogo", "Ana"); err != nil {
+	if err := p.react(guest{1}, "fire", "Ana"); err != nil {
 		t.Error(err)
 	}
-	if err := p.react(guest{1}, "fogo", "Ana"); !errors.Is(err, ErrTooFast) {
+	if err := p.react(guest{1}, "fire", "Ana"); !errors.Is(err, ErrTooFast) {
 		t.Error(err)
 	}
 	if err := p.react(guest{2}, "<b>", "Bia"); err == nil {
-		t.Error("emoji desconhecido passou")
+		t.Error("an unknown emoji went through")
 	}
-	if got := p.TakeReactions(); len(got) != reactionBurst+1 || got[0] != (Reaction{"fogo", "Ana"}) || p.TakeReactions() != nil {
-		t.Errorf("reações: %+v", got)
+	if got := p.TakeReactions(); len(got) != reactionBurst+1 || got[0] != (Reaction{"fire", "Ana"}) || p.TakeReactions() != nil {
+		t.Errorf("reactions: %+v", got)
 	}
 }
 
@@ -147,19 +147,19 @@ func TestHTTP(t *testing.T) {
 		method, path, body string
 		want               int
 	}{
-		"página":              {nil, "GET", "/", "", 200},
-		"de fora da rede":     {func(r *http.Request) { r.RemoteAddr = "8.8.8.8:1" }, "GET", "/", "", 403},
-		"por outro nome":      {func(r *http.Request) { r.Host = "site.exemplo" }, "GET", "/api/state", "", 403},
-		"IPv6 local":          {func(r *http.Request) { r.RemoteAddr = "[fe80::1%eth0]:1" }, "GET", "/", "", 200},
-		"pedido de outro":     {func(r *http.Request) { r.Header.Del(guestHeader) }, "POST", "/api/queue", ask, 403},
-		"pedido vazio":        {nil, "POST", "/api/queue", `{"name":"Ana"}`, 409},
-		"pedido grande":       {nil, "POST", "/api/queue", `{"name":"` + strings.Repeat("a", 2000) + `"}`, 400},
-		"pedido sem sentido":  {nil, "POST", "/api/queue", `oi`, 400},
-		"emoji":               {nil, "POST", "/api/react", `{"emoji":"palmas"}`, 204},
-		"tirar o que não tem": {nil, "DELETE", "/api/queue/99", "", 409},
-		"vídeo sem sentido":   {nil, "POST", "/api/video", "oi, tudo bem?", 409},
-		"comando sem cantar":  {nil, "POST", "/api/control", `{"command":"pause"}`, 409},
-		"arquivo do programa": {nil, "GET", "/server.go", "", 404},
+		"page":                     {nil, "GET", "/", "", 200},
+		"from outside the network": {func(r *http.Request) { r.RemoteAddr = "8.8.8.8:1" }, "GET", "/", "", 403},
+		"by another name":          {func(r *http.Request) { r.Host = "site.example" }, "GET", "/api/state", "", 403},
+		"local IPv6":               {func(r *http.Request) { r.RemoteAddr = "[fe80::1%eth0]:1" }, "GET", "/", "", 200},
+		"someone else's request":   {func(r *http.Request) { r.Header.Del(guestHeader) }, "POST", "/api/queue", ask, 403},
+		"empty request":            {nil, "POST", "/api/queue", `{"name":"Ana"}`, 409},
+		"large request":            {nil, "POST", "/api/queue", `{"name":"` + strings.Repeat("a", 2000) + `"}`, 400},
+		"nonsense request":         {nil, "POST", "/api/queue", `oi`, 400},
+		"emoji":                    {nil, "POST", "/api/react", `{"emoji":"clap"}`, 204},
+		"remove what is not there": {nil, "DELETE", "/api/queue/99", "", 409},
+		"nonsense video":           {nil, "POST", "/api/video", "hi, how are you?", 409},
+		"command without singing":  {nil, "POST", "/api/control", `{"command":"pause"}`, 409},
+		"program file":             {nil, "GET", "/server.go", "", 404},
 	} {
 		if got, body := do(tc.change, tc.method, tc.path, tc.body); got != tc.want {
 			t.Errorf("%s: %d %s", name, got, body)
@@ -171,11 +171,11 @@ func TestHTTP(t *testing.T) {
 	_, body := do(nil, "GET", "/api/state", "")
 	var s state
 	if json.Unmarshal([]byte(body), &s) != nil || len(s.Queue) != 1 || s.Queue[0].Singer != "Ana" || !s.Queue[0].Mine {
-		t.Errorf("estado: %s", body)
+		t.Errorf("state: %s", body)
 	}
 	_, songs := do(nil, "GET", "/api/songs?q=evid", "")
-	if !strings.Contains(songs, "Evidências") || strings.Contains(songs, "segredo") {
-		t.Errorf("músicas: %s", songs)
+	if !strings.Contains(songs, "Evidências") || strings.Contains(songs, "secret") {
+		t.Errorf("songs: %s", songs)
 	}
 }
 
@@ -184,9 +184,9 @@ func TestServe(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	other, err := Serve(testParty()) // a porta já está ocupada
+	other, err := Serve(testParty()) // the port is already taken
 	if err != nil || other.port == s.port {
-		t.Fatalf("segunda página na porta %d (err %v)", other.port, err)
+		t.Fatalf("second page on port %d (err %v)", other.port, err)
 	}
 	other.Close()
 	s.Close()
@@ -198,32 +198,32 @@ func TestOnlyTheSingerControls(t *testing.T) {
 	p.add(ana, 0, "Ana")
 	p.add(bia, 1, "Bia")
 	if p.control(bia, Start) != ErrNotNext || p.control(ana, Pause) != ErrNotSinging {
-		t.Error("ninguém canta ainda, e a Bia não é a próxima")
+		t.Error("nobody is singing yet, and Bia is not next")
 	}
 	if p.control(ana, Start) != nil || len(p.TakeCommands()) != 1 {
-		t.Error("a próxima da fila deveria poder começar")
+		t.Error("the next in the queue should be able to start")
 	}
 	r, _ := p.Next()
 	p.control(ana, Start)
 	p.SetPlaying(r)
 	if p.TakeCommands() != nil {
-		t.Error("sobrou um comando de antes da música")
+		t.Error("a command from before the song was left over")
 	}
 	if p.control(bia, ToneUp) != ErrNotSinging || p.control(ana, "x") != ErrBadCommand || p.control(bia, Start) != ErrNotNext {
-		t.Error("só quem canta manda, e só no que existe")
+		t.Error("only the singer commands, and only with what exists")
 	}
 	for i := range maxCommands + 1 {
 		if err := p.control(ana, ToneUp); (err != nil) != (i == maxCommands) {
-			t.Errorf("comando %d: %v", i, err)
+			t.Errorf("command %d: %v", i, err)
 		}
 	}
 	p.SetStatus(Status{Paused: true, Tone: 2, Speed: 90})
 	if s := p.state(ana).Playing; !s.Paused || s.Tone != 2 || s.Speed != 90 {
-		t.Errorf("estado: %+v", s)
+		t.Errorf("state: %+v", s)
 	}
-	p.SetPlaying(Request{Song: r.Song}) // escolhida na tela
+	p.SetPlaying(Request{Song: r.Song}) // picked on screen
 	if p.control(guest{}, Pause) != ErrNotSinging {
-		t.Error("uma música escolhida na tela não é de nenhum celular")
+		t.Error("a song picked on screen does not belong to any phone")
 	}
 }
 
@@ -260,26 +260,26 @@ func TestVideos(t *testing.T) {
 		many[i] = small
 	}
 	for name, body := range map[string]string{
-		"vazio": "", "cortado": good[:len(good)-5], "longo": clip(t, many...),
-		"grande": clip(t, image.Pt(maxVideoSide+1, 10)), "muda de tamanho": clip(t, small, image.Pt(48, 32)),
+		"empty": "", "cut short": good[:len(good)-5], "long": clip(t, many...),
+		"large": clip(t, image.Pt(maxVideoSide+1, 10)), "changes size": clip(t, small, image.Pt(48, 32)),
 	} {
 		if code := send("a", body); code != 409 {
-			t.Errorf("vídeo %s: %d", name, code)
+			t.Errorf("%s video: %d", name, code)
 		}
 	}
 	if send("a", good) != 204 || send("a", good) != 429 || send("b", good) != 204 {
-		t.Error("cada um manda um vídeo por vez")
+		t.Error("each person sends one video at a time")
 	}
 	now = now.Add(videoEvery)
 	if code := send("a", good); code != 204 {
-		t.Errorf("depois da espera: %d", code)
+		t.Errorf("after the wait: %d", code)
 	}
 	if v, ok := p.NextVideo(); !ok || v.From != "Ana" || len(v.Frames) != 3 || v.Frames[0].Bounds().Size() != small {
-		t.Errorf("vídeo: %+v", v)
+		t.Errorf("video: %+v", v)
 	}
 	p.AllowVideos(false)
 	if _, ok := p.NextVideo(); ok || send("c", good) != 409 || p.state(guest{}).Videos {
-		t.Error("desligados, não há vídeos")
+		t.Error("when off, there are no videos")
 	}
 }
 
@@ -289,7 +289,7 @@ func TestVotes(t *testing.T) {
 	p.now = func() time.Time { return now }
 	ana, bia, caio := guest{1}, guest{2}, guest{3}
 	if p.vote(bia, 5) != ErrNoVoting {
-		t.Error("sem música não há votação")
+		t.Error("without a song there is no vote")
 	}
 	p.add(ana, 0, "Ana")
 	r, _ := p.Next()
@@ -298,24 +298,24 @@ func TestVotes(t *testing.T) {
 		p.state(g)
 	}
 	if p.vote(ana, 10) != ErrOwnVote || p.vote(bia, 0) != ErrBadVote || p.vote(bia, 11) != ErrBadVote {
-		t.Error("voto inválido passou")
+		t.Error("an invalid vote went through")
 	}
 	p.vote(bia, 2)
-	p.vote(bia, 7) // mudou de ideia
+	p.vote(bia, 7) // changed their mind
 	p.vote(caio, 10)
-	p.SetIdle() // no resultado a votação continua
+	p.SetIdle() // on the result the voting goes on
 	if a := p.Audience(); a != (Audience{Votes: 2, Score: 85, Present: 2}) {
-		t.Errorf("público: %+v", a)
+		t.Errorf("audience: %+v", a)
 	}
 	if v := p.state(bia).Voting; v.Vote != 7 || v.Mine || !p.state(ana).Voting.Mine {
-		t.Errorf("cédula: %+v", v)
+		t.Errorf("ballot: %+v", v)
 	}
 	now = now.Add(time.Minute)
 	if a := p.Audience(); a.Present != 0 || a.Votes != 2 {
-		t.Errorf("quem saiu ainda conta no voto, mas não na presença: %+v", a)
+		t.Errorf("someone who left still counts in the votes, but not as present: %+v", a)
 	}
 	p.CloseVoting()
 	if p.state(bia).Voting != nil || p.Audience() != (Audience{}) {
-		t.Error("a votação deveria ter fechado")
+		t.Error("the voting should have closed")
 	}
 }

@@ -16,17 +16,17 @@ func TestParseInterspersed(t *testing.T) {
 		wantPositional []string
 		wantErr        bool
 	}{
-		{"flag depois", []string{"a.wav", "-level", "hard"}, "hard", false, []string{"a.wav"}, false},
-		{"flag antes", []string{"-level=easy", "a.wav"}, "easy", false, []string{"a.wav"}, false},
-		{"dos dois lados", []string{"-record", "a.wav", "--level=hard"}, "hard", true, []string{"a.wav"}, false},
-		{"arquivo com nome igual ao valor", []string{"-level", "hard", "hard"}, "hard", false, []string{"hard"}, false},
-		{"separador", []string{"--", "-level", "x"}, "medium", false, []string{"-level", "x"}, false},
-		{"sem argumentos", nil, "medium", false, nil, false},
-		{"flag desconhecida", []string{"a.wav", "-nope"}, "", false, nil, true},
+		{"flag after", []string{"a.wav", "-level", "hard"}, "hard", false, []string{"a.wav"}, false},
+		{"flag before", []string{"-level=easy", "a.wav"}, "easy", false, []string{"a.wav"}, false},
+		{"on both sides", []string{"-record", "a.wav", "--level=hard"}, "hard", true, []string{"a.wav"}, false},
+		{"file with the same name as the value", []string{"-level", "hard", "hard"}, "hard", false, []string{"hard"}, false},
+		{"separator", []string{"--", "-level", "x"}, "medium", false, []string{"-level", "x"}, false},
+		{"no arguments", nil, "medium", false, nil, false},
+		{"unknown flag", []string{"a.wav", "-nope"}, "", false, nil, true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			fs := flag.NewFlagSet("teste", flag.ContinueOnError)
+			fs := flag.NewFlagSet("test", flag.ContinueOnError)
 			fs.SetOutput(io.Discard)
 			level := fs.String("level", "medium", "")
 			record := fs.Bool("record", false, "")
@@ -38,7 +38,7 @@ func TestParseInterspersed(t *testing.T) {
 				return
 			}
 			if *level != tt.wantLevel || *record != tt.wantRecord || !slices.Equal(got, tt.wantPositional) {
-				t.Errorf("level=%q record=%v posicionais=%v", *level, *record, got)
+				t.Errorf("level=%q record=%v positional=%v", *level, *record, got)
 			}
 		})
 	}

@@ -1,7 +1,6 @@
 package gui
 
 import (
-	"fmt"
 	"slices"
 	"strings"
 
@@ -10,49 +9,48 @@ import (
 	"github.com/hajimehoshi/ebiten/v2/text/v2"
 	"github.com/hajimehoshi/ebiten/v2/vector"
 
+	"pioke/pkg/i18n"
 	"pioke/pkg/song"
 	"pioke/pkg/voice"
 )
 
 const (
 	logoDisplayHeight = 56
-	logoDisplayWidth  = 52 // ~168/178 de logoDisplayHeight, arredondado
+	logoDisplayWidth  = 52 // ~168/178 of logoDisplayHeight, rounded
 
 	selectHeaderY    = 20
 	selectListStartY = 144
 	selectListBottom = 660
 
-	// rowHeight é o espaçamento vertical, em pixels, entre cada linha visível da lista de músicas
-	// — usado tanto pra desenhar quanto pra converter a posição do mouse em índice de linha
-	// (HitTest).
+	// rowHeight is the vertical spacing, in pixels, between the visible rows of the song list. It
+	// is used both to draw them and to turn the mouse position into a row index (HitTest).
 	rowHeight = 34
 
-	// listRight é onde a lista acaba: à direita dela fica o QR code dos celulares.
+	// listRight is where the list ends: to its right is the phones' QR code.
 	listRight = qrX - 60
 
-	// Botão de exportar, no fim da linha selecionada.
-	exportLabel = "Exportar MP3"
-	exportW     = 150
-	exportX     = listRight - exportW
+	// Export button, at the end of the selected row.
+	exportW = 150
+	exportX = listRight - exportW
 
-	artistTitleX = 330 // onde começam os títulos na visão por artista
+	artistTitleX = 330 // where the titles start in the by-artist view
 )
 
-// visibleRows é quantas linhas da lista cabem na área reservada pra ela — o resto rola por cima
-// (ver scrollOffset), em vez de estourar a tela quando a biblioteca tem muitas músicas.
+// visibleRows is how many list rows fit in the area reserved for it. The rest scrolls (see
+// scrollOffset) instead of overflowing the screen when the library has many songs.
 var visibleRows = (selectListBottom - selectListStartY) / rowHeight
 
-// topButton é um botão acima da lista.
+// topButton is a button above the list.
 type topButton int
 
 const (
 	topNone topButton = iota - 1
-	topMenu           // abre as configurações
-	topView           // ver por música ou por artista
+	topMenu           // opens the settings
+	topView           // view by song or by artist
 	topButtons
 )
 
-// topBox retorna a área de um botão de cima.
+// topBox returns the area of a top button.
 func topBox(b topButton) (x, y, w, h int) {
 	if b == topView {
 		return searchX + searchW + 8, searchY, 210, searchH
@@ -69,45 +67,49 @@ func topAt(x, y int) topButton {
 	return topNone
 }
 
-// SelectScreen exibe a lista de músicas da biblioteca e permite
-// escolher por mouse, teclado ou controle remoto de TV. Um controle só tem setas + OK/voltar, então
-// tudo é alcançável assim: subir a partir da primeira música leva às configurações e à ordem da lista,
-// ◀/▶ andam entre as duas, OK aciona e descer volta à lista. Na lista, ▶ leva ao botão de exportar da música. A navegação é mantida separada da leitura de input
-// do Ebiten (Update) para poder ser testada sem um game loop rodando.
+// SelectScreen shows the library's song list and lets the person choose by mouse, keyboard or TV
+// remote. A remote only has arrows + OK/back, so everything can be reached that way: going up from
+// the first song leads to the settings and to the list order, ◀/▶ move between the two, OK triggers
+// and going down returns to the list. In the list, ▶ leads to the song's export button. Navigation
+// is kept apart from reading Ebiten input (Update) so that it can be tested without a running game
+// loop.
 type SelectScreen struct {
-	all    []song.SongMetadata // a biblioteca inteira; items são as que passam pelos filtros
+	all    []song.SongMetadata // the whole library; items are the ones that pass the filters
 	query  string
 	items  []song.SongMetadata
-	labels []string // "Título · Artista", ou só o título na visão por artista, já truncado pra largura da tela
-	// artists é o nome do artista de cada música, já truncado; nil fora da visão por artista.
+	labels []string // "Title · Artist", or just the title in the by-artist view, already cut to the screen width
+	// artists is the artist name of each song, already cut; nil outside the by-artist view.
 	artists []string
 
 	selected     int
 	scrollOffset int
 
-	// última posição conhecida do mouse (ver PointAt)
+	// last known mouse position (see PointAt)
 	mouseX, mouseY int
 	mouseSeen      bool
 
-	pressed     scrollPart // parte da barra de rolagem sob o botão do mouse apertado
-	wheelRest   float64    // fração de linha que a roda do mouse ainda deve
-	enteredList bool       // a seta para baixo segurada foi a que saiu das opções: não rola a lista
+	pressed     scrollPart // part of the scroll bar under the pressed mouse button
+	wheelRest   float64    // fraction of a row that the mouse wheel still owes
+	enteredList bool       // the down arrow being held is the one that left the options: it does not scroll the list
 
 	settings      Settings
-	focused       topButton // botão de cima em foco, ou topNone com o foco na lista
-	exportFocused bool      // com o foco na lista: no botão de exportar, e não na música
+	focused       topButton // focused top button, or topNone with the focus on the list
+	exportFocused bool      // with the focus on the list: on the export button, not on the song
 
-	// best informa o recorde de uma música em um nível; nil se não há recordes.
+	// best tells the record of a song at a level; nil if there are no records.
 	best func(songFile, level string) (int, bool)
 
 	fonts *Fonts
 }
 
-// NewSelectScreen cria uma tela de seleção para os itens informados (tipicamente o resultado de
-// song.Library.Scan()), com settings como escolhas iniciais (normalmente vindas das flags da CLI).
+// NewSelectScreen creates a selection screen for the given items (typically the result of
+// song.Library.Scan()), with settings as the initial choices (normally from the CLI flags).
 func NewSelectScreen(items []song.SongMetadata, settings Settings) *SelectScreen {
 	if settings.Speed == 0 {
 		settings.Speed = 100
+	}
+	if settings.Language == "" {
+		settings.Language = i18n.Current()
 	}
 	if settings.Effect == "" {
 		settings.Effect = voice.Off
@@ -127,8 +129,8 @@ func NewSelectScreen(items []song.SongMetadata, settings Settings) *SelectScreen
 	return s
 }
 
-// SetQuery mostra só as músicas que têm todas as palavras de query no título ou no artista, sem
-// diferenciar maiúsculas nem acentos.
+// SetQuery shows only the songs that have every word of query in the title or artist, ignoring case
+// and accents.
 func (s *SelectScreen) SetQuery(query string) {
 	const maxQuery = 40
 	if r := []rune(query); len(r) > maxQuery {
@@ -139,7 +141,7 @@ func (s *SelectScreen) SetQuery(query string) {
 	s.selected, s.scrollOffset, s.exportFocused = 0, 0, false
 }
 
-// filter refaz a lista com a busca e as opções atuais.
+// filter rebuilds the list with the current search and options.
 func (s *SelectScreen) filter() {
 	words := strings.Fields(song.Normalize(s.query))
 	s.items = nil
@@ -154,7 +156,7 @@ func (s *SelectScreen) filter() {
 		s.items = append(s.items, item)
 	}
 
-	const right = exportX - 160 // onde começa o recorde
+	const right = exportX - 160 // where the record starts
 	s.labels, s.artists = nil, nil
 	if !s.settings.ByArtist {
 		for _, item := range s.items {
@@ -162,9 +164,9 @@ func (s *SelectScreen) filter() {
 		}
 		return
 	}
-	slices.SortStableFunc(s.items, func(a, b song.SongMetadata) int { // as do mesmo artista seguem por título
+	slices.SortStableFunc(s.items, func(a, b song.SongMetadata) int { // songs by the same artist stay in title order
 		ka, kb := artistKey(a), artistKey(b)
-		if (ka == "") != (kb == "") { // sem artista vai para o fim
+		if (ka == "") != (kb == "") { // those without an artist go to the end
 			return strings.Compare(kb, ka)
 		}
 		return strings.Compare(ka, kb)
@@ -173,39 +175,40 @@ func (s *SelectScreen) filter() {
 		title := buildSongLabel(song.SongMetadata{Title: item.Title})
 		artist := strings.Join(strings.Fields(item.Artist), " ")
 		if artist == "" {
-			artist = "Sem artista"
+			artist = i18n.T("No artist")
 		}
 		s.labels = append(s.labels, truncateToWidth(title, s.fonts.Preview, right-artistTitleX))
 		s.artists = append(s.artists, truncateToWidth(artist, s.fonts.Header, artistTitleX-sidePadding-20))
 	}
 }
 
-// artistKey agrupa as músicas do mesmo artista, sem diferenciar acentos, maiúsculas e espaços.
+// artistKey groups the songs by the same artist, ignoring accents, case and spaces.
 func artistKey(item song.SongMetadata) string {
 	return strings.Join(strings.Fields(song.Normalize(item.Artist)), " ")
 }
 
-// startsArtist informa se a linha i é a primeira visível do artista dela, onde o nome aparece.
+// startsArtist tells whether row i is the first visible one of its artist, where the name appears.
 func (s *SelectScreen) startsArtist(i int) bool {
 	return i == s.scrollOffset || artistKey(s.items[i]) != artistKey(s.items[i-1])
 }
 
-// setOption muda a opção i do menu.
+// setOption changes option i of the menu.
 func (s *SelectScreen) setOption(i, step int) {
 	s.change(func(settings *Settings) { options[i].change(settings, step) })
 }
 
-// change muda as escolhas e, se isso afeta a lista, a refaz, mantendo a música selecionada se ela continuar
-// lá e não for a primeira.
+// change changes the choices and, if that affects the list, rebuilds it, keeping the selected song
+// if it is still there and was not the first.
 func (s *SelectScreen) change(f func(*Settings)) {
 	before := s.settings
 	f(&s.settings)
-	if s.settings.LyricsOnly == before.LyricsOnly && s.settings.ByArtist == before.ByArtist {
+	i18n.Set(s.settings.Language)
+	if s.settings.LyricsOnly == before.LyricsOnly && s.settings.ByArtist == before.ByArtist && s.settings.Language == before.Language {
 		return
 	}
 	current := s.Confirm()
 	if s.selected == 0 {
-		current = nil // quem está no topo continua no topo
+		current = nil // whoever is at the top stays at the top
 	}
 	s.filter()
 	s.selected, s.scrollOffset, s.exportFocused = 0, 0, false
@@ -215,11 +218,10 @@ func (s *SelectScreen) change(f func(*Settings)) {
 	}
 }
 
-// buildSongLabel monta o texto de exibição de uma música (só título e artista — BPM/tom não
-// ajudam a escolher uma música pra cantar, então ficam de fora pra manter a lista limpa),
-// colapsando qualquer espaço em branco (inclusive quebras de linha, que alguns exportadores de
-// partitura deixam em créditos de compositor) numa linha só — sem isso, um artista com texto
-// multi-linha atropelava as linhas vizinhas na lista.
+// buildSongLabel builds a song's display text. It has only title and artist: tempo and key do not
+// help to choose what to sing. Any white space becomes a single space, including line breaks that
+// some score exporters leave in the composer credits, because a multi-line artist would run over
+// the neighboring rows of the list.
 func buildSongLabel(item song.SongMetadata) string {
 	label := item.Title
 	if item.Artist != "" {
@@ -228,8 +230,8 @@ func buildSongLabel(item song.SongMetadata) string {
 	return strings.Join(strings.Fields(label), " ")
 }
 
-// truncateToWidth encurta s (preservando o início, que é a parte mais identificável de um título)
-// até caber em maxWidth, acrescentando "…" quando precisa cortar.
+// truncateToWidth shortens s, keeping the start, which is the most recognizable part of a title,
+// until it fits in maxWidth, adding "…" when it has to cut.
 func truncateToWidth(s string, face *text.GoTextFace, maxWidth float64) string {
 	if text.Advance(s, face) <= maxWidth {
 		return s
@@ -245,7 +247,7 @@ func truncateToWidth(s string, face *text.GoTextFace, maxWidth float64) string {
 	return "…"
 }
 
-// tailToWidth corta o começo de s até caber em maxWidth: ao digitar, o que importa ver é o fim.
+// tailToWidth cuts the start of s until it fits in maxWidth: when typing, the end is what matters.
 func tailToWidth(s string, face *text.GoTextFace, maxWidth float64) string {
 	r := []rune(s)
 	for len(r) > 1 && text.Advance(string(r), face) > maxWidth {
@@ -254,10 +256,9 @@ func tailToWidth(s string, face *text.GoTextFace, maxWidth float64) string {
 	return string(r)
 }
 
-// MoveSelection desloca o item selecionado por delta (positivo desce, negativo sobe), dando a
-// volta nas pontas da lista (da última música pra primeira, e vice-versa) e rolando a janela
-// visível (scrollOffset) pra manter a seleção sempre à vista. Não faz nada se a lista estiver
-// vazia.
+// MoveSelection moves the selected item by delta (positive goes down, negative goes up), wrapping
+// around at the ends of the list and scrolling the visible window (scrollOffset) to keep the
+// selection in view. It does nothing if the list is empty.
 func (s *SelectScreen) MoveSelection(delta int) {
 	n := len(s.items)
 	if n == 0 {
@@ -276,7 +277,7 @@ func (s *SelectScreen) ensureSelectedVisible() {
 	}
 }
 
-// Confirm retorna a música atualmente selecionada, ou nil se a lista estiver vazia.
+// Confirm returns the currently selected song, or nil if the list is empty.
 func (s *SelectScreen) Confirm() *song.SongMetadata {
 	if len(s.items) == 0 {
 		return nil
@@ -285,21 +286,21 @@ func (s *SelectScreen) Confirm() *song.SongMetadata {
 	return &item
 }
 
-// Settings retorna as escolhas atuais.
+// Settings returns the current choices.
 func (s *SelectScreen) Settings() Settings { return s.settings }
 
-// changeOption muda a opção com o rótulo informado e descreve o novo valor (ex: "Tom +2").
+// changeOption changes the option with the given label and describes the new value (e.g. "Key +2").
 func (s *SelectScreen) changeOption(label string, step int) string {
 	for _, opt := range options {
 		if opt.label == label {
 			opt.change(&s.settings, step)
-			return label + " " + opt.value(s.settings)
+			return i18n.T(label) + " " + opt.value(s.settings)
 		}
 	}
 	return ""
 }
 
-// navKey é um comando de navegação, comum ao teclado e aos controles remotos.
+// navKey is a navigation command, common to the keyboard and to remotes.
 type navKey int
 
 const (
@@ -309,21 +310,21 @@ const (
 	navRight
 	navConfirm
 	navBack
-	navPrevious // só no menu: volta ao valor anterior
+	navPrevious // only in the menu: back to the previous value
 )
 
-// action é o que a pessoa pediu para fazer com a música selecionada.
+// action is what the person asked to do with the selected song.
 type action int
 
 const (
 	actionNone action = iota
 	actionPlay
 	actionExport
-	actionQueue // abrir a fila dos celulares
-	actionMenu  // abrir as configurações
+	actionQueue // open the phones' queue
+	actionMenu  // open the settings
 )
 
-// confirm retorna a ação do que está em foco na lista.
+// confirm returns the action of what is focused in the list.
 func (s *SelectScreen) confirm() action {
 	switch {
 	case len(s.items) == 0:
@@ -335,7 +336,7 @@ func (s *SelectScreen) confirm() action {
 	}
 }
 
-// Navigate aplica um comando de navegação e retorna a ação que ele pediu, se pediu alguma.
+// Navigate applies a navigation command and returns the action it asked for, if any.
 func (s *SelectScreen) Navigate(key navKey) action {
 	if s.focused == topNone {
 		if key == navConfirm {
@@ -379,7 +380,7 @@ func (s *SelectScreen) Navigate(key navKey) action {
 	return actionNone
 }
 
-// press aciona um botão de cima.
+// press triggers a top button.
 func (s *SelectScreen) press(b topButton) action {
 	if b == topMenu {
 		return actionMenu
@@ -388,8 +389,8 @@ func (s *SelectScreen) press(b topButton) action {
 	return actionNone
 }
 
-// HitTest converte uma posição de mouse (x, y) no índice (absoluto, em s.items) da linha da lista
-// sob o cursor, ou -1 se não houver nenhuma linha visível naquela posição.
+// HitTest turns a mouse position (x, y) into the index (absolute, in s.items) of the list row under
+// the cursor, or -1 if there is no visible row there.
 func (s *SelectScreen) HitTest(x, y int) int {
 	if y < selectListStartY || x < 0 || x >= listRight {
 		return -1
@@ -401,9 +402,9 @@ func (s *SelectScreen) HitTest(x, y int) int {
 	return row
 }
 
-// PointAt atualiza a seleção a partir do mouse em (x, y) e retorna a ação que o clique pediu, se
-// pediu alguma. Só passar o mouse seleciona a linha, mas um mouse parado não mexe na seleção: senão ele
-// desfaria, a cada frame, o que a pessoa escolheu pelas setas.
+// PointAt updates the selection from the mouse at (x, y) and returns the action the click asked
+// for, if any. Just moving the mouse selects the row, but a still mouse leaves the selection alone:
+// otherwise it would undo, on every frame, what the person chose with the arrows.
 func (s *SelectScreen) PointAt(x, y int, clicked bool) action {
 	moved := s.mouseSeen && (x != s.mouseX || y != s.mouseY)
 	s.mouseX, s.mouseY, s.mouseSeen = x, y, true
@@ -417,7 +418,7 @@ func (s *SelectScreen) PointAt(x, y int, clicked bool) action {
 		return actionNone
 	}
 	if s.pressed != scrollNone {
-		return actionNone // arrastando a barra, o mouse pode passar por cima da lista
+		return actionNone // while dragging the bar, the mouse may pass over the list
 	}
 	if b := topAt(x, y); b != topNone {
 		s.focused = b
@@ -451,12 +452,12 @@ var navKeys = map[ebiten.Key]navKey{
 	ebiten.KeyNumpadSubtract: navPrevious,
 }
 
-// toggleView alterna entre ver por música e por artista.
+// toggleView switches between viewing by song and by artist.
 func (s *SelectScreen) toggleView() {
 	s.change(func(settings *Settings) { settings.ByArtist = !settings.ByArtist })
 }
 
-// Update lê teclado e mouse e retorna o que fazer com a música selecionada (ver Confirm).
+// Update reads the keyboard and mouse and returns what to do with the selected song (see Confirm).
 func (s *SelectScreen) Update() action {
 	s.updateSearch()
 	for _, key := range inpututil.AppendJustPressedKeys(nil) {
@@ -502,8 +503,8 @@ func (s *SelectScreen) drawHeader(screen *ebiten.Image) {
 	drawTextAt(screen, songCount(len(s.items)), s.fonts.Header, ColorHeader, textX, selectHeaderY+52, text.AlignStart, text.AlignStart)
 }
 
-// drawTop desenha os botões de cima e, ao lado das configurações, o tom e a velocidade se não são os da
-// música: esquecidos, surpreenderiam o próximo a cantar.
+// drawTop draws the top buttons and, next to the settings, the key and speed if they are not the
+// song's own: if forgotten, they would surprise the next singer.
 func (s *SelectScreen) drawTop(screen *ebiten.Image) {
 	for b := range topButtons {
 		bx, by, bw, bh := topBox(b)
@@ -516,18 +517,18 @@ func (s *SelectScreen) drawTop(screen *ebiten.Image) {
 		}
 		middle := float64(y + h/2)
 		if b == topMenu {
-			drawTextAt(screen, "Configurações", s.fonts.Header, col, float64(x+w/2), middle, text.AlignCenter, text.AlignCenter)
+			drawTextAt(screen, i18n.T("Settings"), s.fonts.Header, col, float64(x+w/2), middle, text.AlignCenter, text.AlignCenter)
 			continue
 		}
-		drawTextAt(screen, "Ver por:", s.fonts.Small, ColorProgressText, float64(x)+optionPadding, middle, text.AlignStart, text.AlignCenter)
-		drawTextAt(screen, either(s.settings.ByArtist, "Artista", "Música"), s.fonts.Header, col, float64(x+w)-optionPadding, middle, text.AlignEnd, text.AlignCenter)
+		drawTextAt(screen, i18n.T("View by:"), s.fonts.Small, ColorProgressText, float64(x)+optionPadding, middle, text.AlignStart, text.AlignCenter)
+		drawTextAt(screen, either(s.settings.ByArtist, i18n.T("Artist"), i18n.T("Song")), s.fonts.Header, col, float64(x+w)-optionPadding, middle, text.AlignEnd, text.AlignCenter)
 	}
 	var changed []string
 	if s.settings.Transpose != 0 {
-		changed = append(changed, fmt.Sprintf("Tom %+d", s.settings.Transpose))
+		changed = append(changed, i18n.Sprintf("Key %+d", s.settings.Transpose))
 	}
 	if s.settings.Speed != 100 {
-		changed = append(changed, fmt.Sprintf("Velocidade %d%%", s.settings.Speed))
+		changed = append(changed, i18n.Sprintf("Speed %d%%", s.settings.Speed))
 	}
 	x, y, _, h := topBox(topMenu)
 	drawTextAt(screen, strings.Join(changed, "   "), s.fonts.Header, ColorCurrent, float64(x)-20, float64(y)+float64(h)/2, text.AlignEnd, text.AlignCenter)
@@ -535,16 +536,16 @@ func (s *SelectScreen) drawTop(screen *ebiten.Image) {
 
 func songCount(n int) string {
 	if n == 1 {
-		return "1 música"
+		return i18n.T("1 song")
 	}
-	return fmt.Sprintf("%d músicas", n)
+	return i18n.Sprintf("%d songs", n)
 }
 
 func (s *SelectScreen) drawList(screen *ebiten.Image) {
 	if len(s.items) == 0 {
-		msg := "Nenhuma música encontrada."
+		msg := i18n.T("No songs found.")
 		if s.settings.LyricsOnly {
-			msg = "Nenhuma música com letra encontrada. Para ver as outras, mude Músicas nas Configurações."
+			msg = i18n.T("No songs with lyrics found. To see the others, change Songs in the Settings.")
 		}
 		drawTextAt(screen, msg, s.fonts.Preview, ColorUpcoming, sidePadding, selectListStartY, text.AlignStart, text.AlignStart)
 		return
@@ -554,8 +555,8 @@ func (s *SelectScreen) drawList(screen *ebiten.Image) {
 	for i := s.scrollOffset; i < end; i++ {
 		y := selectListStartY + (i-s.scrollOffset)*rowHeight
 
-		// A cor sozinha já marca a linha selecionada (sem precisar de um prefixo "> " de texto,
-		// que lembra terminal e pesa a lista).
+		// The color alone marks the selected row, without a "> " text prefix, which looks like a
+		// terminal and weighs the list down.
 		col := ColorHeader
 		if i == s.selected && s.focused == topNone {
 			col = ColorCurrent
@@ -574,7 +575,7 @@ func (s *SelectScreen) drawList(screen *ebiten.Image) {
 		drawTextAt(screen, s.labels[i], s.fonts.Preview, col, labelX, float64(y), text.AlignStart, text.AlignStart)
 		if s.best != nil {
 			if best, ok := s.best(s.items[i].FilePath, s.settings.Preset.Name); ok {
-				drawTextAt(screen, fmt.Sprintf("Recorde %d", best), s.fonts.Small, ColorGood, exportX-20, float64(y)+(rowHeight-4)/2, text.AlignEnd, text.AlignCenter)
+				drawTextAt(screen, i18n.Sprintf("Record %d", best), s.fonts.Small, ColorGood, exportX-20, float64(y)+(rowHeight-4)/2, text.AlignEnd, text.AlignCenter)
 			}
 		}
 	}
@@ -588,22 +589,25 @@ func (s *SelectScreen) drawExportButton(screen *ebiten.Image, y float32) {
 		vector.StrokeRect(screen, exportX, y, exportW, h, 3, ColorCurrent, false)
 		col = ColorCurrent
 	}
-	drawTextAt(screen, exportLabel, s.fonts.Small, col, exportX+exportW/2, float64(y)+h/2, text.AlignCenter, text.AlignCenter)
+	drawTextAt(screen, i18n.T("Export MP3"), s.fonts.Small, col, exportX+exportW/2, float64(y)+h/2, text.AlignCenter, text.AlignCenter)
 }
 
 func (s *SelectScreen) drawFooter(screen *ebiten.Image) {
-	hint := "Digite para buscar   Tab música ou artista   ↑ ↓ navegar   Enter tocar   → exportar   F1 configurações"
+	hint := i18n.T("Type to search   Tab song or artist   ↑ ↓ move   Enter play   → export   F1 settings")
 	if s.settings.Party {
-		hint += "   Esc fila dos celulares"
+		hint += i18n.T("   Esc phone queue")
 	}
 	if s.query != "" {
-		hint = "Esc limpar a busca   ↑ ↓ navegar   Enter tocar   → exportar"
+		hint = i18n.T("Esc clear the search   ↑ ↓ move   Enter play   → export")
 	}
 	if s.exportFocused {
-		hint = "Enter exportar a música em MP3   ← voltar"
+		hint = i18n.T("Enter export the song as MP3   ← back")
 	}
 	if s.focused != topNone {
-		hint = "← → escolher   Enter " + either(s.focused == topMenu, "abrir", "mudar") + "   ↓ voltar às músicas"
+		hint = i18n.T("← → choose   Enter open   ↓ back to the songs")
+		if s.focused == topView {
+			hint = i18n.T("← → choose   Enter change   ↓ back to the songs")
+		}
 	}
 	drawTextAt(screen, hint, s.fonts.Small, ColorProgressText, sidePadding, selectListBottom+16, text.AlignStart, text.AlignStart)
 }

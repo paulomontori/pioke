@@ -11,7 +11,7 @@ import (
 	"pioke/pkg/model"
 )
 
-// longSong tem um acompanhamento constante e um trecho bem mais cheio perto do fim.
+// longSong has a constant accompaniment and a much fuller part near the end.
 func longSong() *model.Karaoke {
 	k := &model.Karaoke{Title: "T", DurationMS: 30000}
 	quiet := model.Track{Program: 25}
@@ -34,13 +34,14 @@ func pcmPeak(pcm []byte) float64 {
 	return peak / math.MaxInt16
 }
 
-// Quem toca lê o som em pedaços, enquanto ele é gerado, e precisa receber o mesmo que vai para o arquivo.
+// Whoever plays reads the sound in pieces, while it is being generated, and must get the same as
+// what goes to the file.
 func TestStreamMatchesExport(t *testing.T) {
 	s := longSong()
 	for _, timbre := range Timbres {
 		st := StreamSong(s, timbre, 1)
 		if !st.WaitPlayable() {
-			t.Fatal("não foi cancelada")
+			t.Fatal("it was not cancelled")
 		}
 		var played bytes.Buffer
 		r, buf := st.NewReader(), make([]byte, 5000)
@@ -52,16 +53,16 @@ func TestStreamMatchesExport(t *testing.T) {
 			}
 		}
 		if !bytes.Equal(played.Bytes(), RenderSongMix(s, timbre, 1)) {
-			t.Errorf("%s: o que tocou difere do exportado", timbre)
+			t.Errorf("%s: what played differs from what was exported", timbre)
 		}
 	}
 }
 
-// O volume é decidido antes de a parte mais alta ser gerada, e mesmo assim precisa caber nela.
+// The volume is decided before the loudest part is generated, and it still has to fit it.
 func TestVolumeFitsTheLoudestPart(t *testing.T) {
 	pcm := RenderSongMix(longSong(), TimbreReal, 1)
 	if peak := pcmPeak(pcm); peak < 0.6 || peak > limiterCeiling+0.001 {
-		t.Errorf("pico em %.2f", peak)
+		t.Errorf("peak at %.2f", peak)
 	}
 }
 
@@ -89,13 +90,13 @@ func TestLimiterNeverClips(t *testing.T) {
 		}
 		a, c := at(b)
 		if b > 0 && math.Abs(min(l.last, allowed)-previous) > 1e-9 {
-			t.Fatalf("bloco %d: o volume salta de %.3f para %.3f", b, previous, allowed)
+			t.Fatalf("block %d: the volume jumps from %.3f to %.3f", b, previous, allowed)
 		}
 		l.apply(a, c, allowed, next)
 		previous = l.last
 		for i := range a {
 			if v := max(a[i], -a[i], c[i], -c[i]); v > limiterCeiling+1e-5 {
-				t.Fatalf("bloco %d: amostra em %.3f", b, v)
+				t.Fatalf("block %d: sample at %.3f", b, v)
 			}
 		}
 		allowed = next
@@ -109,14 +110,14 @@ func TestPlayable(t *testing.T) {
 		ready, total, spent time.Duration
 		want                bool
 	}{
-		{"máquina rápida, ainda medindo", 1 * s, 200 * s, s / 50, false},
-		{"máquina rápida", 4 * s, 200 * s, s / 10, true},
-		{"gera no dobro da velocidade", 4 * s, 200 * s, 2 * s, true},
-		{"gera na velocidade em que toca", 4 * s, 200 * s, 4 * s, false},
-		{"gera na velocidade em que toca, com folga", 80 * s, 200 * s, 80 * s, true},
-		{"metade da velocidade", 80 * s, 200 * s, 160 * s, false},
-		{"metade da velocidade, quase pronta", 140 * s, 200 * s, 280 * s, true},
-		{"música curta pronta", 1 * s, 1 * s, s, true},
+		{"fast machine, still measuring", 1 * s, 200 * s, s / 50, false},
+		{"fast machine", 4 * s, 200 * s, s / 10, true},
+		{"generates at twice the speed", 4 * s, 200 * s, 2 * s, true},
+		{"generates at the speed it plays", 4 * s, 200 * s, 4 * s, false},
+		{"generates at the speed it plays, with slack", 80 * s, 200 * s, 80 * s, true},
+		{"half the speed", 80 * s, 200 * s, 160 * s, false},
+		{"half the speed, almost ready", 140 * s, 200 * s, 280 * s, true},
+		{"short song, ready", 1 * s, 1 * s, s, true},
 	} {
 		if got := playable(tc.ready, tc.total, tc.spent); got != tc.want {
 			t.Errorf("%s: %t", tc.name, got)
@@ -124,14 +125,15 @@ func TestPlayable(t *testing.T) {
 	}
 }
 
-// Se o som atrasa, o tocador recebe zero bytes sem erro, e o fim só vem quando tudo foi lido.
+// If the sound is late, the player gets zero bytes without an error, and the end only comes when
+// everything has been read.
 func TestReaderWaitsForSlowSound(t *testing.T) {
 	st := newStream()
 	r, buf := st.NewReader(), make([]byte, 8)
 	expect := func(n int, err error) {
 		t.Helper()
 		if gotN, gotErr := r.Read(buf); gotN != n || gotErr != err {
-			t.Fatalf("leu %d bytes e erro %v, esperado %d e %v", gotN, gotErr, n, err)
+			t.Fatalf("read %d bytes and error %v, want %d and %v", gotN, gotErr, n, err)
 		}
 	}
 	expect(0, nil)
@@ -153,7 +155,7 @@ func TestCancelStopsRendering(t *testing.T) {
 	st.WaitPlayable()
 	st.Cancel()
 	if st.WaitPlayable() {
-		t.Error("cancelada, não é para tocar")
+		t.Error("cancelled, it is not to be played")
 	}
 	deadline := time.Now().Add(5 * time.Second)
 	for {
@@ -164,11 +166,11 @@ func TestCancelStopsRendering(t *testing.T) {
 			break
 		}
 		if time.Now().After(deadline) {
-			t.Fatal("a geração não parou")
+			t.Fatal("the generation did not stop")
 		}
 		time.Sleep(time.Millisecond)
 	}
 	if got := len(st.Rendered()); got == 0 || got == len(st.pcm) {
-		t.Errorf("%d de %d bytes prontos", got, len(st.pcm))
+		t.Errorf("%d of %d bytes ready", got, len(st.pcm))
 	}
 }

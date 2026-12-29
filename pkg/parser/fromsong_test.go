@@ -21,7 +21,7 @@ func fromEvents(t *testing.T, events ...songfile.TimelineEvent) *model.Karaoke {
 func expect(t *testing.T, what string, got, want any) {
 	t.Helper()
 	if !reflect.DeepEqual(got, want) {
-		t.Errorf("%s:\n  %+v\nesperava:\n  %+v", what, got, want)
+		t.Errorf("%s:\n  %+v\nwant:\n  %+v", what, got, want)
 	}
 }
 
@@ -33,34 +33,34 @@ func TestFromSongMelodyAndLyrics(t *testing.T) {
 		}},
 		songfile.TimelineEvent{TimeMS: 2000, DurationMS: 1000, Syllables: []songfile.Syllable{
 			{DurationMS: 250, Pitch: "D4", Tied: true},
-			{Text: "fala", OffsetMS: 250, DurationMS: 750},
+			{Text: "speech", OffsetMS: 250, DurationMS: 750},
 		}})
-	expect(t, "melodia", k.Melody, []model.Note{
+	expect(t, "melody", k.Melody, []model.Note{
 		{StartMS: 1000, DurationMS: 500, Key: 60, Velocity: 100, Syllable: 0},
-		{StartMS: 1500, DurationMS: 750, Key: 62, Velocity: 70, Syllable: -1}, // a ligada foi unida
+		{StartMS: 1500, DurationMS: 750, Key: 62, Velocity: 70, Syllable: -1}, // the tied one was joined
 	})
-	expect(t, "letra", k.Lyrics, []model.Syllable{{StartMS: 1000, DurationMS: 500, Text: "lá "}, {StartMS: 2250, DurationMS: 750, Text: "fala"}})
-	expect(t, "cifras", k.Chords, []model.Chord{{StartMS: 1000, DurationMS: 1000, Name: "C"}})
-	expect(t, "instrumento", k.MelodyProgram, 41)
-	expect(t, "andamento", k.Tempos, []model.Tempo{{BPM: 120}})
+	expect(t, "lyrics", k.Lyrics, []model.Syllable{{StartMS: 1000, DurationMS: 500, Text: "lá "}, {StartMS: 2250, DurationMS: 750, Text: "speech"}})
+	expect(t, "chords", k.Chords, []model.Chord{{StartMS: 1000, DurationMS: 1000, Name: "C"}})
+	expect(t, "instrument", k.MelodyProgram, 41)
+	expect(t, "tempo", k.Tempos, []model.Tempo{{BPM: 120}})
 }
 
 func TestFromSongChordsAndSections(t *testing.T) {
 	k := fromEvents(t,
 		songfile.TimelineEvent{DurationMS: 1000, Lyric: "[INTRO]", ChordStr: "C"},
 		songfile.TimelineEvent{TimeMS: 1000, DurationMS: 1000, Lyric: "[INTRO]", ChordStr: "G"},
-		songfile.TimelineEvent{TimeMS: 2000, DurationMS: 1000, Lyric: "canta", Chord: &songfile.ChordEvent{Name: "Am"}},
+		songfile.TimelineEvent{TimeMS: 2000, DurationMS: 1000, Lyric: "sing", Chord: &songfile.ChordEvent{Name: "Am"}},
 		songfile.TimelineEvent{TimeMS: 3000, DurationMS: 1000, ChordStr: "F", Accompaniment: []songfile.Syllable{{DurationMS: 100, Pitch: "C3"}}},
-		songfile.TimelineEvent{TimeMS: 4000, DurationMS: 1000, ChordStr: "E", Syllables: []songfile.Syllable{{Text: "fala", DurationMS: 1000}}},
+		songfile.TimelineEvent{TimeMS: 4000, DurationMS: 1000, ChordStr: "E", Syllables: []songfile.Syllable{{Text: "sing", DurationMS: 1000}}},
 		songfile.TimelineEvent{TimeMS: 5000, DurationMS: 1000, Lyric: "[INTRO]"})
-	expect(t, "trechos", k.Sections, []model.Section{{DurationMS: 2000, Name: "[INTRO]"}, {StartMS: 5000, DurationMS: 1000, Name: "[INTRO]"}})
+	expect(t, "sections", k.Sections, []model.Section{{DurationMS: 2000, Name: "[INTRO]"}, {StartMS: 5000, DurationMS: 1000, Name: "[INTRO]"}})
 	var sounds []bool
 	for _, c := range k.Chords {
 		sounds = append(sounds, c.Sounds)
 	}
-	expect(t, "cifras que soam", sounds, []bool{true, true, true, false, true})
+	expect(t, "chords that sound", sounds, []bool{true, true, true, false, true})
 	if len(k.Melody) != 0 {
-		t.Errorf("melodia inesperada: %+v", k.Melody)
+		t.Errorf("unexpected melody: %+v", k.Melody)
 	}
 }
 
@@ -69,17 +69,17 @@ func TestFromSongTracks(t *testing.T) {
 		{OffsetMS: 500, DurationMS: 100, Pitch: "E3", Program: 34},
 		{DurationMS: 500, Pitch: "C3", Program: 34, Velocity: 90},
 		{DurationMS: 50, Drum: 38},
-		{DurationMS: 100, Pitch: "não é nota"},
+		{DurationMS: 100, Pitch: "not a note"},
 		{OffsetMS: 600, DurationMS: 900, Pitch: "E3", Program: 34, Tied: true},
 	}})
-	expect(t, "faixas", k.Tracks, []model.Track{
+	expect(t, "tracks", k.Tracks, []model.Track{
 		{Program: 34, Notes: []model.Note{{DurationMS: 500, Key: 48, Velocity: 90, Syllable: -1}, {StartMS: 500, DurationMS: 1000, Key: 52, Velocity: 80, Syllable: -1}}},
 		{Drums: true, Notes: []model.Note{{DurationMS: 50, Key: 38, Velocity: 80, Syllable: -1}}},
 	})
-	expect(t, "duração", k.DurationMS, int64(1500)) // a última nota passa do fim do evento
+	expect(t, "duration", k.DurationMS, int64(1500)) // the last note goes past the end of the event
 }
 
-// Um arquivo escrito à mão pode ter qualquer coisa: o resultado precisa valer mesmo assim.
+// A hand-written file can have anything: the result must be valid all the same.
 func TestFromSongAlwaysValid(t *testing.T) {
 	r := rand.New(rand.NewPCG(1, 2))
 	pitches := []string{"", "C4", "D4", "D4", "Bb3", "x", "C-9", "G99"}

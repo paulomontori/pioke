@@ -12,8 +12,8 @@ import (
 	"pioke/pkg/ui"
 )
 
-// fakeRenderer é um ui.Renderer mínimo que só conta quantas vezes RenderTick foi chamado, usado
-// pra verificar que Start encaminha os eventos do engine sem precisar de uma TUI/GUI real.
+// fakeRenderer is a minimal ui.Renderer that only counts how many times RenderTick was called, used
+// to check that Start forwards the engine's events without needing a real TUI/GUI.
 type fakeRenderer struct {
 	mu    sync.Mutex
 	ticks int
@@ -39,44 +39,44 @@ func (f *fakeRenderer) tickCount() int {
 
 func TestStartForwardsEventsAndStopStopsCleanly(t *testing.T) {
 	s := parser.FromSong(&songfile.Song{
-		Title:  "Teste",
-		Artist: "Testador",
+		Title:  "Test",
+		Artist: "Tester",
 		Timeline: []songfile.TimelineEvent{
 			{TimeMS: 0, DurationMS: 50, Lyric: "la"},
 		},
 	})
 
 	renderer := &fakeRenderer{}
-	opts := Options{Timbre: synth.TimbreAdditive, SongFile: "songs/teste.yaml"}
+	opts := Options{Timbre: synth.TimbreAdditive, SongFile: "songs/test.yaml"}
 	session := Start(s, renderer, Stream(s, opts), opts)
 
-	// Dá tempo pro engine (ticker de 10ms) emitir ao menos um evento antes de parar.
+	// Give the engine (10ms ticker) time to emit at least one event before stopping.
 	time.Sleep(30 * time.Millisecond)
 	session.Stop()
 
 	select {
 	case <-session.Done():
 	case <-time.After(2 * time.Second):
-		t.Fatal("done não fechou após stop()")
+		t.Fatal("done did not close after stop()")
 	}
 
 	if renderer.tickCount() == 0 {
-		t.Error("esperava ao menos uma chamada a RenderTick antes de stop()")
+		t.Error("want at least one call to RenderTick before stop()")
 	}
 }
 
 func TestStartWithoutRecordingDoesNotBlock(t *testing.T) {
-	s := parser.FromSong(&songfile.Song{Title: "Vazia"})
+	s := parser.FromSong(&songfile.Song{Title: "Empty"})
 
 	renderer := &fakeRenderer{}
-	opts := Options{Timbre: synth.TimbreAdditive, SongFile: "songs/vazia.yaml"}
+	opts := Options{Timbre: synth.TimbreAdditive, SongFile: "songs/empty.yaml"}
 	session := Start(s, renderer, Stream(s, opts), opts)
 	session.Stop()
 
 	select {
 	case <-session.Done():
 	case <-time.After(2 * time.Second):
-		t.Fatal("done não fechou após stop() em música sem timeline")
+		t.Fatal("done did not close after stop() on a song without a timeline")
 	}
 }
 
@@ -94,7 +94,7 @@ func fastCountdown(t *testing.T) {
 
 func TestResumeCountsDown(t *testing.T) {
 	fastCountdown(t)
-	s := parser.FromSong(&songfile.Song{Title: "Pausa", Timeline: []songfile.TimelineEvent{{DurationMS: 20000, Lyric: "la"}}})
+	s := parser.FromSong(&songfile.Song{Title: "Pause", Timeline: []songfile.TimelineEvent{{DurationMS: 20000, Lyric: "la"}}})
 	renderer := &fakeRenderer{}
 	session := Start(s, renderer, synth.NewStream(nil), Options{})
 	defer session.Stop()
@@ -108,36 +108,36 @@ func TestResumeCountsDown(t *testing.T) {
 		time.Sleep(countdownStep / 2)
 		got := renderer.lastEvent()
 		if got.Countdown != want || !got.Paused || got.Position != paused.Position || got.Song == nil {
-			t.Errorf("contagem %d: %+v", want, got)
+			t.Errorf("countdown %d: %+v", want, got)
 		}
 		time.Sleep(countdownStep / 2)
 	}
 	time.Sleep(60 * time.Millisecond)
 	if got := renderer.lastEvent(); got.Paused || got.Countdown != 0 || got.Position <= paused.Position {
-		t.Errorf("deveria ter voltado a tocar: %+v", got)
+		t.Errorf("it should be playing again: %+v", got)
 	}
 }
 
 func TestToggleDuringCountdownKeepsPaused(t *testing.T) {
 	fastCountdown(t)
-	s := parser.FromSong(&songfile.Song{Title: "Pausa", Timeline: []songfile.TimelineEvent{{DurationMS: 20000}}})
+	s := parser.FromSong(&songfile.Song{Title: "Pause", Timeline: []songfile.TimelineEvent{{DurationMS: 20000}}})
 	renderer := &fakeRenderer{}
 	session := Start(s, renderer, synth.NewStream(nil), Options{})
 	defer session.Stop()
 	time.Sleep(30 * time.Millisecond)
-	session.TogglePause() // pausa
-	session.TogglePause() // começa a contagem
+	session.TogglePause() // pause
+	session.TogglePause() // starts the countdown
 	time.Sleep(20 * time.Millisecond)
-	session.TogglePause() // desiste
+	session.TogglePause() // gives up
 	time.Sleep(5 * countdownStep)
 	if got := renderer.lastEvent(); !got.Paused || got.Countdown != 0 {
-		t.Errorf("deveria continuar pausada, sem contagem: %+v", got)
+		t.Errorf("it should still be paused, without a countdown: %+v", got)
 	}
 }
 
 func TestStopDuringCountdown(t *testing.T) {
 	fastCountdown(t)
-	s := parser.FromSong(&songfile.Song{Title: "Pausa", Timeline: []songfile.TimelineEvent{{DurationMS: 20000}}})
+	s := parser.FromSong(&songfile.Song{Title: "Pause", Timeline: []songfile.TimelineEvent{{DurationMS: 20000}}})
 	renderer := &fakeRenderer{}
 	session := Start(s, renderer, synth.NewStream(nil), Options{})
 	session.TogglePause()
@@ -146,13 +146,13 @@ func TestStopDuringCountdown(t *testing.T) {
 	ticks := renderer.tickCount()
 	time.Sleep(5 * countdownStep)
 	if renderer.tickCount() != ticks || session.eng.State() != model.STOPPED {
-		t.Error("a música voltou a tocar depois de Stop")
+		t.Error("the song played again after Stop")
 	}
 }
 
 func TestTogglePauseFreezesAndResumes(t *testing.T) {
 	fastCountdown(t)
-	s := parser.FromSong(&songfile.Song{Title: "Pausa", Timeline: []songfile.TimelineEvent{{DurationMS: 20000, ChordStr: "C", Lyric: "la"}}})
+	s := parser.FromSong(&songfile.Song{Title: "Pause", Timeline: []songfile.TimelineEvent{{DurationMS: 20000, ChordStr: "C", Lyric: "la"}}})
 	renderer := &fakeRenderer{}
 	opts := Options{Timbre: synth.TimbreAdditive}
 	session := Start(s, renderer, Stream(s, opts), opts)
@@ -163,48 +163,48 @@ func TestTogglePauseFreezesAndResumes(t *testing.T) {
 	time.Sleep(50 * time.Millisecond)
 	paused := renderer.lastEvent()
 	if !paused.Paused || paused.Song == nil {
-		t.Fatalf("a tela não foi avisada da pausa com a letra atual: %+v", paused)
+		t.Fatalf("the screen was not told about the pause with the current lyrics: %+v", paused)
 	}
 	time.Sleep(200 * time.Millisecond)
 	if got := renderer.lastEvent(); got.Position != paused.Position || !got.Paused {
-		t.Errorf("a música andou durante a pausa: %+v", got)
+		t.Errorf("the song moved during the pause: %+v", got)
 	}
 
 	session.TogglePause()
 	time.Sleep(resumeCountdown*countdownStep + 100*time.Millisecond)
 	if got := renderer.lastEvent(); got.Paused || got.Position < paused.Position {
-		t.Errorf("não retomou do ponto certo (%d): %+v", paused.Position, got)
+		t.Errorf("it did not resume from the right point (%d): %+v", paused.Position, got)
 	}
 }
 
 func TestStopWhilePaused(t *testing.T) {
-	s := parser.FromSong(&songfile.Song{Title: "Pausa", Timeline: []songfile.TimelineEvent{{DurationMS: 20000}}})
+	s := parser.FromSong(&songfile.Song{Title: "Pause", Timeline: []songfile.TimelineEvent{{DurationMS: 20000}}})
 	opts := Options{Timbre: synth.TimbreAdditive}
 	session := Start(s, &fakeRenderer{}, Stream(s, opts), opts)
 	session.TogglePause()
 	session.Stop()
 	session.Stop()
-	session.TogglePause() // depois do fim, não pode religar nada
+	session.TogglePause() // after the end, it must not turn anything back on
 	select {
 	case <-session.Done():
 	default:
-		t.Error("Done deveria estar fechado depois de Stop")
+		t.Error("Done should be closed after Stop")
 	}
 }
 
 func TestRecordingOfInterruptedSong(t *testing.T) {
-	s := parser.FromSong(&songfile.Song{Title: "Curta", Timeline: []songfile.TimelineEvent{{DurationMS: 400, Syllables: []songfile.Syllable{
+	s := parser.FromSong(&songfile.Song{Title: "Short", Timeline: []songfile.TimelineEvent{{DurationMS: 400, Syllables: []songfile.Syllable{
 		{Text: "a", OffsetMS: 100, DurationMS: 100, Pitch: "C4"}, {Text: "b", OffsetMS: 200, DurationMS: 200, Pitch: "D4"},
 	}}}})
 	run := func(wait func(*Session)) *Session {
 		session := Start(s, &fakeRenderer{}, synth.NewStream(nil), Options{})
 		wait(session)
 		session.Stop()
-		session.recording = &Recording{Song: s} // sem microfone no teste
+		session.recording = &Recording{Song: s} // no microphone in the test
 		return session
 	}
 	if session := run(func(*Session) {}); session.HasSinging() || session.Recording() != nil {
-		t.Error("parada antes da primeira nota, não há o que avaliar")
+		t.Error("stopped before the first note, there is nothing to score")
 	}
 	middle := run(func(session *Session) {
 		for session.eng.Position() < 210 {
@@ -212,9 +212,9 @@ func TestRecordingOfInterruptedSong(t *testing.T) {
 		}
 	})
 	if middle.Recording() == nil || middle.stoppedAtMS < 210 || middle.stoppedAtMS >= 400 {
-		t.Errorf("parada no meio em %dms, deveria valer nota", middle.stoppedAtMS)
+		t.Errorf("stopped halfway at %dms, it should be scored", middle.stoppedAtMS)
 	}
 	if end := run(func(session *Session) { <-session.Done() }); end.Recording() == nil || end.stoppedAtMS != 0 {
-		t.Errorf("até o fim: parada em %dms", end.stoppedAtMS)
+		t.Errorf("to the end: stopped at %dms", end.stoppedAtMS)
 	}
 }

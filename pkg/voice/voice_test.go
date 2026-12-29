@@ -7,7 +7,7 @@ import (
 
 const rate = 48000
 
-// sing gera uma voz sintética (harmônicos passando por duas ressonâncias) na altura midi(t).
+// sing generates a synthetic voice (harmonics going through two resonances) at pitch midi(t).
 func sing(seconds, level float64, midi func(t float64) float64) []float32 {
 	out := make([]float32, int(seconds*rate))
 	phase := 0.0
@@ -34,7 +34,7 @@ func process(p *Processor, in []float32) []float32 {
 	return out
 }
 
-// sungNotes mede as notas de um som estéreo, a cada 10 ms, sem o começo.
+// sungNotes measures the notes of a stereo sound, every 10 ms, without the start.
 func sungNotes(stereo []float32) []float64 {
 	t := newPitchTracker(rate)
 	var out []float64
@@ -64,26 +64,26 @@ func TestTunesToTheMelody(t *testing.T) {
 		target Target
 		want   float64
 	}{
-		{"pouco baixo", Tuned, 59.6, Target{Notes: []int{60}}, 60},
-		{"dois semitons acima", Tuned, 64.1, Target{Notes: []int{62}}, 62},
-		{"uma oitava abaixo da melodia", Tuned, 47.5, Target{Notes: []int{60}}, 48},
-		{"voz aguda", Tuned, 76.6, Target{Notes: []int{64}}, 76},
-		{"a mais próxima de duas", Tuned, 63.7, Target{Notes: []int{60, 64}}, 64},
-		{"longe da melodia fica na escala", Tuned, 65.8, Target{Notes: []int{60}, Scale: major.Scale}, 65},
-		{"sem melodia vai ao semitom", Autotune, 61.3, Target{}, 61},
-		{"autotune de longe", Autotune, 65.2, Target{Notes: []int{60}}, 60},
-		{"grave", Autotune, 41.4, Target{Notes: []int{53}}, 41},
+		{"slightly flat", Tuned, 59.6, Target{Notes: []int{60}}, 60},
+		{"two semitones above", Tuned, 64.1, Target{Notes: []int{62}}, 62},
+		{"an octave below the melody", Tuned, 47.5, Target{Notes: []int{60}}, 48},
+		{"high voice", Tuned, 76.6, Target{Notes: []int{64}}, 76},
+		{"the nearest of two", Tuned, 63.7, Target{Notes: []int{60, 64}}, 64},
+		{"far from the melody it stays in the scale", Tuned, 65.8, Target{Notes: []int{60}, Scale: major.Scale}, 65},
+		{"without a melody it goes to the semitone", Autotune, 61.3, Target{}, 61},
+		{"autotune from afar", Autotune, 65.2, Target{Notes: []int{60}}, 60},
+		{"low", Autotune, 41.4, Target{Notes: []int{53}}, 41},
 	} {
 		p := NewProcessor(rate, NewControls())
 		p.SetEffect(tc.effect)
-		// Sem ambiência, para medir só a afinação.
+		// Without ambience, to measure only the tuning.
 		dry := *p.effect.Load()
 		dry.reverb, dry.chorus = 0, 0
 		p.effect.Store(&dry)
 		p.SetTarget(tc.target)
 		notes := sungNotes(process(p, sing(1.5, 0.3, func(float64) float64 { return tc.sung })))
 		if len(notes) < 80 || worst(notes, tc.want) > 0.12 {
-			t.Errorf("%s: %d medidas, erro de até %.2f semitom", tc.name, len(notes), worst(notes, tc.want))
+			t.Errorf("%s: %d measurements, error of up to %.2f semitones", tc.name, len(notes), worst(notes, tc.want))
 		}
 	}
 }
@@ -94,11 +94,11 @@ func TestReverbKeepsThePitch(t *testing.T) {
 	p.SetEffect(Reverb)
 	notes := sungNotes(process(p, sing(1.5, 0.3, func(float64) float64 { return 57.5 })))
 	if len(notes) < 50 || worst(notes, 57.5) > 0.15 {
-		t.Errorf("a voz mudou de altura: %.2f", worst(notes, 57.5))
+		t.Errorf("the voice changed pitch: %.2f", worst(notes, 57.5))
 	}
 }
 
-// Uma emenda malfeita aparece como um salto entre duas amostras.
+// A bad splice shows up as a jump between two samples.
 func TestNoClicks(t *testing.T) {
 	vibrato := func(t float64) float64 { return 60 + 3*t + 0.4*math.Sin(2*math.Pi*5.5*t) }
 	in := sing(3, 0.3, vibrato)
@@ -116,7 +116,7 @@ func TestNoClicks(t *testing.T) {
 		p.SetTarget(Target{Notes: []int{60, 62, 64, 65, 67}})
 		outJump, peak := jump(process(p, in), 2)
 		if peak > 1 || outJump/peak > 2.5*inJump/inPeak {
-			t.Errorf("%s: pico %.2f, salto de %.3f do pico (a voz original tem %.3f)", e, peak, outJump/peak, inJump/inPeak)
+			t.Errorf("%s: peak %.2f, jump of %.3f of the peak (the original voice has %.3f)", e, peak, outJump/peak, inJump/inPeak)
 		}
 	}
 }
@@ -137,13 +137,13 @@ func TestLevels(t *testing.T) {
 	}
 	quiet, strong := loud(0.03), loud(0.6)
 	if ratio := strong / quiet; ratio > 6 || ratio < 1 {
-		t.Errorf("a diferença de 20 vezes deveria encolher, ficou em %.1f", ratio)
+		t.Errorf("the 20-fold difference should shrink, it was %.1f", ratio)
 	}
 	hum := sing(2, 0.002, func(float64) float64 { return 45 })
 	p := NewProcessor(rate, NewControls())
 	p.SetEffect(Reverb)
 	if got := rms(process(p, hum)[2*rate:]); got > 1e-4 {
-		t.Errorf("o ruído do microfone parado passou: %g", got)
+		t.Errorf("the noise of the idle microphone got through: %g", got)
 	}
 }
 
@@ -158,12 +158,12 @@ func TestSurvivesBadInput(t *testing.T) {
 	out := append(process(p, in), process(p, sing(1, 0.3, func(float64) float64 { return 60 }))...)
 	for _, v := range out {
 		if !(v >= -1 && v <= 1) {
-			t.Fatalf("saída inválida: %v", v)
+			t.Fatalf("invalid output: %v", v)
 		}
 	}
 }
 
-// Um segundo de voz por volta: precisa de bem menos que isso para acompanhar quem canta.
+// One second of voice per iteration: it needs much less than that to keep up with the singer.
 func BenchmarkTuned(b *testing.B) {
 	p := NewProcessor(rate, NewControls())
 	p.SetEffect(Tuned)

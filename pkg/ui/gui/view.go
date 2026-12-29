@@ -9,6 +9,7 @@ import (
 	"github.com/hajimehoshi/ebiten/v2/text/v2"
 	"github.com/hajimehoshi/ebiten/v2/vector"
 
+	"pioke/pkg/i18n"
 	"pioke/pkg/model"
 	"pioke/pkg/scoring"
 	"pioke/pkg/ui/lyrics"
@@ -49,10 +50,10 @@ var (
 	ColorProgressText  = color.RGBA{R: 180, G: 180, B: 190, A: 255}
 )
 
-// View desenha a tela de reprodução ao vivo: linha atual em destaque (com progresso por
-// sílaba/palavra), prévia da próxima linha, badge de acorde e barra de progresso. Mantém as spans
-// e a quebra em linhas em cache por música (só recalcula quando a música muda), já que elas não
-// dependem do tempo de reprodução — só a posição atual dentro delas muda a cada frame.
+// View draws the live playback screen: the current line highlighted (with progress by
+// syllable/word), a preview of the next line, the chord badge and the progress bar. It caches the
+// spans and the line breaks per song, because they do not depend on the playback time: only the
+// current position within them changes on each frame.
 type View struct {
 	fonts *Fonts
 
@@ -70,7 +71,7 @@ func (v *View) Render(screen *ebiten.Image, song *model.Karaoke, posMS int64, pa
 	screen.Fill(ColorBackground)
 
 	if song == nil {
-		v.drawCentered(screen, "Aguardando seleção de música...", v.fonts.Line, ColorHeader, screenHeight/2)
+		v.drawCentered(screen, i18n.T("Waiting for a song..."), v.fonts.Line, ColorHeader, screenHeight/2)
 		return
 	}
 
@@ -83,22 +84,23 @@ func (v *View) Render(screen *ebiten.Image, song *model.Karaoke, posMS int64, pa
 	v.drawControls(screen, paused, countdown)
 }
 
-// drawControls mostra os comandos no rodapé e, acima da letra, o aviso de pausa ou a contagem da
-// volta.
+// drawControls shows the commands in the footer and, above the lyrics, the pause notice or the
+// countdown to resume.
 func (v *View) drawControls(screen *ebiten.Image, paused bool, countdown int) {
 	switch {
 	case countdown > 0:
 		v.drawCentered(screen, strconv.Itoa(countdown), v.fonts.Countdown, ColorCurrent, pausedLabelY)
 	case paused:
-		v.drawCentered(screen, "PAUSADO", v.fonts.Chord, ColorCurrent, pausedLabelY)
+		v.drawCentered(screen, i18n.T("PAUSED"), v.fonts.Chord, ColorCurrent, pausedLabelY)
 	}
 	boxes := controlBoxes(v.fonts, paused, countdown)
 	mx, my := ebiten.CursorPosition()
 	drawControlBoxes(screen, v.fonts, boxes, controlAt(boxes, mx, my))
 }
 
-// ensureCache recalcula spans/lines quando a música mudou desde o último Render — elas não
-// dependem de posMS, só do conteúdo da música e da largura disponível na tela (fixa aqui).
+// ensureCache recomputes spans/lines when the song has changed since the last Render. They do not
+// depend on posMS, only on the content of the song and on the width available on screen (fixed
+// here).
 func (v *View) ensureCache(song *model.Karaoke) {
 	if song == v.cachedSong {
 		return
@@ -120,7 +122,7 @@ func (v *View) drawHeader(screen *ebiten.Image, song *model.Karaoke) {
 		header += fmt.Sprintf("  |  BPM: %d", bpm)
 	}
 	if song.Key != "" {
-		header += "  |  Tom: " + song.Key
+		header += i18n.T("  |  Key: ") + song.Key
 	}
 	v.drawText(screen, truncateToWidth(header, v.fonts.Header, chordBadgeX-sidePadding-20), v.fonts.Header, ColorHeader, sidePadding, 20, text.AlignStart)
 }
@@ -138,7 +140,7 @@ func (v *View) drawChordBadge(screen *ebiten.Image, chord string) {
 
 func (v *View) drawLyrics(screen *ebiten.Image, posMS int64) {
 	if len(v.spans) == 0 {
-		v.drawCentered(screen, "(sem letra)", v.fonts.Line, ColorUpcoming, currentLineY)
+		v.drawCentered(screen, i18n.T("(no lyrics)"), v.fonts.Line, ColorUpcoming, currentLineY)
 		return
 	}
 
@@ -154,9 +156,9 @@ func (v *View) drawLyrics(screen *ebiten.Image, posMS int64) {
 	}
 }
 
-// drawLine desenha os spans de uma linha lado a lado, centralizados horizontalmente, coloridos
-// conforme já foram cantados (índice global < activeIdx), estão tocando agora (== activeIdx) ou
-// ainda não chegaram (> activeIdx).
+// drawLine draws the spans of a line side by side, centered horizontally, colored according to
+// whether they were already sung (global index < activeIdx), are playing now (== activeIdx) or have
+// not come yet (> activeIdx).
 func (v *View) drawLine(screen *ebiten.Image, line []lyrics.Span, lineStart, activeIdx int, y float64) {
 	full := lyrics.Text(line)
 	totalWidth := text.Advance(full, v.fonts.Line)
@@ -216,9 +218,8 @@ func (v *View) drawTextAligned(screen *ebiten.Image, s string, face *text.GoText
 	drawTextAt(screen, s, face, col, x, y, primaryAlign, secondaryAlign)
 }
 
-// drawTextAt desenha s com face/cor/alinhamento numa posição (x, y) — função livre (em vez de
-// método) pra ser reaproveitada por qualquer tela do pacote (View, SelectScreen, ...), não só pela
-// que a criou.
+// drawTextAt draws s with a face/color/alignment at a position (x, y). It is a free function
+// instead of a method so that any screen of the package can use it.
 func drawTextAt(screen *ebiten.Image, s string, face *text.GoTextFace, col color.Color, x, y float64, primaryAlign, secondaryAlign text.Align) {
 	op := &text.DrawOptions{}
 	op.GeoM.Translate(x, y)

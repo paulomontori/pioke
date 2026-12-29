@@ -9,7 +9,7 @@ import (
 func TestLibraryScan(t *testing.T) {
 	tempDir := t.TempDir()
 
-	// Arquivo 1 Válido (JSON com wrapper metadata)
+	// Valid file 1 (JSON with a metadata wrapper)
 	song1 := []byte(`{
 		"metadata": {
 			"title": "Evidências",
@@ -20,7 +20,7 @@ func TestLibraryScan(t *testing.T) {
 	}`)
 	_ = os.WriteFile(filepath.Join(tempDir, "evidencias.json"), song1, 0644)
 
-	// Arquivo 2 Válido (JSON plano)
+	// Valid file 2 (flat JSON)
 	song2 := []byte(`{
 		"title": "Ainda Ontem Chorei de Saudade",
 		"artist": "João Mineiro & Marciano",
@@ -29,7 +29,7 @@ func TestLibraryScan(t *testing.T) {
 	}`)
 	_ = os.WriteFile(filepath.Join(tempDir, "ainda_ontem.json"), song2, 0644)
 
-	// Arquivo 3 Válido (YAML plano)
+	// Valid file 3 (flat YAML)
 	song3 := []byte(`
 title: "Boate Azul"
 artist: "Joaquim & Manuel"
@@ -38,40 +38,40 @@ key: "Dm"
 `)
 	_ = os.WriteFile(filepath.Join(tempDir, "boate_azul.yaml"), song3, 0644)
 
-	// Arquivo Inválido (Deve ser ignorado pela extensão)
-	_ = os.WriteFile(filepath.Join(tempDir, "invalido.txt"), []byte("conteudo qualquer"), 0644)
+	// Invalid file (must be ignored because of the extension)
+	_ = os.WriteFile(filepath.Join(tempDir, "invalid.txt"), []byte("any content"), 0644)
 
-	// Arquivo JSON Inválido sem título (Deve ser ignorado)
-	_ = os.WriteFile(filepath.Join(tempDir, "sem_titulo.json"), []byte(`{"foo": "bar"}`), 0644)
+	// Invalid JSON file without a title (must be ignored)
+	_ = os.WriteFile(filepath.Join(tempDir, "no_title.json"), []byte(`{"foo": "bar"}`), 0644)
 
 	lib := NewLibrary(tempDir)
 	items, err := lib.Scan()
 	if err != nil {
-		t.Fatalf("Erro inesperado no Scan: %v", err)
+		t.Fatalf("unexpected error in Scan: %v", err)
 	}
 
 	if len(items) != 3 {
-		t.Fatalf("Esperado 3 faixas na biblioteca, encontrado %d", len(items))
+		t.Fatalf("want 3 tracks in the library, found %d", len(items))
 	}
 
-	// Verifica ordenação alfabética por Título ("Ainda Ontem...", "Boate Azul", "Evidências")
+	// Checks the alphabetical order by title ("Ainda Ontem...", "Boate Azul", "Evidências")
 	if items[0].Title != "Ainda Ontem Chorei de Saudade" {
-		t.Errorf("Esperado primeira música 'Ainda Ontem Chorei de Saudade', obtido '%s'", items[0].Title)
+		t.Errorf("want first song 'Ainda Ontem Chorei de Saudade', got '%s'", items[0].Title)
 	}
 
 	if items[1].Title != "Boate Azul" {
-		t.Errorf("Esperado segunda música 'Boate Azul', obtido '%s'", items[1].Title)
+		t.Errorf("want second song 'Boate Azul', got '%s'", items[1].Title)
 	}
 
 	if items[2].Title != "Evidências" {
-		t.Errorf("Esperado terceira música 'Evidências', obtido '%s'", items[2].Title)
+		t.Errorf("want third song 'Evidências', got '%s'", items[2].Title)
 	}
 }
 
 func TestLibraryGetSong(t *testing.T) {
 	tempDir := t.TempDir()
 
-	// Teste JSON
+	// JSON test
 	jsonPath := filepath.Join(tempDir, "song.json")
 	jsonContent := []byte(`{
 		"title": "Test JSON Song",
@@ -80,7 +80,7 @@ func TestLibraryGetSong(t *testing.T) {
 	}`)
 	_ = os.WriteFile(jsonPath, jsonContent, 0644)
 
-	// Teste YAML
+	// YAML test
 	yamlPath := filepath.Join(tempDir, "song.yaml")
 	yamlContent := []byte(`
 title: "Test YAML Song"
@@ -93,42 +93,42 @@ timeline: []
 
 	songJSON, err := lib.GetSong(jsonPath)
 	if err != nil {
-		t.Fatalf("Erro ao buscar música JSON com GetSong: %v", err)
+		t.Fatalf("error getting a JSON song with GetSong: %v", err)
 	}
 	if songJSON.Title != "Test JSON Song" {
-		t.Errorf("Título esperado 'Test JSON Song', obtido '%s'", songJSON.Title)
+		t.Errorf("want title 'Test JSON Song', got '%s'", songJSON.Title)
 	}
 
 	songYAML, err := lib.GetSong(yamlPath)
 	if err != nil {
-		t.Fatalf("Erro ao buscar música YAML com GetSong: %v", err)
+		t.Fatalf("error getting a YAML song with GetSong: %v", err)
 	}
 	if songYAML.Title != "Test YAML Song" {
-		t.Errorf("Título esperado 'Test YAML Song', obtido '%s'", songYAML.Title)
+		t.Errorf("want title 'Test YAML Song', got '%s'", songYAML.Title)
 	}
 }
 
-// evidencias_2.json não informa tempos: sem a validação do parser, todos os eventos caíam em 0ms.
+// evidencias_2.json has no times: without the parser's validation, every event fell at 0ms.
 func TestLoadSongFillsMissingTimesAndMetadata(t *testing.T) {
 	s, err := LoadSong(filepath.Join("..", "..", "songs", "evidencias_2.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if s.Title != "Evidências" || s.BPM() != 99 || s.Key != "E" || s.TimeSig != "4/4" {
-		t.Errorf("metadados não promovidos: %q bpm=%d tom=%q compasso=%q", s.Title, s.BPM(), s.Key, s.TimeSig)
+		t.Errorf("metadata not promoted: %q bpm=%d key=%q time signature=%q", s.Title, s.BPM(), s.Key, s.TimeSig)
 	}
 	for i := 1; i < len(s.Chords); i++ {
 		if s.Chords[i].StartMS <= s.Chords[i-1].StartMS {
-			t.Fatalf("cifra %d em %dms não vem depois da anterior", i, s.Chords[i].StartMS)
+			t.Fatalf("chord %d at %dms does not come after the previous one", i, s.Chords[i].StartMS)
 		}
 	}
 }
 
 func TestLoadSongRejectsInvalidTimestamp(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "ruim.yaml")
+	path := filepath.Join(t.TempDir(), "bad.yaml")
 	_ = os.WriteFile(path, []byte("title: X\ntimeline:\n  - timestamp: abc\n"), 0o644)
 	if _, err := LoadSong(path); err == nil {
-		t.Error("esperava erro para timestamp inválido")
+		t.Error("want an error for an invalid timestamp")
 	}
 }
 
@@ -142,10 +142,10 @@ func TestMetadataKnowsIfThereAreLyrics(t *testing.T) {
 		content string
 		want    bool
 	}{
-		"cantada.musicxml":      {score(`<lyric><text>lá</text></lyric>`), true},
+		"sung.musicxml":         {score(`<lyric><text>lá</text></lyric>`), true},
 		"instrumental.musicxml": {score(""), false},
-		"cantada.yaml":          {"title: T\nartist: A\nbpm: 100\ntimeline:\n  - {timestamp: \"00:00.00\", lyric: \"[INTRO]\", chord: C}\n  - {timestamp: \"00:02.00\", lyric: \"lá\", chord: G}\n", true},
-		"cifra.yaml":            {"title: T\nartist: A\nbpm: 100\ntimeline:\n  - {timestamp: \"00:00.00\", lyric: \"[INTRO]\", chord: C}\n  - {timestamp: \"00:02.00\", chord: G}\n", false},
+		"sung.yaml":             {"title: T\nartist: A\nbpm: 100\ntimeline:\n  - {timestamp: \"00:00.00\", lyric: \"[INTRO]\", chord: C}\n  - {timestamp: \"00:02.00\", lyric: \"lá\", chord: G}\n", true},
+		"chords.yaml":           {"title: T\nartist: A\nbpm: 100\ntimeline:\n  - {timestamp: \"00:00.00\", lyric: \"[INTRO]\", chord: C}\n  - {timestamp: \"00:02.00\", chord: G}\n", false},
 	} {
 		path := filepath.Join(dir, name)
 		if err := os.WriteFile(path, []byte(tc.content), 0o600); err != nil {

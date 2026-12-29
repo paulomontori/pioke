@@ -1,5 +1,5 @@
-lista: "Marcha Soldado", "Tradicional brasileira", 112 BPM, tom "C", com letra: true
-música: "Marcha Soldado", "Tradicional brasileira", 112 BPM, tom "C", compasso "2/4"
-duração: 17143 ms
-letra: true, em 0 ms
-# cifras
+list: "Marcha Soldado", "Tradicional brasileira", 112 BPM, key "C", with lyrics: true
+song: "Marcha Soldado", "Tradicional brasileira", 112 BPM, key "C", time signature "2/4"
+duration: 17143 ms
+lyrics: true, at 0 ms
+# chords

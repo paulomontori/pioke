@@ -12,6 +12,7 @@ import (
 
 	"pioke/pkg/audio"
 	"pioke/pkg/cliflags"
+	"pioke/pkg/i18n"
 	"pioke/pkg/model"
 	"pioke/pkg/playback"
 	"pioke/pkg/scoring"
@@ -19,15 +20,16 @@ import (
 	"pioke/pkg/synth"
 )
 
-// runScore implementa o subcomando "score": avalia uma gravação salva por -record (ver
-// playback.RecordingMeta) contra a melodia de referência da música original, sob o nível de
-// dificuldade escolhido, e imprime o resultado no terminal.
+// runScore implements the "score" subcommand: it rates a recording saved by -record (see
+// playback.RecordingMeta) against the reference melody of the original song, at the chosen
+// difficulty, and prints the result to the terminal.
 func runScore(args []string) {
 	fs := flag.NewFlagSet("score", flag.ExitOnError)
-	level := fs.String("level", "medium", "Nível de dificuldade: easy, medium ou hard")
-	songFile := fs.String("song", "", "Caminho da música de referência (padrão: a música gravada nos metadados da gravação)")
+	level := fs.String("level", "medium", i18n.T("Difficulty: easy, medium or hard"))
+	fs.String("lang", "", i18n.T("Language: en (English) or pt (Portuguese); the default is the one chosen in the window's settings, or en")) // already read by language
+	songFile := fs.String("song", "", i18n.T("Path of the reference song (default: the one in the recording's metadata)"))
 	fs.Usage = func() {
-		fmt.Fprintln(os.Stderr, "uso: pioke-cli score <gravacao.wav> [-level easy|medium|hard] [-song musica.yaml]")
+		fmt.Fprintln(os.Stderr, i18n.T("usage: pioke-cli score <recording.wav> [-level easy|medium|hard] [-song song.yaml]"))
 		fs.PrintDefaults()
 	}
 	positional, err := cliflags.ParseInterspersed(fs, args)
@@ -39,7 +41,7 @@ func runScore(args []string) {
 
 	meta, err := loadRecordingMeta(wavPath)
 	if err != nil {
-		log.Fatalf("erro ao carregar metadados da gravação: %v", err)
+		log.Fatalf(i18n.T("error loading the recording's metadata: %v"), err)
 	}
 
 	sf := *songFile
@@ -47,15 +49,15 @@ func runScore(args []string) {
 		sf = meta.SongFile
 	}
 	if sf == "" {
-		log.Fatalf("não foi possível determinar a música de referência (metadados sem song_file) — informe com -song")
+		log.Fatal(i18n.T("could not tell which song is the reference (metadata without song_file); give it with -song"))
 	}
 
 	s, err := song.LoadSong(sf)
 	if err != nil {
-		log.Fatalf("erro ao carregar a música %s: %v\n", sf, err)
+		log.Fatalf(i18n.T("error loading the song %s: %v\n"), sf, err)
 	}
 
-	// A nota compara com a música como ela tocou, no mesmo tom e velocidade.
+	// The score compares with the song as it was played, in the same key and at the same speed.
 	s = playback.Options{Transpose: meta.Transpose, Speed: meta.Speed}.Arrange(s)
 
 	preset, err := scoring.PresetByName(*level)
@@ -65,10 +67,10 @@ func runScore(args []string) {
 
 	pcm, sampleRate, channels, err := audio.ReadWAV(wavPath)
 	if err != nil {
-		log.Fatalf("erro ao ler gravação %s: %v", wavPath, err)
+		log.Fatalf(i18n.T("error reading the recording %s: %v"), wavPath, err)
 	}
 	if channels != 1 {
-		log.Fatalf("gravação %s tem %d canais; esperado mono (1 canal)", wavPath, channels)
+		log.Fatalf(i18n.T("the recording %s has %d channels; expected mono (1 channel)"), wavPath, channels)
 	}
 
 	result := scoring.Score(playback.Until(s, meta.StoppedAtMS), pcm, sampleRate, meta.PlaybackOffsetMS, preset, playedAudio(s, meta))
@@ -79,8 +81,8 @@ func runScore(args []string) {
 	printScoreReport(title, result, partialLabel(s, meta.StoppedAtMS))
 }
 
-// playedAudio refaz o áudio que tocou durante a gravação, ou retorna nil se os metadados não dizem com
-// que timbre foi.
+// playedAudio rebuilds the audio that was playing during the recording, or returns nil if the
+// metadata does not say which timbre it had.
 func playedAudio(s *model.Karaoke, meta playback.RecordingMeta) []byte {
 	if meta.Timbre == "" {
 		return nil
@@ -92,73 +94,73 @@ func playedAudio(s *model.Karaoke, meta playback.RecordingMeta) []byte {
 	return playback.Render(s, playback.Options{Timbre: timbre, NoGuide: meta.NoGuide, GuideVolume: meta.GuideVolume})
 }
 
-// loadRecordingMeta lê o .json de metadados salvo ao lado do .wav pelo modo -record (mesmo nome
-// base, ver playback.finishRecording).
+// loadRecordingMeta reads the metadata .json that -record saves next to the .wav (same base name,
+// see playback.finishRecording).
 func loadRecordingMeta(wavPath string) (playback.RecordingMeta, error) {
 	metaPath := strings.TrimSuffix(wavPath, filepath.Ext(wavPath)) + ".json"
 	data, err := os.ReadFile(metaPath)
 	if err != nil {
-		return playback.RecordingMeta{}, fmt.Errorf("não foi possível ler %s (esperado ao lado do WAV, gerado por -record): %w", metaPath, err)
+		return playback.RecordingMeta{}, i18n.Errorf("could not read %s (expected next to the WAV, written by -record): %w", metaPath, err)
 	}
 	var meta playback.RecordingMeta
 	if err := json.Unmarshal(data, &meta); err != nil {
-		return playback.RecordingMeta{}, fmt.Errorf("metadados inválidos em %s: %w", metaPath, err)
+		return playback.RecordingMeta{}, i18n.Errorf("invalid metadata in %s: %w", metaPath, err)
 	}
 	return meta, nil
 }
 
-// partialLabel avisa até onde vale a nota de uma música interrompida em stoppedAtMS; é vazio se ela tocou
-// até o fim.
+// partialLabel says how far the score goes for a song that was interrupted at stoppedAtMS; it is
+// empty if the song played to the end.
 func partialLabel(s *model.Karaoke, stoppedAtMS int64) string {
 	if stoppedAtMS <= 0 {
 		return ""
 	}
 	clock := func(ms int64) string { return fmt.Sprintf("%02d:%02d", ms/60000, ms/1000%60) }
-	return fmt.Sprintf("Nota parcial: a música foi parada em %s de %s.", clock(stoppedAtMS), clock(s.DurationMS))
+	return i18n.Sprintf("Partial score: the song was stopped at %s of %s.", clock(stoppedAtMS), clock(s.DurationMS))
 }
 
-// printScoreReport imprime o resultado da avaliação no terminal: pontuação final, os três
-// componentes que a compõem, e o detalhamento por nota (sílaba, se coberta, desvio de afinação em
-// cents e desvio de onset em ms).
+// printScoreReport prints the result to the terminal: final score, the three components that make
+// it up, and the details of each note (syllable, whether it was covered, pitch deviation in cents
+// and onset deviation in ms).
 func printScoreReport(title string, result scoring.Result, partial string) {
-	fmt.Printf("\n%s — nível %s\n", title, result.Preset.Name)
+	fmt.Printf(i18n.T("\n%s (level: %s)\n"), title, result.Preset.Name)
 	if partial != "" {
 		fmt.Println(partial)
 	}
 	switch result.Verdict() {
 	case scoring.VerdictNoMelody:
-		fmt.Println("Esta música não tem a melodia cadastrada, então não dá para avaliar o canto.")
+		fmt.Println(i18n.T("This song's melody is not in the file, so the singing can't be scored."))
 		return
 	case scoring.VerdictNoVoice:
-		fmt.Println("Nenhuma voz foi captada. Confira se o microfone certo está ligado.")
+		fmt.Println(i18n.T("No voice was picked up. Check that the right microphone is on."))
 		return
 	}
-	fmt.Printf("Pontuação final: %.0f/100\n", result.FinalScore)
-	fmt.Printf("  Afinação:  %5.1f  (peso %.0f%%)\n", result.PitchScore, result.Preset.WeightPitch)
-	fmt.Printf("  Ritmo:     %5.1f  (peso %.0f%%)\n", result.RhythmScore, result.Preset.WeightRhythm)
-	fmt.Printf("  Cobertura: %5.1f  (peso %.0f%%)\n", result.CoverageScore, result.Preset.WeightCoverage)
+	fmt.Printf(i18n.T("Final score: %.0f/100\n"), result.FinalScore)
+	fmt.Printf(i18n.T("  Pitch:     %5.1f  (weight %.0f%%)\n"), result.PitchScore, result.Preset.WeightPitch)
+	fmt.Printf(i18n.T("  Rhythm:    %5.1f  (weight %.0f%%)\n"), result.RhythmScore, result.Preset.WeightRhythm)
+	fmt.Printf(i18n.T("  Coverage:  %5.1f  (weight %.0f%%)\n"), result.CoverageScore, result.Preset.WeightCoverage)
 
 	if result.SpeakerOnly {
-		fmt.Println("\nAviso: a gravação parece ter só o som da caixa, sem ninguém cantando.")
-		fmt.Println("Essa nota não é confiável. Cante mais perto do microfone ou use fone de ouvido.")
+		fmt.Println(i18n.T("\nWarning: the recording seems to have only the sound of the speakers, with nobody singing."))
+		fmt.Println(i18n.T("This score is not reliable. Sing closer to the microphone or use headphones."))
 	}
 
 	if best, worst, ok := result.BestAndWorst(); ok {
-		fmt.Printf("\nMelhor trecho:  %q (%.0f)\n", best.Lyric, best.Score)
-		fmt.Printf("Para melhorar:  %q (%.0f)\n", worst.Lyric, worst.Score)
+		fmt.Printf(i18n.T("\nBest part:   %q (%.0f)\n"), best.Lyric, best.Score)
+		fmt.Printf(i18n.T("To improve:  %q (%.0f)\n"), worst.Lyric, worst.Score)
 	}
 
-	fmt.Println("\nDetalhamento por nota (* = começo mais tolerante):")
+	fmt.Println(i18n.T("\nNote by note (* = more forgiving start):"))
 	for _, nb := range result.Notes {
 		lyric := nb.Lyric
 		if lyric == "" {
-			lyric = "(sem sílaba)"
+			lyric = i18n.T("(no syllable)")
 		}
 		if !nb.Covered {
 			if nb.RhythmScore > 0 || nb.OnsetDeviationMS != 0 {
-				fmt.Printf("  [%6dms] %-4s %-12s -- sem afinação capturada na janela da nota (onset %+dms)\n", nb.StartMS, nb.Pitch, lyric, nb.OnsetDeviationMS)
+				fmt.Printf(i18n.T("  [%6dms] %-4s %-12s -- no pitch captured during the note (onset %+dms)\n"), nb.StartMS, nb.Pitch, lyric, nb.OnsetDeviationMS)
 			} else {
-				fmt.Printf("  [%6dms] %-4s %-12s -- sem voz detectada\n", nb.StartMS, nb.Pitch, lyric)
+				fmt.Printf(i18n.T("  [%6dms] %-4s %-12s -- no voice detected\n"), nb.StartMS, nb.Pitch, lyric)
 			}
 			continue
 		}
@@ -168,27 +170,27 @@ func printScoreReport(title string, result scoring.Result, partial string) {
 		}
 		octaveMark := ""
 		if nb.OctaveCorrected {
-			octaveMark = " (oitava)"
+			octaveMark = i18n.T(" (octave)")
 		}
-		fmt.Printf("  [%6dms] %-4s %-12s afinação %5.1f (%+.0fct%s)  ritmo %5.1f (%+dms)  nota %5.1f%s\n",
+		fmt.Printf(i18n.T("  [%6dms] %-4s %-12s pitch %5.1f (%+.0fct%s)  rhythm %5.1f (%+dms)  score %5.1f%s\n"),
 			nb.StartMS, nb.Pitch, lyric, nb.PitchScore, nb.CentsDeviation, octaveMark, nb.RhythmScore, nb.OnsetDeviationMS, nb.Score, warmupMark)
 	}
 
 	worst := worstNotes(result.Notes, 3)
 	if len(worst) > 0 {
-		fmt.Println("\nPontos de atenção:")
+		fmt.Println(i18n.T("\nNotes to work on:"))
 		for _, nb := range worst {
 			lyric := nb.Lyric
 			if lyric == "" {
-				lyric = "(sem sílaba)"
+				lyric = i18n.T("(no syllable)")
 			}
-			fmt.Printf("  [%6dms] %-4s %-12s nota %.1f\n", nb.StartMS, nb.Pitch, lyric, nb.Score)
+			fmt.Printf(i18n.T("  [%6dms] %-4s %-12s score %.1f\n"), nb.StartMS, nb.Pitch, lyric, nb.Score)
 		}
 	}
 }
 
-// worstNotes retorna até n notas cobertas com a menor pontuação combinada — as candidatas mais
-// úteis pra mostrar como feedback de "essa parte você mandou mal".
+// worstNotes returns up to n covered notes with the lowest combined score: the most useful ones to
+// show as "this is where you slipped".
 func worstNotes(notes []scoring.NoteBreakdown, n int) []scoring.NoteBreakdown {
 	var covered []scoring.NoteBreakdown
 	for _, nb := range notes {

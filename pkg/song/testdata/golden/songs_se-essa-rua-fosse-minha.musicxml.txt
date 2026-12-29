@@ -1,8 +1,8 @@
-lista: "Se Essa Rua Fosse Minha", "Tradicional brasileira", 96 BPM, tom "Am", com letra: true
-música: "Se Essa Rua Fosse Minha", "Tradicional brasileira", 96 BPM, tom "Am", compasso "4/4"
-duração: 77500 ms
-letra: true, em 0 ms
-# cifras
+list: "Se Essa Rua Fosse Minha", "Tradicional brasileira", 96 BPM, key "Am", with lyrics: true
+song: "Se Essa Rua Fosse Minha", "Tradicional brasileira", 96 BPM, key "Am", time signature "4/4"
+duration: 77500 ms
+lyrics: true, at 0 ms
+# chords
    1250 Am
    6250 E7
   16250 Am

@@ -2,12 +2,12 @@ package voice
 
 import "math"
 
-// biquad é um filtro de segunda ordem.
+// biquad is a second-order filter.
 type biquad struct{ b0, b1, b2, a1, a2, z1, z2 float64 }
 
 func (f *biquad) next(x float64) float64 {
 	y := f.b0*x + f.z1
-	f.z1 = f.b1*x - f.a1*y + f.z2 + 1e-20 // o resto evita números minúsculos, que são lentos
+	f.z1 = f.b1*x - f.a1*y + f.z2 + 1e-20 // the rest avoids tiny numbers, which are slow
 	f.z2 = f.b2*x - f.a2*y
 	return y
 }
@@ -33,18 +33,19 @@ func highShelf(rate, hz, db float64) biquad {
 	}
 }
 
-// leveler deixa o volume da voz parecido entre quem canta alto e baixo, e cala o microfone parado.
+// leveler keeps the voice volume similar between those who sing loudly and softly, and silences an
+// idle microphone.
 type leveler struct {
 	attack, release, slow float64
-	env                   float64 // volume recente
+	env                   float64 // recent volume
 	hold, holdLen         int
 	gate, gain            float64
 }
 
 const (
 	targetLevel = 0.16  // -16 dB
-	gateOpen    = 0.006 // -44 dB; abaixo de metade disso, depois de um tempo, silêncio
-	maxBoost    = 5.0   // +14 dB: mais que isso traz a microfonia
+	gateOpen    = 0.006 // -44 dB; below half of that, after a while, silence
+	maxBoost    = 5.0   // +14 dB: more than that brings feedback
 	minBoost    = 0.35
 )
 
@@ -69,7 +70,7 @@ func (l *leveler) next(x float64) float64 {
 	open := 0.0
 	if l.hold > 0 {
 		open = 1
-		// Metade da diferença: a pessoa ainda pode cantar mais forte ou mais fraco.
+		// Half of the difference: the person can still sing louder or softer.
 		want := min(max(math.Sqrt(targetLevel/max(l.env, 1e-4)), minBoost), maxBoost)
 		l.gain += (want - l.gain) * l.slow
 	}
@@ -81,7 +82,7 @@ func (l *leveler) next(x float64) float64 {
 	return x * l.gain * l.gate
 }
 
-// chorus soma duas cópias da voz com um atraso que balança, uma de cada lado.
+// chorus adds two copies of the voice with a swaying delay, one on each side.
 type chorus struct {
 	buf    []float64
 	pos    int
@@ -115,7 +116,7 @@ func (c *chorus) next(x float64) (l, r float64) {
 	return out[0], out[1]
 }
 
-// reverb é uma sala no desenho do Freeverb: filtros pente em paralelo e passa-tudo em série.
+// reverb is a room in the Freeverb design: comb filters in parallel and all-pass filters in series.
 type reverb struct {
 	pre       []float64
 	prePos    int

@@ -2,69 +2,71 @@ package synth
 
 import (
 	"cmp"
-	"fmt"
 	"math"
 	"slices"
 
 	"github.com/sinshu/go-meltysynth/meltysynth"
 
+	"pioke/pkg/i18n"
 	"pioke/pkg/model"
 	"pioke/pkg/soundfont"
 )
 
 const (
-	// guideProgram é o instrumento da melodia guia quando há letra: o clarinete tem ataque claro e som
-	// estável, fácil de seguir, e não se confunde com a voz de quem canta.
+	// guideProgram is the instrument of the guide melody when there are lyrics: the clarinet has a
+	// clear attack and a steady sound, easy to follow, and is not mistaken for the singer's voice.
 	guideProgram = 72
-	// chordProgram toca os acordes de eventos sem melodia.
+	// chordProgram plays the chords of events without a melody.
 	chordProgram = 25
 
 	guideVelocity = 100
 
-	melodyVolume        = 112 // volume do canal da melodia, 0 a 127
+	melodyVolume        = 112 // volume of the melody channel, 0 to 127
 	accompanimentVolume = 78
 	backingVolume       = 105
-	// drumGain aumenta o volume da bateria em relação ao resto do acompanhamento: as batidas são curtas e
-	// sumiriam atrás das notas sustentadas.
+	// drumGain raises the volume of the drums relative to the rest of the accompaniment: the hits
+	// are short and would get lost behind the sustained notes.
 	drumGain = 1.4
 
 	drumChannel = 9
-	// tailMS é quanto o som ainda ressoa depois da última nota.
+	// tailMS is how long the sound still rings after the last note.
 	tailMS = 450
-	// realPeak é o pico do áudio final: um pouco abaixo do máximo, para não distorcer na caixa.
+	// realPeak is the peak of the final audio: a little below the maximum, so as not to distort in
+	// the speakers.
 	realPeak = 0.85
 )
 
-// realNote é uma nota com tempo absoluto, pronta para ir ao sintetizador.
+// realNote is a note with an absolute time, ready to go to the synthesizer.
 type realNote struct {
 	startMS, endMS int64
 	key, velocity  int
-	program        int // 1 a 128
+	program        int // 1 to 128
 	drum, melody   bool
-	mixer          int // índice em mixers; 0 = sem controles próprios
+	mixer          int // index in mixers; 0 = no controls of its own
 }
 
-// mixer são os controles que um grupo de faixas segue durante a música.
+// mixer is the controls that a group of tracks follows during the song.
 type mixer struct {
 	drums    bool
 	program  int
 	controls []model.Control
 }
 
-// realPlan é o que o timbre real vai tocar.
+// realPlan is what the real timbre is going to play.
 type realPlan struct {
 	font     *meltysynth.SoundFont
-	complete bool // o SoundFont tem todos os instrumentos
+	complete bool // the SoundFont has every instrument
 
 	notes     []realNote
 	mixers    []mixer
 	guideGain float64
-	volume    int   // do acompanhamento, 0 a 127
-	endMS     int64 // onde a música acaba, sem contar a ressonância
+	volume    int   // of the accompaniment, 0 to 127
+	endMS     int64 // where the song ends, not counting the ringing
 }
 
-// planReal prepara a música para tocar com amostras de instrumentos gravados, cada parte com o instrumento que
-// a partitura pede. guideGain é o volume da melodia guia, de 0 (sem guia) a 1.
+// planReal prepares the song to be played with samples of recorded instruments, each part with the
+// instrument the score asks for. guideGain is the volume of the guide melody, from 0 (no guide) to
+// 1.
 func planReal(s *model.Karaoke, guideGain float64) (*realPlan, error) {
 	font, complete, err := soundfont.Font()
 	if err != nil {
@@ -87,23 +89,23 @@ func planReal(s *model.Karaoke, guideGain float64) (*realPlan, error) {
 	return p, nil
 }
 
-// realRenderer gera o som de um plano aos poucos.
+// realRenderer generates the sound of a plan little by little.
 type realRenderer struct {
 	bank   *synthBank
 	events []synthEvent
-	pos    int // amostras já geradas
+	pos    int // samples already generated
 }
 
 func (p *realPlan) renderer() (*realRenderer, error) {
 	bank := &synthBank{font: p.font, complete: p.complete, guideGain: p.guideGain, volume: p.volume, channels: map[voice]bankChannel{}}
 	events := bank.schedule(p.notes, p.mixers)
 	if bank.err != nil {
-		return nil, fmt.Errorf("erro ao preparar o sintetizador: %w", bank.err)
+		return nil, i18n.Errorf("error preparing the synthesizer: %w", bank.err)
 	}
 	return &realRenderer{bank: bank, events: events}, nil
 }
 
-// next preenche left e right com as próximas amostras.
+// next fills left and right with the next samples.
 func (r *realRenderer) next(left, right []float32) {
 	done := 0
 	for done < len(left) {
@@ -125,7 +127,7 @@ func (r *realRenderer) next(left, right []float32) {
 
 type synthEvent struct {
 	ms    int64
-	order int // no mesmo instante: solta, ajusta e só então toca, para notas repetidas soarem separadas
+	order int // at the same moment: release, adjust and only then play, so that repeated notes sound separate
 	play  func()
 }
 
@@ -135,7 +137,7 @@ const (
 	orderPlay
 )
 
-// voice é quem divide um canal: o mesmo instrumento, com os mesmos controles.
+// voice is what shares a channel: the same instrument, with the same controls.
 type voice struct {
 	program      int
 	melody, drum bool
@@ -147,16 +149,16 @@ type bankChannel struct {
 	channel int32
 }
 
-// synthBank toca quantos canais a música precisar: cada sintetizador tem só 16, um deles para percussão, e
-// abre-se outro quando eles acabam.
+// synthBank plays as many channels as the song needs: each synthesizer has only 16, one of them for
+// percussion, and another one is opened when they run out.
 type synthBank struct {
 	font      *meltysynth.SoundFont
-	complete  bool // o SoundFont tem todos os instrumentos
+	complete  bool // the SoundFont has every instrument
 	guideGain float64
-	volume    int // do acompanhamento, 0 a 127
+	volume    int // of the accompaniment, 0 to 127
 
 	synths         []*meltysynth.Synthesizer
-	melodic, drums int // canais já usados de cada tipo
+	melodic, drums int // channels of each type already used
 	channels       map[voice]bankChannel
 	mixL, mixR     []float32
 	err            error
@@ -194,7 +196,7 @@ func (b *synthBank) render(left, right []float32) {
 	}
 }
 
-// open reserva um canal e o prepara para v.
+// open reserves a channel and prepares it for v.
 func (b *synthBank) open(v voice) bankChannel {
 	const melodicChannels = 15
 	var c bankChannel
@@ -219,11 +221,11 @@ func (b *synthBank) open(v voice) bankChannel {
 	return c
 }
 
-// baseVolume é o volume do canal, de 0 a 127, para uma faixa no volume padrão.
+// baseVolume is the channel volume, from 0 to 127, for a track at the default volume.
 func (b *synthBank) baseVolume(v voice) float64 {
 	switch {
 	case v.melody:
-		// O volume do canal age ao quadrado sobre a amplitude.
+		// The channel volume acts squared on the amplitude.
 		return math.Round(melodyVolume * math.Sqrt(b.guideGain))
 	case v.drum:
 		return math.Floor(float64(b.volume) * drumGain)
@@ -231,11 +233,11 @@ func (b *synthBank) baseVolume(v voice) float64 {
 	return float64(b.volume)
 }
 
-// defaultTrackVolume é o volume de uma faixa que não informa o seu, na escala do MIDI.
+// defaultTrackVolume is the volume of a track that does not give its own, on the MIDI scale.
 const defaultTrackVolume = 100
 
-// control aplica um controle. O volume da faixa é relativo a base, para o equilíbrio com a melodia guia ser o
-// mesmo em qualquer formato de música.
+// control applies a control. The track volume is relative to base, so that the balance with the
+// guide melody is the same in any song format.
 func (b *synthBank) control(c bankChannel, ctl model.Control, base float64) {
 	const controlChange, programChange, pitchBend = 0xB0, 0xC0, 0xE0
 	send := func(controller, value int) {
@@ -266,10 +268,10 @@ func (b *synthBank) control(c bankChannel, ctl model.Control, base float64) {
 	}
 }
 
-// schedule distribui as notas pelos canais e as transforma em uma lista de eventos em ordem.
+// schedule spreads the notes over the channels and turns them into an ordered list of events.
 func (b *synthBank) schedule(notes []realNote, mixers []mixer) []synthEvent {
-	// Duas vozes podem tocar a mesma tecla do mesmo instrumento ao mesmo tempo; a tecla só é solta
-	// quando a última delas termina.
+	// Two voices can play the same key of the same instrument at the same time; the key is only
+	// released when the last of them ends.
 	type key struct {
 		bankChannel
 		key int32
@@ -318,7 +320,8 @@ func (b *synthBank) schedule(notes []realNote, mixers []mixer) []synthEvent {
 	return events
 }
 
-// mixersOf agrupa as faixas pelos controles que seguem. O primeiro grupo é o das que não têm nenhum.
+// mixersOf groups the tracks by the controls they follow. The first group is that of the ones
+// without any.
 func mixersOf(s *model.Karaoke) []mixer {
 	mixers := []mixer{{}}
 	for _, t := range s.Tracks {
@@ -338,8 +341,8 @@ func mixerIndex(mixers []mixer, t model.Track) int {
 	})
 }
 
-// melodyNotes converte a melodia, com os mesmos tempos usados pelos outros timbres. Numa música sem
-// letra ela toca com o instrumento da partitura.
+// melodyNotes converts the melody, with the same times used by the other timbres. In a song without
+// lyrics it plays with the instrument of the score.
 func melodyNotes(s *model.Karaoke) []realNote {
 	program := guideProgram
 	if len(s.Lyrics) == 0 && s.MelodyProgram > 0 {
@@ -353,8 +356,8 @@ func melodyNotes(s *model.Karaoke) []realNote {
 	return notes
 }
 
-// segmentNotes converte segmentos em notas; os que têm mais de uma frequência são acordes, tocados
-// ao violão.
+// segmentNotes converts segments into notes; those with more than one frequency are chords, played
+// on the guitar.
 func segmentNotes(segments []Segment, program int) []realNote {
 	var notes []realNote
 	var cursorMS int64

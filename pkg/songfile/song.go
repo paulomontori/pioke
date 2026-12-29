@@ -1,14 +1,14 @@
-// Package songfile descreve os arquivos de música em JSON e YAML do PioKe.
+// Package songfile describes PioKe's JSON and YAML song files.
 //
-// São só o que está escrito no arquivo: parser.FromSong traduz Song para model.Karaoke, que é o que o
-// resto do PioKe usa.
+// They are only what is written in the file: parser.FromSong translates Song into model.Karaoke,
+// which is what the rest of PioKe uses.
 package songfile
 
 import (
 	"time"
 )
 
-// Song é o conteúdo de um arquivo de música em JSON ou YAML
+// Song is the content of a JSON or YAML song file
 type Song struct {
 	Metadata Metadata        `json:"metadata" yaml:"metadata"`
 	Title    string          `json:"title,omitempty" yaml:"title,omitempty"`
@@ -19,10 +19,10 @@ type Song struct {
 	Timeline []TimelineEvent `json:"timeline" yaml:"timeline"`
 }
 
-// DefaultEventDurationMS é a duração assumida para um evento que não informa DurationMS.
+// DefaultEventDurationMS is the duration assumed for an event that does not give DurationMS.
 const DefaultEventDurationMS = 2000
 
-// Metadata armazena as informações gerais sobre a música
+// Metadata holds the general information about the song
 type Metadata struct {
 	Title   string `json:"title,omitempty" yaml:"title,omitempty"`
 	Artist  string `json:"artist,omitempty" yaml:"artist,omitempty"`
@@ -31,10 +31,10 @@ type Metadata struct {
 	TimeSig string `json:"time_signature,omitempty" yaml:"time_signature,omitempty"`
 }
 
-// TimelineEvent representa um evento sincronizado na linha do tempo
+// TimelineEvent is a synchronized event on the timeline
 type TimelineEvent struct {
-	Timestamp    string        `json:"timestamp,omitempty" yaml:"timestamp,omitempty"` // ex: "01:23.45"
-	TimeMS       int64         `json:"time_ms,omitempty" yaml:"time_ms,omitempty"`     // tempo em ms
+	Timestamp    string        `json:"timestamp,omitempty" yaml:"timestamp,omitempty"` // e.g. "01:23.45"
+	TimeMS       int64         `json:"time_ms,omitempty" yaml:"time_ms,omitempty"`     // time in ms
 	DurationMS   int64         `json:"duration_ms,omitempty" yaml:"duration_ms,omitempty"`
 	Duration     time.Duration `json:"-" yaml:"-"`
 	Lyric        string        `json:"lyric,omitempty" yaml:"lyric,omitempty"`
@@ -44,44 +44,45 @@ type TimelineEvent struct {
 	Velocity     int           `json:"velocity,omitempty" yaml:"velocity,omitempty"`
 	Articulation string        `json:"articulation,omitempty" yaml:"articulation,omitempty"`
 	Syllables    []Syllable    `json:"syllables,omitempty" yaml:"syllables,omitempty"`
-	// Accompaniment lista notas de outras vozes simultâneas (ex: baixo de uma partitura de
-	// violão) que soam junto com Syllables — mesma base de tempo (offset relativo ao início do
-	// evento), mas sem letra.
+	// Accompaniment lists notes of other simultaneous voices (e.g. the bass of a guitar score) that
+	// sound along with Syllables: same time base (offset relative to the start of the event), but
+	// no lyrics.
 	Accompaniment []Syllable `json:"accompaniment,omitempty" yaml:"accompaniment,omitempty"`
 }
 
-// Syllable representa uma sílaba cantada com propriedades avançadas
+// Syllable is a sung syllable with advanced properties
 type Syllable struct {
 	Text       string `json:"text" yaml:"text"`
 	OffsetMS   int64  `json:"offset_ms" yaml:"offset_ms"`
 	DurationMS int64  `json:"duration_ms" yaml:"duration_ms"`
 	Pitch      string `json:"pitch,omitempty" yaml:"pitch,omitempty"`
-	// Tied indica que esta é a continuação da nota anterior (ligadura que atravessa a barra de
-	// compasso): o som segue sem novo ataque e as duas contam como uma nota só.
+	// Tied says that this is the continuation of the previous note (a tie across the bar line): the
+	// sound goes on without a new attack and the two count as a single note.
 	Tied bool `json:"tied,omitempty" yaml:"tied,omitempty"`
 
-	// Program é o instrumento General MIDI (1 a 128) que toca a nota; 0 = não informado.
+	// Program is the General MIDI instrument (1 to 128) that plays the note; 0 = not given.
 	Program int `json:"program,omitempty" yaml:"program,omitempty"`
-	// Velocity é a intensidade da nota (1 a 127); 0 = não informada.
+	// Velocity is how hard the note is played (1 to 127); 0 = not given.
 	Velocity int `json:"velocity,omitempty" yaml:"velocity,omitempty"`
-	// Drum é a peça de percussão General MIDI (ex: 38 = caixa) de uma nota sem altura; 0 = nota comum.
+	// Drum is the General MIDI percussion piece (e.g. 38 = snare) of an unpitched note; 0 = regular
+	// note.
 	Drum int `json:"drum,omitempty" yaml:"drum,omitempty"`
 }
 
-// LyricLine representa uma linha ou palavra da letra e seu tempo
+// LyricLine is a line or word of the lyrics and its time
 type LyricLine struct {
 	Text      string `json:"text" yaml:"text"`
 	Syllables []Word `json:"syllables,omitempty" yaml:"syllables,omitempty"`
 }
 
-// Word para sincronização detalhada de karaokê
+// Word is for detailed karaoke synchronization
 type Word struct {
 	Text      string `json:"text" yaml:"text"`
 	Timestamp string `json:"timestamp" yaml:"timestamp"`
 }
 
-// ChordEvent representa a execução de um acorde
+// ChordEvent is a chord being played
 type ChordEvent struct {
-	Name     string `json:"name" yaml:"name"`         // ex: "Cmaj7", "Am"
-	Duration string `json:"duration" yaml:"duration"` // ex: "1b" (1 beat), "2s" (2 seconds)
+	Name     string `json:"name" yaml:"name"`         // e.g. "Cmaj7", "Am"
+	Duration string `json:"duration" yaml:"duration"` // e.g. "1b" (1 beat), "2s" (2 seconds)
 }

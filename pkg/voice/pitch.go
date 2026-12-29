@@ -6,24 +6,26 @@ const (
 	lowestHz  = 70
 	highestHz = 900
 
-	// A afinação é procurada numa versão com 1/decimation das amostras, e só acertada na original.
+	// The pitch is searched for in a version with 1/decimation of the samples, and only fine-tuned
+	// in the original.
 	decimation = 4
-	// voicedBelow é a diferença entre um período e o seguinte, de 0 a 1, até a qual o som é uma nota.
+	// voicedBelow is the difference between one period and the next, from 0 to 1, up to which the
+	// sound is a note.
 	voicedBelow = 0.18
 )
 
-// pitchTracker mede o período da voz pelo método YIN.
+// pitchTracker measures the period of the voice with the YIN method.
 type pitchTracker struct {
 	rate   float64
-	full   []float64 // anel com as últimas amostras
+	full   []float64 // ring with the last samples
 	pos    int
-	period float64 // em amostras; vale o último encontrado
+	period float64 // in samples; the last one found is valid
 
 	minLag, maxLag int
 	window         int
-	low            []float64 // últimas amostras, decimadas, em ordem
+	low            []float64 // last samples, decimated, in order
 	diff           []float64
-	recent         []float64 // as últimas amostras em ordem, para o acerto fino
+	recent         []float64 // the last samples in order, for the fine tuning
 	history        [3]float64
 	silent         int
 }
@@ -47,7 +49,7 @@ func (t *pitchTracker) write(x float64) {
 	}
 }
 
-// detect atualiza period e informa se há uma nota sendo cantada.
+// detect updates period and tells whether a note is being sung.
 func (t *pitchTracker) detect() bool {
 	n := copy(t.recent, t.full[t.pos:])
 	copy(t.recent[n:], t.full[:t.pos])
@@ -66,7 +68,7 @@ func (t *pitchTracker) detect() bool {
 		return false
 	}
 
-	// Compara o fim do sinal com ele mesmo atrasado, e divide pela média até ali.
+	// Compare the end of the signal with itself delayed, and divide by the average up to there.
 	end := len(t.low)
 	sum, lag := 0.0, -1
 	t.diff[0] = 1
@@ -81,7 +83,7 @@ func (t *pitchTracker) detect() bool {
 		if sum > 0 {
 			t.diff[d] = s * float64(d) / sum
 		}
-		// O primeiro vale fundo é o período; os seguintes são múltiplos dele.
+		// The first deep valley is the period; the following ones are multiples of it.
 		if lag < 0 && d-1 > t.minLag && t.diff[d-1] < voicedBelow && t.diff[d] >= t.diff[d-1] {
 			lag = d - 1
 			break
@@ -93,7 +95,7 @@ func (t *pitchTracker) detect() bool {
 	}
 	period := t.refine(lag * decimation)
 
-	// Um salto isolado costuma ser engano de oitava.
+	// An isolated jump is usually an octave mistake.
 	if t.silent > 4 {
 		t.history = [3]float64{period, period, period}
 	}
@@ -102,12 +104,12 @@ func (t *pitchTracker) detect() bool {
 	a, b, c := t.history[0], t.history[1], t.history[2]
 	t.period = max(min(a, b), min(max(a, b), c))
 	if math.Abs(math.Log2(t.period/period)) < 0.08 {
-		t.period = period // sem salto, vale a medida mais nova
+		t.period = period // without a jump, the newest measurement is valid
 	}
 	return true
 }
 
-// refine acha o período nas amostras originais, em torno de near.
+// refine finds the period in the original samples, around near.
 func (t *pitchTracker) refine(near int) float64 {
 	const around = decimation + 1
 	end, window := len(t.recent), t.window*decimation
@@ -132,20 +134,21 @@ func (t *pitchTracker) refine(near int) float64 {
 	return period
 }
 
-// shifter muda a altura da voz lendo um atraso que encolhe ou cresce. Quando o atraso chega ao limite, pula
-// exatamente um período da voz, onde a onda se repete, e a emenda não se ouve.
+// shifter changes the pitch of the voice by reading a delay that shrinks or grows. When the delay
+// reaches the limit, it jumps by exactly one period of the voice, where the wave repeats itself,
+// and the splice can't be heard.
 type shifter struct {
 	buf   []float64
 	mask  int
 	pos   int
 	delay float64
-	old   float64 // atraso de antes do pulo
-	fade  int     // amostras que faltam da emenda
+	old   float64 // delay from before the jump
+	fade  int     // samples left in the splice
 }
 
 const (
 	fadeLen  = 160
-	minDelay = 80 // cobre o que o atraso encolhe durante a emenda
+	minDelay = 80 // covers what the delay shrinks during the splice
 )
 
 func newShifter(rate float64) *shifter {
@@ -178,7 +181,7 @@ func (s *shifter) next(x, ratio, period float64) float64 {
 	return out
 }
 
-// read interpola a amostra de delay amostras atrás.
+// read interpolates the sample from delay samples ago.
 func (s *shifter) read(delay float64) float64 {
 	return hermite(s.buf, s.mask, float64(s.pos-1)-delay)
 }

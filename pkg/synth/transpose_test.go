@@ -31,12 +31,12 @@ func TestTranspose(t *testing.T) {
 		{TransposeChord("N.C.", 2, "D"), "N.C."},
 	} {
 		if tc.got != tc.want {
-			t.Errorf("obtido %q, esperado %q", tc.got, tc.want)
+			t.Errorf("got %q, want %q", tc.got, tc.want)
 		}
 	}
 }
 
-// Subir e descer o mesmo tanto precisa soar igual ao original.
+// Going up and down by the same amount must sound the same as the original.
 func TestTransposeChordRoundTrip(t *testing.T) {
 	for _, chord := range []string{"C7M", "F#m7b5", "Bbsus4", "Ebm/Gb", "G7(13)"} {
 		for n := -12; n <= 12; n++ {
@@ -44,7 +44,7 @@ func TestTransposeChordRoundTrip(t *testing.T) {
 			b1, u1, _ := AccompanimentNotes(chord)
 			b2, u2, ok := AccompanimentNotes(back)
 			if !ok || b1 != b2 || len(u1) != len(u2) {
-				t.Errorf("%s %+d e de volta = %s", chord, n, back)
+				t.Errorf("%s %+d and back = %s", chord, n, back)
 			}
 		}
 	}

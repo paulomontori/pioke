@@ -6,18 +6,19 @@ import (
 	"slices"
 	"strings"
 
+	"pioke/pkg/i18n"
 	"pioke/pkg/model"
 	"pioke/pkg/synth"
 )
 
-// Limites de Options.Transpose e Options.Speed.
+// Limits of Options.Transpose and Options.Speed.
 const (
 	MaxTranspose = 12
 	MinSpeed     = 50
 	MaxSpeed     = 150
 )
 
-// speed retorna Options.Speed, com o zero valendo 100%.
+// speed returns Options.Speed, with zero meaning 100%.
 func (o Options) speed() int {
 	if o.Speed == 0 {
 		return 100
@@ -25,14 +26,16 @@ func (o Options) speed() int {
 	return o.Speed
 }
 
-// Arrange retorna a música no tom e na velocidade escolhidos, sem alterar s. Som, letra, cifras e nota
-// saem todos dela, então quem carrega uma música deve chamar Arrange uma vez e usar só o resultado.
+// Arrange returns the song in the chosen key and at the chosen speed, without changing s. Sound,
+// lyrics, chords and score all come from it, so whoever loads a song should call Arrange once and
+// use only the result.
 func (o Options) Arrange(s *model.Karaoke) *model.Karaoke {
 	if o.Transpose == 0 && o.speed() == 100 {
 		return s
 	}
 	scale := func(ms int64) int64 { return int64(math.Round(float64(ms) * 100 / float64(o.speed()))) }
-	// Converte início e fim, e não a duração, para o arredondamento não abrir vãos entre notas.
+	// Convert the start and the end, not the duration, so that rounding does not open gaps between
+	// notes.
 	span := func(start, dur *int64) {
 		end := scale(*start + *dur)
 		*start = scale(*start)
@@ -73,7 +76,7 @@ func (o Options) Arrange(s *model.Karaoke) *model.Karaoke {
 		for _, n := range list {
 			n.Key += semitones
 			if n.Key < 0 || n.Key > 127 {
-				continue // fora do que existe em MIDI
+				continue // outside what exists in MIDI
 			}
 			span(&n.StartMS, &n.DurationMS)
 			cover(n.StartMS, n.DurationMS)
@@ -83,7 +86,7 @@ func (o Options) Arrange(s *model.Karaoke) *model.Karaoke {
 	}
 	out.Melody = notes(s.Melody, o.Transpose)
 	for i := 1; i < len(out.Melody); i++ {
-		// Notas de menos de 1 ms depois de acelerar: a melodia continua sem sobreposição.
+		// Notes shorter than 1 ms after speeding up: the melody still has no overlaps.
 		previous := out.Melody[i-1]
 		out.Melody[i].StartMS = max(out.Melody[i].StartMS, previous.EndMS())
 		cover(out.Melody[i].StartMS, out.Melody[i].DurationMS)
@@ -93,7 +96,7 @@ func (o Options) Arrange(s *model.Karaoke) *model.Karaoke {
 		t := &out.Tracks[i]
 		semitones := o.Transpose
 		if t.Drums {
-			semitones = 0 // cada tecla é uma peça, não uma altura
+			semitones = 0 // each key is a piece, not a pitch
 		}
 		t.Notes = notes(t.Notes, semitones)
 		t.Controls = slices.Clone(t.Controls)
@@ -104,11 +107,12 @@ func (o Options) Arrange(s *model.Karaoke) *model.Karaoke {
 	return &out
 }
 
-// ArrangementLabel descreve o tom e a velocidade (ex: "tom +2, 80%"), ou é vazio nos originais.
+// ArrangementLabel describes the key and speed (e.g. "key +2, 80%"), or is empty for the original
+// ones.
 func (o Options) ArrangementLabel() string {
 	var parts []string
 	if o.Transpose != 0 {
-		parts = append(parts, fmt.Sprintf("tom %+d", o.Transpose))
+		parts = append(parts, i18n.Sprintf("key %+d", o.Transpose))
 	}
 	if o.speed() != 100 {
 		parts = append(parts, fmt.Sprintf("%d%%", o.speed()))

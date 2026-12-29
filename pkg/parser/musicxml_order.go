@@ -6,27 +6,27 @@ import (
 	"strings"
 )
 
-// jumpMarks são as marcas de um compasso que mudam a ordem de execução.
+// jumpMarks are the marks of a measure that change the playing order.
 type jumpMarks struct {
 	repeatStart bool
 	repeatEnd   bool
-	repeatTimes int   // vezes que o trecho toca ao todo; 0 = padrão (2)
-	ending      []int // passagens em que o compasso toca, se está numa casa de 1ª/2ª vez
+	repeatTimes int   // times the part plays in all; 0 = default (2)
+	ending      []int // passes in which the measure plays, if it is in a 1st/2nd ending
 
 	segno, coda, toCoda, fine bool
 	daCapo, dalSegno          bool
 }
 
-// maxPlayedMeasures protege contra partituras com marcas contraditórias.
+// maxPlayedMeasures protects against scores with contradictory marks.
 const maxPlayedMeasures = 5000
 
-// playOrder retorna os índices dos compassos na ordem em que são tocados. No trecho refeito por um
-// D.C. ou D.S. as repetições não são feitas de novo e só a última casa toca, como é a convenção; da
-// Coda em diante a música volta ao normal. Cada D.C. ou D.S. é obedecido uma vez.
+// playOrder returns the indexes of the measures in the order they are played. In the part redone by
+// a D.C. or D.S. the repeats are not taken again and only the last ending plays, as is the
+// convention; from the Coda on the music goes back to normal. Each D.C. or D.S. is obeyed once.
 func playOrder(marks []jumpMarks) []int {
 	var order []int
 	repeatStart, pass := 0, 1
-	replaying := false // entre um D.C./D.S. e a Coda ou o ponto de onde se saltou
+	replaying := false // between a D.C./D.S. and the Coda or the point it jumped from
 	jumpedFrom := map[int]bool{}
 	played := make([]int, len(marks))
 
@@ -36,7 +36,7 @@ func playOrder(marks []jumpMarks) []int {
 			repeatStart, pass = i, 1
 		}
 
-		lastPass := 0 // última passagem prevista pelas casas deste trecho; 0 = compasso fora de casa
+		lastPass := 0 // last pass foreseen by the endings of this part; 0 = measure outside an ending
 		if m.ending != nil {
 			lastPass = lastEndingPass(marks, i)
 			wanted := pass
@@ -60,8 +60,8 @@ func playOrder(marks []jumpMarks) []int {
 				continue
 			}
 		}
-		// O Fine encerra a música depois de um salto, ou na última passagem de um trecho com casas, se
-		// não sobrou nenhuma casa adiante para ela. Nas outras vezes, a música segue.
+		// The Fine ends the music after a jump, or on the last pass of a part with endings, if
+		// there is no ending left ahead for it. Otherwise, the music goes on.
 		sectionLast := lastSectionPass(marks, repeatStart)
 		if m.fine && (len(jumpedFrom) > 0 || played[i] > 1 && pass == sectionLast && !endingAhead(marks, i+1, pass)) {
 			break
@@ -79,7 +79,7 @@ func playOrder(marks []jumpMarks) []int {
 			}
 			repeatStart, pass = i+1, 1
 		} else if m.ending != nil && slices.Contains(m.ending, lastPass) && !endingAhead(marks, i+1, 0) {
-			// Fim da última casa: o que vem depois é outro trecho.
+			// End of the last ending: what comes next is another part.
 			repeatStart, pass = i+1, 1
 		}
 
@@ -100,8 +100,8 @@ func playOrder(marks []jumpMarks) []int {
 	return order
 }
 
-// lastSectionPass retorna a maior passagem citada nas casas do trecho que começa em start e vai até o
-// próximo início de repetição. Um trecho pode ter mais de um grupo de casas.
+// lastSectionPass returns the highest pass mentioned in the endings of the part that starts at
+// start and goes up to the next repeat start. A part can have more than one group of endings.
 func lastSectionPass(marks []jumpMarks, start int) int {
 	last := 0
 	for i := start; i < len(marks) && (i == start || !marks[i].repeatStart); i++ {
@@ -112,8 +112,8 @@ func lastSectionPass(marks []jumpMarks, start int) int {
 	return last
 }
 
-// endingAhead informa se há outra casa a partir de i, antes do próximo início de repetição. Com pass
-// diferente de 0, só conta as casas dessa passagem.
+// endingAhead tells whether there is another ending from i on, before the next repeat start. With
+// pass other than 0, only the endings of that pass count.
 func endingAhead(marks []jumpMarks, i, pass int) bool {
 	for ; i < len(marks) && !marks[i].repeatStart; i++ {
 		if marks[i].ending != nil && (pass == 0 || slices.Contains(marks[i].ending, pass)) {
@@ -123,7 +123,8 @@ func endingAhead(marks []jumpMarks, i, pass int) bool {
 	return false
 }
 
-// lastEndingPass retorna a maior passagem citada no grupo de casas consecutivas que contém i.
+// lastEndingPass returns the highest pass mentioned in the group of consecutive endings that
+// contains i.
 func lastEndingPass(marks []jumpMarks, i int) int {
 	last := 0
 	for j := i; j >= 0 && marks[j].ending != nil; j-- {
@@ -135,7 +136,7 @@ func lastEndingPass(marks []jumpMarks, i int) int {
 	return last
 }
 
-// parseEndingNumbers interpreta o número de uma casa: "1", "1, 2" ou "1-3".
+// parseEndingNumbers interprets the number of an ending: "1", "1, 2" or "1-3".
 func parseEndingNumbers(s string) []int {
 	var out []int
 	for _, field := range strings.FieldsFunc(s, func(r rune) bool { return r == ',' || r == ' ' || r == '.' }) {

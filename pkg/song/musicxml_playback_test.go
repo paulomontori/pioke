@@ -11,7 +11,7 @@ import (
 	"pioke/pkg/synth"
 )
 
-// loadScore monta uma partitura com os compassos informados (1 tempo = 1 segundo) e a carrega.
+// loadScore builds a score with the given measures (1 beat = 1 second) and loads it.
 func loadScore(t *testing.T, measures ...string) *model.Karaoke {
 	t.Helper()
 	xml := `<score-partwise><work><work-title>T</work-title></work>
@@ -44,15 +44,16 @@ func TestTieAcrossBarlineIsOneNote(t *testing.T) {
 
 	notes := scoring.ExtractReferenceNotes(s)
 	if len(notes) != 2 || notes[0].DurationMS != 10000 || notes[1].StartMS != 10000 {
-		t.Errorf("notas de referência = %+v, esperado uma de 10s e outra de 2s", notes)
+		t.Errorf("reference notes = %+v, want one of 10s and another of 2s", notes)
 	}
 	segs := synth.BuildSegments(s)
 	if len(segs) != 2 || segs[0].DurationMS != 10000 || segs[1].DurationMS != 2000 {
-		t.Errorf("segmentos = %+v, esperado 10s e 2s", segs)
+		t.Errorf("segments = %+v, want 10s and 2s", segs)
 	}
 }
 
-// Três vozes simultâneas não podem alongar a música: antes, a terceira tocava depois da segunda.
+// Three simultaneous voices must not make the song longer: before, the third one played after the
+// second.
 func TestSimultaneousVoicesPlayTogether(t *testing.T) {
 	const back = `<backup><duration>4</duration></backup>`
 	const start, stop = `<tie type="start"/>`, `<tie type="stop"/>`
@@ -63,8 +64,8 @@ func TestSimultaneousVoicesPlayTogether(t *testing.T) {
 	for _, timbre := range synth.Timbres {
 		pcm := synth.RenderSongWithTimbre(s, timbre)
 		seconds := float64(len(pcm)) / float64(synth.SampleRate*synth.ChannelCount*synth.BytesPerSample)
-		if seconds < 8 || seconds > 8.6 { // o timbre real ainda ressoa um pouco no fim
-			t.Errorf("%s: áudio com %.2fs, esperado 8s", timbre, seconds)
+		if seconds < 8 || seconds > 8.6 { // the real timbre still rings a little at the end
+			t.Errorf("%s: audio of %.2fs, want 8s", timbre, seconds)
 		}
 	}
 }

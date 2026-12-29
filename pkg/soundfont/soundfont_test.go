@@ -13,7 +13,7 @@ func TestEmbeddedFontHasEveryClosestInstrument(t *testing.T) {
 		t.Fatal(err)
 	}
 	if complete {
-		t.Error("o arquivo embutido é só uma seleção")
+		t.Error("the built-in file is only a selection")
 	}
 	var programs []int
 	drums := false
@@ -25,16 +25,16 @@ func TestEmbeddedFontHasEveryClosestInstrument(t *testing.T) {
 		}
 	}
 	if !drums {
-		t.Error("falta a bateria")
+		t.Error("the drum kit is missing")
 	}
 	for program := range 128 {
 		if c := Closest(program); !slices.Contains(programs, c) {
-			t.Errorf("programa %d vira %d, que não está no arquivo", program, c)
+			t.Errorf("program %d becomes %d, which is not in the file", program, c)
 		}
 	}
 	for _, p := range programs {
 		if Closest(p) != p {
-			t.Errorf("programa %d está no arquivo, mas vira %d", p, Closest(p))
+			t.Errorf("program %d is in the file, but becomes %d", p, Closest(p))
 		}
 	}
 }
@@ -50,23 +50,23 @@ func TestUse(t *testing.T) {
 		return path
 	}
 	for name, path := range map[string]string{
-		"inexistente": filepath.Join(dir, "nada.sf2"),
-		"vazio":       write("vazio.sf2", nil),
-		"outro tipo":  write("texto.sf2", []byte("isto não é um SoundFont, é só um texto")),
-		"cortado":     write("cortado.sf2", embedded[:len(embedded)/2]),
+		"missing":      filepath.Join(dir, "missing.sf2"),
+		"empty":        write("empty.sf2", nil),
+		"another type": write("text.sf2", []byte("this is not a SoundFont, just some text")),
+		"cut short":    write("cut.sf2", embedded[:len(embedded)/2]),
 	} {
 		if err := Use(path); err == nil {
-			t.Errorf("%s: esperava erro", name)
+			t.Errorf("%s: want an error", name)
 		}
 	}
 	if _, complete, err := Font(); complete || err != nil {
-		t.Errorf("um arquivo ruim não pode trocar o embutido: complete=%v err=%v", complete, err)
+		t.Errorf("a bad file must not replace the built-in one: complete=%v err=%v", complete, err)
 	}
-	if err := Use(write("bom.sf2", embedded)); err != nil {
+	if err := Use(write("good.sf2", embedded)); err != nil {
 		t.Fatal(err)
 	}
 	if _, complete, _ := Font(); !complete {
-		t.Error("o arquivo do usuário deveria estar em uso")
+		t.Error("the user's file should be in use")
 	}
 }
 
@@ -74,12 +74,12 @@ func TestUseLazily(t *testing.T) {
 	t.Cleanup(func() { custom, local = nil, "" })
 	path := filepath.Join(t.TempDir(), "instrumentos.sf2")
 
-	if err := os.WriteFile(path, []byte("não é um SoundFont"), 0o600); err != nil {
+	if err := os.WriteFile(path, []byte("not a SoundFont"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	UseLazily(path)
 	if sf, complete, err := Font(); sf == nil || complete || err != nil {
-		t.Errorf("com um arquivo ruim deveria valer o embutido: complete=%v err=%v", complete, err)
+		t.Errorf("with a bad file the built-in one should be used: complete=%v err=%v", complete, err)
 	}
 
 	if err := os.WriteFile(path, embedded, 0o600); err != nil {
@@ -87,6 +87,6 @@ func TestUseLazily(t *testing.T) {
 	}
 	UseLazily(path)
 	if _, complete, err := Font(); !complete || err != nil {
-		t.Errorf("o arquivo local deveria estar em uso: complete=%v err=%v", complete, err)
+		t.Errorf("the local file should be in use: complete=%v err=%v", complete, err)
 	}
 }

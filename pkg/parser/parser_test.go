@@ -28,7 +28,7 @@ func TestParseTimestamp(t *testing.T) {
 			continue
 		}
 		if !tt.wantErr && got != tt.expected {
-			t.Errorf("parseTimestamp(%q) = %v, esperado %v", tt.input, got, tt.expected)
+			t.Errorf("parseTimestamp(%q) = %v, want %v", tt.input, got, tt.expected)
 		}
 	}
 }
@@ -54,52 +54,50 @@ func TestParseSongJSON(t *testing.T) {
 
 	tmpFile, err := os.CreateTemp("", "song_test_*.json")
 	if err != nil {
-		t.Fatalf("Erro ao criar arquivo temporário: %v", err)
+		t.Fatalf("error creating a temporary file: %v", err)
 	}
 	defer os.Remove(tmpFile.Name())
 
 	if _, err := tmpFile.WriteString(jsonContent); err != nil {
-		t.Fatalf("Erro ao escrever no arquivo temporário: %v", err)
+		t.Fatalf("error writing to the temporary file: %v", err)
 	}
 	tmpFile.Close()
 
 	song, err := ParseSong(tmpFile.Name())
 	if err != nil {
-		t.Fatalf("ParseSong falhou: %v", err)
+		t.Fatalf("ParseSong failed: %v", err)
 	}
 
 	if song.Title != "Test Song" {
-		t.Errorf("Título esperado 'Test Song', obtido %q", song.Title)
+		t.Errorf("want title 'Test Song', got %q", song.Title)
 	}
 	if song.Artist != "Test Artist" {
-		t.Errorf("Artista esperado 'Test Artist', obtido %q", song.Artist)
+		t.Errorf("want artist 'Test Artist', got %q", song.Artist)
 	}
 	if len(song.Timeline) != 2 {
-		t.Fatalf("Esperado 2 eventos na timeline, obtido %d", len(song.Timeline))
+		t.Fatalf("want 2 events in the timeline, got %d", len(song.Timeline))
 	}
 
-	// Evento 0: Timestamp 1s. Próximo evento é 2s. Duração inferida = 1000ms
+	// Event 0: Timestamp 1s. The next event is 2s. Inferred duration = 1000ms
 	if song.Timeline[0].DurationMS != 1000 {
-		t.Errorf("Duração do evento 0 esperada 1000ms, obtida %d", song.Timeline[0].DurationMS)
+		t.Errorf("want event 0 duration 1000ms, got %d", song.Timeline[0].DurationMS)
 	}
 	if song.Timeline[0].Duration != 1000*time.Millisecond {
-		t.Errorf("Duration (start time) do evento 0 esperada 1000ms, obtida %v", song.Timeline[0].Duration)
+		t.Errorf("want event 0 Duration (start time) 1000ms, got %v", song.Timeline[0].Duration)
 	}
 
-	// Evento 1: Último evento, herda a duração do anterior (1000ms)
+	// Event 1: Last event, inherits the duration of the previous one (1000ms)
 	if song.Timeline[1].DurationMS != 1000 {
-		t.Errorf("Duração do evento 1 esperada 1000ms, obtida %d", song.Timeline[1].DurationMS)
+		t.Errorf("want event 1 duration 1000ms, got %d", song.Timeline[1].DurationMS)
 	}
 	if song.Timeline[1].Duration != 2000*time.Millisecond {
-		t.Errorf("Duration (start time) do evento 1 esperada 2000ms, obtida %v", song.Timeline[1].Duration)
+		t.Errorf("want event 1 Duration (start time) 2000ms, got %v", song.Timeline[1].Duration)
 	}
 }
 
 func TestValidateAndProcessSong_AutoCalculateTimes(t *testing.T) {
-	// Cenário 1: Música sem time_ms, duration_ms e sem timestamp
-	// BPM = 99, TimeSig = 4/4
-	// Duração de 1 batida = 60000 / 99 = 606.06 ms
-	// Duração de 1 compasso (4 batidas) = 2424 ms
+	// Scenario 1: Song without time_ms, duration_ms and timestamp. BPM = 99, TimeSig = 4/4.
+	// Duration of 1 beat = 60000 / 99 = 606.06 ms. Duration of 1 measure (4 beats) = 2424 ms
 	song := &songfile.Song{
 		Metadata: songfile.Metadata{
 			Title:   "Evidências",
@@ -115,41 +113,41 @@ func TestValidateAndProcessSong_AutoCalculateTimes(t *testing.T) {
 
 	err := validateAndProcessSong(song)
 	if err != nil {
-		t.Fatalf("Erro inesperado: %v", err)
+		t.Fatalf("unexpected error: %v", err)
 	}
 
 	expectedDurationMS := int64(2424)
 
-	// Evento 0
+	// Event 0
 	if song.Timeline[0].TimeMS != 0 {
-		t.Errorf("Evento 0: TimeMS esperado 0, obtido %d", song.Timeline[0].TimeMS)
+		t.Errorf("event 0: want TimeMS 0, got %d", song.Timeline[0].TimeMS)
 	}
 	if song.Timeline[0].DurationMS != expectedDurationMS {
-		t.Errorf("Evento 0: DurationMS esperado %d, obtido %d", expectedDurationMS, song.Timeline[0].DurationMS)
+		t.Errorf("event 0: want DurationMS %d, got %d", expectedDurationMS, song.Timeline[0].DurationMS)
 	}
 	if song.Timeline[0].Duration != 0 {
-		t.Errorf("Evento 0: Duration (start time) esperado 0, obtido %v", song.Timeline[0].Duration)
+		t.Errorf("event 0: want Duration (start time) 0, got %v", song.Timeline[0].Duration)
 	}
 	if song.Timeline[0].Chord == nil || song.Timeline[0].Chord.Name != "E" {
-		t.Errorf("Evento 0: Objeto Chord não foi preenchido corretamente")
+		t.Errorf("event 0: the Chord object was not filled in correctly")
 	}
 
-	// Evento 1
+	// Event 1
 	if song.Timeline[1].TimeMS != expectedDurationMS {
-		t.Errorf("Evento 1: TimeMS esperado %d, obtido %d", expectedDurationMS, song.Timeline[1].TimeMS)
+		t.Errorf("event 1: want TimeMS %d, got %d", expectedDurationMS, song.Timeline[1].TimeMS)
 	}
 	if song.Timeline[1].Duration != time.Duration(expectedDurationMS)*time.Millisecond {
-		t.Errorf("Evento 1: Duration (start time) esperado %v, obtido %v", time.Duration(expectedDurationMS)*time.Millisecond, song.Timeline[1].Duration)
+		t.Errorf("event 1: want Duration (start time) %v, got %v", time.Duration(expectedDurationMS)*time.Millisecond, song.Timeline[1].Duration)
 	}
 
-	// Evento 2
+	// Event 2
 	if song.Timeline[2].TimeMS != expectedDurationMS*2 {
-		t.Errorf("Evento 2: TimeMS esperado %d, obtido %d", expectedDurationMS*2, song.Timeline[2].TimeMS)
+		t.Errorf("event 2: want TimeMS %d, got %d", expectedDurationMS*2, song.Timeline[2].TimeMS)
 	}
 }
 
 func TestValidateAndProcessSong_ExplicitTimes(t *testing.T) {
-	// Cenário 2: Música com tempos explícitos (como parabens.yaml)
+	// Scenario 2: Song with explicit times (like parabens.yaml)
 	song := &songfile.Song{
 		Metadata: songfile.Metadata{
 			Title: "Parabéns",
@@ -163,26 +161,27 @@ func TestValidateAndProcessSong_ExplicitTimes(t *testing.T) {
 
 	err := validateAndProcessSong(song)
 	if err != nil {
-		t.Fatalf("Erro inesperado: %v", err)
+		t.Fatalf("unexpected error: %v", err)
 	}
 
-	// Verifica se os tempos foram mantidos e Duration preenchido com o start time
+	// Checks that the times were kept and Duration was filled in with the start time
 	if song.Timeline[1].TimeMS != 1636 {
-		t.Errorf("Evento 1: TimeMS foi alterado, esperado 1636, obtido %d", song.Timeline[1].TimeMS)
+		t.Errorf("event 1: TimeMS was changed, want 1636, got %d", song.Timeline[1].TimeMS)
 	}
 	if song.Timeline[2].DurationMS != 2500 {
-		t.Errorf("Evento 2: DurationMS esperado 2500, obtido %d", song.Timeline[2].DurationMS)
+		t.Errorf("event 2: want DurationMS 2500, got %d", song.Timeline[2].DurationMS)
 	}
 	if song.Timeline[2].Duration != 3272*time.Millisecond {
-		t.Errorf("Evento 2: Duration (start time) esperado 3272ms, obtido %v", song.Timeline[2].Duration)
+		t.Errorf("event 2: want Duration (start time) 3272ms, got %v", song.Timeline[2].Duration)
 	}
 }
 
 func TestValidateAndProcessSong_InheritDuration(t *testing.T) {
-	// Cenário 3: Música com primeira duração explícita, e as seguintes vazias (como evidencias_2.json)
+	// Scenario 3: Song with an explicit first duration, and the following ones empty (like
+	// evidencias_2.json)
 	song := &songfile.Song{
 		Metadata: songfile.Metadata{
-			Title: "Teste Herança",
+			Title: "Inheritance Test",
 		},
 		Timeline: []songfile.TimelineEvent{
 			{TimeMS: 0, DurationMS: 297},
@@ -193,22 +192,22 @@ func TestValidateAndProcessSong_InheritDuration(t *testing.T) {
 
 	err := validateAndProcessSong(song)
 	if err != nil {
-		t.Fatalf("Erro inesperado: %v", err)
+		t.Fatalf("unexpected error: %v", err)
 	}
 
 	if song.Timeline[0].DurationMS != 297 {
-		t.Errorf("Evento 0: DurationMS esperado 297, obtido %d", song.Timeline[0].DurationMS)
+		t.Errorf("event 0: want DurationMS 297, got %d", song.Timeline[0].DurationMS)
 	}
 	if song.Timeline[1].DurationMS != 297 {
-		t.Errorf("Evento 1: DurationMS esperado 297 (herdado), obtido %d", song.Timeline[1].DurationMS)
+		t.Errorf("event 1: want DurationMS 297 (inherited), got %d", song.Timeline[1].DurationMS)
 	}
 	if song.Timeline[1].TimeMS != 297 {
-		t.Errorf("Evento 1: TimeMS esperado 297, obtido %d", song.Timeline[1].TimeMS)
+		t.Errorf("event 1: want TimeMS 297, got %d", song.Timeline[1].TimeMS)
 	}
 	if song.Timeline[2].DurationMS != 297 {
-		t.Errorf("Evento 2: DurationMS esperado 297 (herdado), obtido %d", song.Timeline[2].DurationMS)
+		t.Errorf("event 2: want DurationMS 297 (inherited), got %d", song.Timeline[2].DurationMS)
 	}
 	if song.Timeline[2].TimeMS != 594 {
-		t.Errorf("Evento 2: TimeMS esperado 594, obtido %d", song.Timeline[2].TimeMS)
+		t.Errorf("event 2: want TimeMS 594, got %d", song.Timeline[2].TimeMS)
 	}
 }

@@ -5,34 +5,36 @@ import (
 	"math/cmplx"
 )
 
-// A detecção de "só a caixa de som" compara a gravação com o áudio que estava tocando. Se ninguém
-// cantou, a gravação é uma versão filtrada (caixa, sala, microfone) desse áudio: em cada faixa de
-// frequência, a energia sobe e desce junto. Uma voz acrescenta energia que o áudio não explica.
+// The "only the speakers" detection compares the recording with the audio that was playing. If
+// nobody sang, the recording is a filtered version (speakers, room, microphone) of that audio: in
+// each frequency band, the energy rises and falls together. A voice adds energy that the audio does
+// not explain.
 const (
-	// speakerDecimate reduz a taxa de amostragem antes da análise, que só olha até speakerMaxHz.
+	// speakerDecimate reduces the sample rate before the analysis, which only looks up to
+	// speakerMaxHz.
 	speakerDecimate = 4
-	speakerWindow   = 2048 // ~190ms a 11kHz: tolera pequenas diferenças de alinhamento
+	speakerWindow   = 2048 // ~190ms at 11kHz: tolerates small differences in alignment
 	speakerHopMS    = 200
-	// Faixas de meio tom entre estas frequências.
+	// Semitone bands between these frequencies.
 	speakerMinHz = 110.0
 	speakerMaxHz = 3500.0
-	// Quanto a gravação pode estar deslocada em relação ao offset informado: quase sempre atrasada,
-	// pelo tempo que o som leva para sair da caixa e voltar pelo microfone.
+	// How far the recording can be shifted from the given offset: almost always late, by the time
+	// the sound takes to leave the speakers and come back through the microphone.
 	speakerMinLagMS = -40
 	speakerMaxLagMS = 200
 	speakerLagStep  = 40
 
-	// speakerOnlyShare é a fração explicada a partir da qual se conclui que ninguém cantou. Em
-	// simulações com as músicas de exemplo, só a caixa de som dá 0,97 ou mais (exceto um caso com o
-	// timbre karplus), e uma voz com metade da amplitude dela fica em 0,956 ou menos.
+	// speakerOnlyShare is the explained fraction from which it is concluded that nobody sang. In
+	// simulations with the example songs, the speakers alone give 0.97 or more (except for one case
+	// with the karplus timbre), and a voice with half their amplitude stays at 0.956 or less.
 	//
-	// Limitação: em trechos de poucos segundos com a melodia guia do timbre additive, uma voz bem
-	// afinada se parece demais com o guia e pode ser confundida com ele.
+	// Limitation: in stretches of a few seconds with the guide melody of the additive timbre, a
+	// voice that is well in tune is too much like the guide and can be mistaken for it.
 	speakerOnlyShare = 0.965
 )
 
-// isSpeakerOnly informa se a gravação contém só o que a caixa de som tocou. playbackPCM é o áudio
-// tocado, em PCM estéreo de 16 bits.
+// isSpeakerOnly tells whether the recording contains only what the speakers played. playbackPCM is
+// the audio played, as 16-bit stereo PCM.
 func isSpeakerOnly(recording []float64, playbackPCM []byte, sampleRate int, offsetMS int64) bool {
 	if len(playbackPCM) == 0 {
 		return false
@@ -45,9 +47,9 @@ func isSpeakerOnly(recording []float64, playbackPCM []byte, sampleRate int, offs
 	return speakerShare(recording, mono, sampleRate, offsetMS) >= speakerOnlyShare
 }
 
-// speakerShare estima que parte da gravação, de 0 a 1, é explicada pelo áudio tocado. playback é o
-// mesmo áudio em mono, com a mesma taxa de amostragem; offsetMS é o ponto da gravação em que ele
-// começou.
+// speakerShare estimates what part of the recording, from 0 to 1, is explained by the audio played.
+// playback is the same audio in mono, at the same sample rate; offsetMS is the point of the
+// recording where it started.
 func speakerShare(recording, playback []float64, sampleRate int, offsetMS int64) float64 {
 	recording, playback = decimate(recording), decimate(playback)
 	sampleRate /= speakerDecimate
@@ -61,7 +63,7 @@ func speakerShare(recording, playback []float64, sampleRate int, offsetMS int64)
 	return best
 }
 
-// decimate troca cada grupo de speakerDecimate amostras pela média delas.
+// decimate replaces each group of speakerDecimate samples with their average.
 func decimate(samples []float64) []float64 {
 	out := make([]float64, len(samples)/speakerDecimate)
 	for i := range out {
@@ -72,8 +74,8 @@ func decimate(samples []float64) []float64 {
 	return out
 }
 
-// explainedShare ajusta um ganho por faixa, que faz o papel da resposta da sala, e retorna a fração da
-// energia de recorded explicada por played.
+// explainedShare fits one gain per band, which plays the part of the room's response, and returns
+// the fraction of the energy of recorded explained by played.
 func explainedShare(recorded, played [][]float64) float64 {
 	frames := min(len(recorded), len(played))
 	if frames == 0 {
@@ -102,8 +104,8 @@ func explainedShare(recorded, played [][]float64) float64 {
 	return 1 - residual/total
 }
 
-// bandEnergies calcula a amplitude por faixa de meio tom, em janelas a cada hop amostras a partir de
-// start.
+// bandEnergies computes the amplitude per semitone band, in windows every hop samples from start
+// on.
 func bandEnergies(samples []float64, sampleRate, start, hop int) [][]float64 {
 	bands := int(math.Ceil(12 * math.Log2(speakerMaxHz/speakerMinHz)))
 	bandOf := make([]int, speakerWindow/2)
@@ -139,7 +141,7 @@ func bandEnergies(samples []float64, sampleRate, start, hop int) [][]float64 {
 	return out
 }
 
-// fft calcula a transformada de Fourier no próprio slice, cujo tamanho precisa ser potência de 2.
+// fft computes the Fourier transform in the slice itself, whose size must be a power of 2.
 func fft(x []complex128) {
 	n := len(x)
 	for i, j := 1, 0; i < n; i++ {

@@ -1,17 +1,48 @@
 'use strict';
 const $ = id => document.getElementById(id);
 
-// O navegador pode proibir guardar dados (aba anônima): aí vale só até fechar a página.
+// The browser may forbid storing data (private tab): then it only lasts until the page is closed.
 const memory = {};
 const saved = {
   get(k) { try { return localStorage.getItem(k) ?? memory[k]; } catch { return memory[k]; } },
-  set(k, v) { memory[k] = v; try { localStorage.setItem(k, v); } catch { /* sem guardar */ } },
+  set(k, v) { memory[k] = v; try { localStorage.setItem(k, v); } catch { /* not stored */ } },
 };
 let guest = saved.get('pioke-guest');
 if (!guest) {
-  // crypto.randomUUID não existe em páginas http.
+  // crypto.randomUUID does not exist on http pages.
   guest = [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join('');
   saved.set('pioke-guest', guest);
+}
+
+// The texts are written in English and translated by pt.js. The language is the one of the computer, which
+// comes with the state; the last one is kept so that the page does not open in the wrong one.
+let lang = saved.get('pioke-lang') || 'en';
+function t(text, values = {}) {
+  if (lang === 'pt') text = portuguese[text] ?? text;
+  return text.replace(/\{(\w+)\}/g, (all, name) => values[name] ?? all);
+}
+// The texts of index.html, with where each one goes.
+const fixed = [];
+for (const e of document.body.querySelectorAll('*')) {
+  for (const a of ['aria-label', 'placeholder']) {
+    if (e.hasAttribute(a)) { const text = e.getAttribute(a); fixed.push(() => e.setAttribute(a, t(text))); }
+  }
+  for (const n of e.childNodes) {
+    const text = n.nodeType === Node.TEXT_NODE && n.data.trim();
+    if (/\p{L}/u.test(text || '')) { const all = n.data; fixed.push(() => { n.data = all.replace(text, () => t(text)); }); }
+  }
+}
+function showFixed() {
+  document.documentElement.lang = lang === 'pt' ? 'pt-BR' : 'en';
+  for (const show of fixed) show();
+}
+function setLang(to) {
+  if (to === lang) return;
+  lang = to;
+  saved.set('pioke-lang', lang);
+  showFixed();
+  showEmojis();
+  search(false);
 }
 
 async function call(method, path, body) {
@@ -20,7 +51,7 @@ async function call(method, path, body) {
   try {
     r = await fetch(path, { method, headers: { 'X-Pioke-Guest': guest }, body: raw ? body : body && JSON.stringify(body) });
   } catch {
-    throw new Error('Não achei o PioKe. Você está no mesmo Wi-Fi?');
+    throw new Error(t("Can't find PioKe. Are you on the same Wi-Fi?"));
   }
   if (!r.ok) throw new Error((await r.text()).trim());
   return r.status === 204 ? null : r.json();
@@ -60,7 +91,7 @@ function askName() {
   });
 }
 
-// Músicas
+// Songs
 let query = '', shown = 0, searchID = 0;
 async function search(more) {
   const id = ++searchID;
@@ -69,18 +100,18 @@ async function search(more) {
   try {
     r = await call('GET', `api/songs?q=${encodeURIComponent(query)}&offset=${shown}`);
   } catch (e) { toast(e.message); return; }
-  if (id !== searchID) return; // já digitaram outra coisa
+  if (id !== searchID) return; // something else has been typed
   if (!more) $('results').replaceChildren();
   for (const s of r.songs) {
-    const li = el('li'), text = el('div'), add = el('button', 'Cantar');
+    const li = el('li'), text = el('div'), add = el('button', t('Sing'));
     text.append(el('b', s.title), el('small', s.artist));
-    add.setAttribute('aria-label', `Pôr ${s.title} na fila`);
+    add.setAttribute('aria-label', t('Add {title} to the queue', { title: s.title }));
     add.onclick = () => request(s, add);
     li.append(text, add);
     $('results').append(li);
   }
   shown += r.songs.length;
-  $('total').textContent = r.total === 0 ? 'Nenhuma música encontrada.' : r.total === 1 ? '1 música' : `${r.total} músicas`;
+  $('total').textContent = r.total === 0 ? t('No songs found.') : r.total === 1 ? t('1 song') : t('{n} songs', { n: r.total });
   $('more').hidden = shown >= r.total;
 }
 
@@ -89,12 +120,12 @@ async function request(song, button) {
   button.disabled = true;
   try {
     await call('POST', 'api/queue', { song: song.id, name: saved.get('pioke-name') });
-    button.textContent = 'Na fila';
+    button.textContent = t('In the queue');
     button.className = 'done';
-    toast('Pronto! Você entrou na fila.');
+    toast(t("Done! You're in the queue."));
     refresh();
   } catch (e) { toast(e.message); }
-  setTimeout(() => { button.disabled = false; button.textContent = 'Cantar'; button.className = ''; }, 4000);
+  setTimeout(() => { button.disabled = false; button.textContent = t('Sing'); button.className = ''; }, 4000);
 }
 
 let typing;
@@ -104,7 +135,7 @@ $('search').oninput = () => {
 };
 $('more').onclick = () => search(true);
 
-// Fila
+// Queue
 let last = '';
 async function refresh() {
   let s;
@@ -112,15 +143,16 @@ async function refresh() {
     s = await call('GET', 'api/state');
   } catch (e) { last = ''; $('now').textContent = e.message; return; }
   const text = JSON.stringify(s);
-  if (text === last) return; // não refaz a lista à toa, para não perder um toque
+  if (text === last) return; // do not rebuild the list for nothing, so as not to miss a tap
   last = text;
+  setLang(s.lang);
   const p = s.playing;
   if (p) {
-    $('now').replaceChildren(p.singer ? `${p.singer} canta ` : 'Tocando ', el('b', p.title));
+    $('now').replaceChildren(p.singer ? t('{singer} is singing', { singer: p.singer }) : t('Playing'), ' ', el('b', p.title));
   } else {
-    $('now').textContent = 'Nenhuma música tocando';
+    $('now').textContent = t('No song playing');
   }
-  const turn = p?.mine ? 'É a sua vez! Vai lá!' : s.queue[0]?.mine ? 'Você é o próximo a cantar!' : '';
+  const turn = p?.mine ? t("It's your turn! Go for it!") : s.queue[0]?.mine ? t("You're the next to sing!") : '';
   $('turn').textContent = turn;
   $('turn').hidden = !turn;
   showControls(p, s.queue[0]);
@@ -133,8 +165,8 @@ async function refresh() {
     text.append(el('b', q.title), el('small', `${q.singer}${q.artist ? ' · ' + q.artist : ''}`));
     li.append(el('span', String(i + 1), 'pos'), text);
     if (q.mine) {
-      const b = el('button', 'Tirar');
-      b.setAttribute('aria-label', `Tirar ${q.title} da fila`);
+      const b = el('button', t('Remove'));
+      b.setAttribute('aria-label', t('Remove {title} from the queue', { title: q.title }));
       b.onclick = async () => {
         try { await call('DELETE', `api/queue/${q.id}`); } catch (e) { toast(e.message); }
         refresh();
@@ -144,15 +176,15 @@ async function refresh() {
     return li;
   }));
 }
-// Comandos de quem está cantando
+// Controls for whoever is singing
 let paused = false;
 function showControls(p, next) {
   $('controls').hidden = !p?.mine;
   $('start').hidden = !!p || !next?.mine;
   if (!p?.mine) return;
   paused = p.paused;
-  $('play').textContent = paused ? 'Continuar' : 'Pausar';
-  $('tone').textContent = p.tone > 0 ? `+${p.tone}` : p.tone === 0 ? 'Original' : String(p.tone).replace('-', '−');
+  $('play').textContent = paused ? t('Resume') : t('Pause');
+  $('tone').textContent = p.tone > 0 ? `+${p.tone}` : p.tone === 0 ? t('Original') : String(p.tone).replace('-', '−');
   $('speed').textContent = `${p.speed}%`;
 }
 async function control(command) {
@@ -164,10 +196,10 @@ $('play').onclick = () => control(paused ? 'resume' : 'pause');
 $('start').onclick = () => control('start');
 for (const b of document.querySelectorAll('[data-command]')) b.onclick = () => control(b.dataset.command);
 
-// Nota do público
+// The audience's score
 for (let i = 1; i <= 10; i++) {
   const b = el('button', String(i));
-  b.setAttribute('aria-label', `Nota ${i}`);
+  fixed.push(() => b.setAttribute('aria-label', t('Score {n}', { n: i })));
   b.onclick = async () => {
     navigator.vibrate?.(15);
     try {
@@ -183,34 +215,36 @@ function markVote(value) {
 function showVoting(v) {
   $('voting').hidden = !v || v.mine;
   if (!v) return;
-  $('vote-title').textContent = v.singer ? `Sua nota para ${v.singer}:` : `Sua nota para quem canta ${v.title}:`;
+  $('vote-title').textContent = v.singer ? t('Your score for {singer}:', { singer: v.singer }) : t('Your score for whoever sings {title}:', { title: v.title });
   markVote(v.vote);
 }
 
-$('rename').onclick = async () => { if (await askName()) toast('Nome trocado. Vale para as próximas músicas.'); };
+$('rename').onclick = async () => { if (await askName()) toast(t('Name changed. It applies to your next songs.')); };
 
 const tabs = ['songs', 'queue'];
-for (const t of tabs) {
-  $('tab-' + t).onclick = () => {
-    for (const o of tabs) { $(o).hidden = o !== t; $('tab-' + o).setAttribute('aria-selected', o === t); }
+for (const tab of tabs) {
+  $('tab-' + tab).onclick = () => {
+    for (const o of tabs) { $(o).hidden = o !== tab; $('tab-' + o).setAttribute('aria-selected', o === tab); }
     scrollTo(0, 0);
   };
 }
 
 // Emojis
-call('GET', 'api/emojis').then(list => {
-  for (const e of list) {
+let emojis = [];
+function showEmojis() {
+  $('emojis').replaceChildren(...emojis.map(e => {
     const b = el('button', e.char);
-    b.setAttribute('aria-label', e.name);
+    b.setAttribute('aria-label', t(e.name));
     b.onclick = () => {
       navigator.vibrate?.(15);
       call('POST', 'api/react', { emoji: e.name, name: saved.get('pioke-name') || '' }).catch(err => toast(err.message));
     };
-    $('emojis').append(b);
-  }
-}).catch(() => {});
+    return b;
+  }));
+}
+call('GET', 'api/emojis').then(list => { emojis = list; showEmojis(); }).catch(() => {});
 
-// Vídeo: o celular corta e transforma em fotos, que o PioKe mostra em sequência.
+// Video: the phone cuts it and turns it into photos, which PioKe shows in sequence.
 const clipSeconds = 4, clipFPS = 12, clipSide = 400;
 const video = $('clip-video');
 $('video').onclick = async () => {
@@ -225,7 +259,7 @@ const event = (target, name, ms) => new Promise((resolve, reject) => {
     clearTimeout(timer);
     target.removeEventListener(name, ok);
     target.removeEventListener('error', fail);
-    f(new Error('Não consegui abrir esse vídeo. Tente outro.'));
+    f(new Error(t("Couldn't open that video. Try another one.")));
   }
   target.addEventListener(name, ok);
   target.addEventListener('error', fail);
@@ -244,7 +278,7 @@ $('video-file').onchange = async () => {
     $('clip-start').max = Math.max(spare, 0);
     $('clip-start').value = 0;
     $('clip-from').hidden = spare < 0.3;
-    $('clip-info').textContent = spare < 0.3 ? 'Vai sem som.' : `Vão ${clipSeconds} segundos, sem som. Escolha o começo.`;
+    $('clip-info').textContent = spare < 0.3 ? t('It goes without sound.') : t('{n} seconds, without sound. Choose where it starts.', { n: clipSeconds });
     video.ontimeupdate = () => { if (video.currentTime > clipStart() + clipSeconds) video.currentTime = clipStart(); };
     $('clip-start').oninput = () => { video.currentTime = clipStart(); };
     $('clip').showModal();
@@ -258,10 +292,10 @@ $('video-file').onchange = async () => {
       $('clip').oncancel = e => e.preventDefault();
       video.ontimeupdate = null;
       video.pause();
-      const clip = await convert(done => { $('clip-info').textContent = `Preparando… ${done}%`; });
-      $('clip-info').textContent = 'Mandando…';
+      const clip = await convert(done => { $('clip-info').textContent = t('Getting ready… {n}%', { n: done }); });
+      $('clip-info').textContent = t('Sending…');
       await call('POST', `api/video?name=${encodeURIComponent(saved.get('pioke-name') || '')}`, clip);
-      toast('Pronto! Olha a tela.');
+      toast(t('Done! Look at the screen.'));
     }
   } catch (e) { toast(e.message); }
   $('clip-ok').disabled = $('clip-cancel').disabled = $('clip-start').disabled = false;
@@ -289,7 +323,7 @@ async function convert(progress) {
     }
     pen.drawImage(video, 0, 0, canvas.width, canvas.height);
     const photo = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.7));
-    if (!photo) throw new Error('Não consegui converter esse vídeo.');
+    if (!photo) throw new Error(t("Couldn't convert that video."));
     const size = new DataView(new ArrayBuffer(4));
     size.setUint32(0, photo.size);
     parts.push(size, photo);
@@ -298,6 +332,7 @@ async function convert(progress) {
   return new Blob(parts);
 }
 
+showFixed();
 search(false);
 refresh();
 setInterval(() => { if (!document.hidden) refresh(); }, 1500);

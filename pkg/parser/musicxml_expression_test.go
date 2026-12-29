@@ -9,7 +9,7 @@ import (
 	"pioke/pkg/model"
 )
 
-// melody é uma parte cantada parada em C4, para que a outra parte seja o acompanhamento.
+// melody is a sung part that stays on C4, so that the other part is the accompaniment.
 func melodyPart(measures int) []string {
 	part := []string{"Voz"}
 	for i := range measures {
@@ -46,17 +46,17 @@ func TestDynamics(t *testing.T) {
 		measures []string
 		want     []int
 	}{
-		"sem marca":              {[]string{four}, []int{80, 80, 80, 80}},
-		"marca vale até a outra": {[]string{dynamics("p") + four, q + q + dynamics("f") + q + q}, []int{53, 53, 53, 53, 53, 53, 96, 96}},
-		"acento e sforzando":     {[]string{q + accented + dynamics("sfz") + q + q}, []int{80, 94, 100, 80}},
-		"crescendo até a marca":  {[]string{dynamics("p") + cresc + four + stop, dynamics("f") + four}, []int{53, 64, 75, 85, 96, 96, 96, 96}},
-		"crescendo sem destino":  {[]string{dynamics("p") + cresc + four + stop, four}, []int{53, 57, 61, 65, 69, 69, 69, 69}},
-		"p súbito":               {[]string{dynamics("mf") + cresc + four + stop, dynamics("p") + four}, []int{80, 84, 88, 92, 53, 53, 53, 53}},
+		"no mark":                       {[]string{four}, []int{80, 80, 80, 80}},
+		"a mark applies until the next": {[]string{dynamics("p") + four, q + q + dynamics("f") + q + q}, []int{53, 53, 53, 53, 53, 53, 96, 96}},
+		"accent and sforzando":          {[]string{q + accented + dynamics("sfz") + q + q}, []int{80, 94, 100, 80}},
+		"crescendo up to the mark":      {[]string{dynamics("p") + cresc + four + stop, dynamics("f") + four}, []int{53, 64, 75, 85, 96, 96, 96, 96}},
+		"crescendo without a target":    {[]string{dynamics("p") + cresc + four + stop, four}, []int{53, 57, 61, 65, 69, 69, 69, 69}},
+		"sudden p":                      {[]string{dynamics("mf") + cresc + four + stop, dynamics("p") + four}, []int{80, 84, 88, 92, 53, 53, 53, 53}},
 	} {
 		tc.measures[0] = fourFour + tc.measures[0]
 		s := parseScore(t, melodyPart(len(tc.measures)), append([]string{"Piano"}, tc.measures...))
 		if got := velocities(s); !slices.Equal(got, tc.want) {
-			t.Errorf("%s: %v, esperado %v", name, got, tc.want)
+			t.Errorf("%s: %v, want %v", name, got, tc.want)
 		}
 	}
 }
@@ -66,21 +66,21 @@ func TestOrnaments(t *testing.T) {
 	ornament := func(s string) string { return notation(`<ornaments>` + s + `</ornaments>`) }
 	grace := `<note><grace/><pitch><step>D</step><octave>5</octave></pitch></note>`
 
-	// A 120 BPM: semínima de 500ms.
+	// At 120 BPM: a quarter note is 500ms.
 	for name, tc := range map[string]struct {
 		notes, want string
 	}{
-		"apojatura":         {grace + xmlNote("C", "5", "4", ""), "D5 0-70, C5 70-2000"},
-		"mordente":          {xmlNote("C", "5", "4", ornament("<mordent/>")), "C5 0-83, B4 83-167, C5 167-2000"},
-		"mordente superior": {xmlNote("C", "5", "4", ornament("<inverted-mordent/>")), "C5 0-83, D5 83-167, C5 167-2000"},
-		"grupeto":           {xmlNote("C", "5", "4", ornament("<turn/>")), "D5 0-83, C5 83-167, B4 167-250, C5 250-2000"},
-		"trêmulo":           {xmlNote("C", "5", "1", ornament("<tremolo>2</tremolo>")), "C5 0-125, C5 125-250, C5 250-375, C5 375-500"},
-		"trêmulo duplo": {
+		"grace note":       {grace + xmlNote("C", "5", "4", ""), "D5 0-70, C5 70-2000"},
+		"mordent":          {xmlNote("C", "5", "4", ornament("<mordent/>")), "C5 0-83, B4 83-167, C5 167-2000"},
+		"inverted mordent": {xmlNote("C", "5", "4", ornament("<inverted-mordent/>")), "C5 0-83, D5 83-167, C5 167-2000"},
+		"turn":             {xmlNote("C", "5", "4", ornament("<turn/>")), "D5 0-83, C5 83-167, B4 167-250, C5 250-2000"},
+		"tremolo":          {xmlNote("C", "5", "1", ornament("<tremolo>2</tremolo>")), "C5 0-125, C5 125-250, C5 250-375, C5 375-500"},
+		"double tremolo": {
 			xmlNote("C", "5", "1", ornament(`<tremolo type="start">1</tremolo>`)) + xmlNote("E", "5", "1", ornament(`<tremolo type="stop">1</tremolo>`)),
 			"C5 0-250, E5 250-500, C5 500-750, E5 750-1000",
 		},
 		"staccato": {xmlNote("C", "5", "2", notation("<articulations><staccato/></articulations>")), "C5 0-500"},
-		"arpejo": {
+		"arpeggio": {
 			xmlNote("C", "5", "4", notation("<arpeggiate/>")) + `<note>` + chordTag + `<pitch><step>E</step><octave>5</octave></pitch><duration>4</duration>` + notation("<arpeggiate/>") + `</note>`,
 			"C5 0-2000, E5 35-2000",
 		},
@@ -88,13 +88,13 @@ func TestOrnaments(t *testing.T) {
 		s := parseScore(t, melodyPart(1), []string{"Piano", fourFour + tc.notes})
 		got := describeNotes(accompaniment(s))
 		if got != tc.want {
-			t.Errorf("%s: %s, esperado %s", name, got, tc.want)
+			t.Errorf("%s: %s, want %s", name, got, tc.want)
 		}
 	}
 
 	s := parseScore(t, melodyPart(1), []string{"Piano", fourFour + xmlNote("C", "5", "4", ornament("<trill-mark/>"))})
 	if got := pitches(accompaniment(s)); len(got) != 24 || got[0] != "C5" || got[1] != "D5" {
-		t.Errorf("trinado de 2s = %v", got)
+		t.Errorf("2s trill = %v", got)
 	}
 }
 
@@ -102,7 +102,7 @@ func TestSungNotesKeepTheirTiming(t *testing.T) {
 	trill := `<notations><ornaments><trill-mark/></ornaments><articulations><staccato/></articulations></notations>`
 	s := parseScore(t, []string{"Voz", fourFour + xmlNote("C", "4", "4", lyric("1", "single", "la")+trill)})
 	if got := melodyLine(s); got != "C4 0-2000" {
-		t.Errorf("a melodia cantada não pode mudar com os enfeites: %s", got)
+		t.Errorf("the sung melody must not change with the ornaments: %s", got)
 	}
 }
 
@@ -138,7 +138,7 @@ func TestInstruments(t *testing.T) {
 	slices.Sort(got)
 	want := []string{"Bateria/0/true/36@0", "Bateria/0/true/38@1000", "Percussão/0/true/42@0", "Pífano/73/false/84@0", "Violao/25/false/48@0"}
 	if !slices.Equal(got, want) {
-		t.Errorf("parte/instrumento/percussão/tecla = %v, esperado %v", got, want)
+		t.Errorf("part/instrument/percussion/key = %v, want %v", got, want)
 	}
 }
 
@@ -148,12 +148,13 @@ func TestProgramByName(t *testing.T) {
 		"Baixo elétrico": 34, "Baixo": 34, "Alto Sax": 66, "Alto": 54, "Harpsichord": 7, "Piano": 1, "": 1,
 	} {
 		if got := programByName(name); got != want {
-			t.Errorf("programByName(%q) = %d, esperado %d", name, got, want)
+			t.Errorf("programByName(%q) = %d, want %d", name, got, want)
 		}
 	}
 }
 
-// O MuseScore toca a zabumba com um kit de fanfarra, em que as teclas não são as da bateria comum.
+// MuseScore plays the zabumba with a marching kit, whose keys are not those of the standard drum
+// kit.
 func TestMarchingKitUsesPieceNames(t *testing.T) {
 	list := mxPartList{ScoreParts: []mxScorePart{{
 		ID: "Z", PartName: "Zabumba",
@@ -177,6 +178,6 @@ func TestMarchingKitUsesPieceNames(t *testing.T) {
 		t.Errorf("zabumba = %v", got)
 	}
 	if got := drum("B", "B1"); got != 49 {
-		t.Errorf("num kit comum vale a tecla do arquivo: %d", got)
+		t.Errorf("in a standard kit the file's key is used: %d", got)
 	}
 }

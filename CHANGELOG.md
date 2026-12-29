@@ -1,71 +1,78 @@
 # Changelog
 
-O que mudou em cada versão do PioKe. O histórico completo está nos [commits](https://github.com/paulomontori/pioke/commits/main).
+What changed in each version of PioKe. The full history is in the [commits](https://github.com/paulomontori/pioke/commits/main).
+
+## Unreleased
+
+PioKe in English and Portuguese.
+
+- The window, the terminal, the phones' page and the messages are available in English and Portuguese. Choose in Settings, under "Language (Idioma)", or with the `-lang en|pt` flag. It starts in English until you choose.
+- The code and the documentation are now in English. In the packages, `LEIA-ME.txt` became `README.txt` and the `licencas` folder became `licenses`.
 
 ## v0.1.0-beta.4 (2026-12-24)
 
-A voz ganha efeitos, e a plateia dá nota.
+The voice gets effects, and the audience gives scores.
 
-- Efeitos na voz: o microfone sai pela caixa de som com Reverb, Chorus, afinação discreta ou Autotune, com volume e saída de som próprios. A nota continua valendo pela voz original.
-- Nota do público, dada pelos celulares, ao lado da nota do PioKe.
-- Vídeos de até 4 segundos mandados pelos celulares.
-- Quem canta um pedido feito pelo celular pode começar, pausar e mudar tom e velocidade por ele.
-- As opções saíram do topo da lista para um menu, que também abre durante a música.
-- A melodia na tela pode aparecer em ondas.
-- Os níveis de dificuldade ficaram mais diferentes entre si: o médio ficou mais exigente, e a cor da voz na tela acompanha o nível. Recordes antigos no médio podem ficar mais difíceis de bater.
+- Voice effects: the microphone comes out of the speakers with Reverb, Chorus, subtle pitch correction or Autotune, with its own volume and sound output. The score still goes by the original voice.
+- Audience's score, given from the phones, next to PioKe's score.
+- Videos of up to 4 seconds sent from the phones.
+- Whoever sings a request made from a phone can start, pause and change the key and speed from it.
+- The options moved from the top of the list to a menu, which also opens during the song.
+- The on-screen melody can appear as waves.
+- The difficulty levels are more different from each other: medium is more demanding, and the color of the voice on screen follows the level. Old records on medium may be harder to beat.
 
 ## v0.1.0-beta.3 (2026-12-24)
 
-A plateia participa pelo celular.
+The audience takes part from their phones.
 
-- Pedidos pelo celular: um QR code no canto da tela abre uma página, na rede local, para buscar músicas, entrar na fila e mandar emojis para a tela. A próxima da fila começa sozinha. Dá para desligar em "Celulares".
+- Requests from phones: a QR code in the corner of the screen opens a page, on the local network, to search for songs, join the queue and send emojis to the screen. The next in the queue starts by itself. It can be turned off in "Phones".
 
 ## v0.1.0-beta.2 (2026-12-24)
 
-Karaokê em MIDI e músicas que começam a tocar quase na hora.
+MIDI karaoke and songs that start playing almost at once.
 
-- Leitura de karaokê em MIDI (`.kar` e `.mid`): letra com as quebras de linha do arquivo, todas as faixas, e volume, pan, pedal e pitch bend no timbre `real`. A melodia que vale nota é encontrada automaticamente.
-- Duetos em `.kar`, com um cantor em cada faixa, valem nota nas duas vozes.
-- Arquivos `.kar` e `.mid` com pedaços danificados tocam com o que se salva.
-- Título e artista de `.kar` combinam as marcas do arquivo com o nome dele, no padrão "Artista - Título".
-- A lista abre bem mais rápido em pastas com milhares de músicas.
-- A música começa a tocar quase na hora: o resto do som é gerado enquanto ela toca.
-- No terminal, a letra aparece em linhas, e não por compasso.
-- As cifras mudam na hora certa dentro do compasso.
-- Uma nota ligada interrompida no meio não conta mais pela metade na nota parcial.
-- Uma música com letra mas sem melodia conhecida avisa que não vale nota antes de gravar.
+- Reads MIDI karaoke (`.kar` and `.mid`): lyrics with the file's line breaks, every track, and volume, pan, pedal and pitch bend in the `real` timbre. The melody that is scored is found automatically.
+- Duets in `.kar`, with one singer in each track, are scored on both voices.
+- `.kar` and `.mid` files with damaged pieces play with what can be saved.
+- The title and artist of a `.kar` combine the file's marks with its name, in the "Artist - Title" pattern.
+- The list opens much faster in folders with thousands of songs.
+- The song starts playing almost at once: the rest of the sound is generated while it plays.
+- In the terminal, the lyrics appear in lines, not by measure.
+- The chords change at the right moment within the measure.
+- A tied note interrupted halfway no longer counts as half in the partial score.
+- A song with lyrics but no known melody warns that it is not scored before recording.
 
 ## v0.1.0-beta.1 (2026-12-22)
 
-Primeira versão com pacotes prontos, para teste.
+First version with ready-made packages, for testing.
 
-### Músicas
+### Songs
 
-- Leitura de JSON, YAML e MusicXML (`.musicxml`, `.xml` e `.mxl`).
-- Partituras tocadas inteiras: todas as partes, repetições, casas, D.C., D.S., Coda e Fine, com dinâmica, enfeites, instrumentos e percussão.
-- 19 partituras de exemplo em domínio público, duas delas com percussão.
+- Reads JSON, YAML and MusicXML (`.musicxml`, `.xml` and `.mxl`).
+- Scores played in full: every part, repeats, endings, D.C., D.S., Coda and Fine, with dynamics, ornaments, instruments and percussion.
+- 19 example scores in the public domain, two of them with percussion.
 
-### Som
+### Sound
 
-- Três timbres: instrumentos gravados (padrão), sintetizador aditivo e corda Karplus-Strong. Aceita outro SoundFont com `-soundfont`.
-- Melodia guia com volume ajustável, ou desligada.
-- Tom de -12 a 12 semitons e velocidade de 50 a 150%.
-- Exportação em MP3 e WAV, sem precisar tocar a música.
-- Letra sincronizada pela posição real do áudio.
+- Three timbres: recorded instruments (default), additive synthesizer and Karplus-Strong string. Accepts another SoundFont with `-soundfont`.
+- Guide melody with adjustable volume, or off.
+- Key from -12 to 12 semitones and speed from 50 to 150%.
+- Export to MP3 and WAV, without having to play the song.
+- Lyrics synchronized by the actual position of the audio.
 
-### Nota
+### Score
 
-- Gravação do microfone e avaliação de afinação, ritmo e cobertura, em três níveis.
-- Nota mais generosa, sem descontar por oitava, microfone baixo ou atraso do som.
-- Nota parcial quando a música é interrompida.
-- Aviso quando a gravação parece ter só o som da caixa.
-- Subcomando `score` para reavaliar gravações.
+- Microphone recording and rating of pitch, rhythm and coverage, at three levels.
+- A more generous score, with no penalty for octave, a quiet microphone or sound delay.
+- Partial score when the song is interrupted.
+- A warning when the recording seems to have only the sound of the speakers.
+- `score` subcommand to rate recordings again.
 
 ### Interface
 
-- Terminal e janela gráfica, com pausa e contagem antes de cantar.
-- Na janela: busca, visão por artista, filtro de músicas com letra, uso pelo mouse, afinação ao vivo, recordes e preferências salvas.
+- Terminal and graphical window, with pause and a countdown before singing.
+- In the window: search, view by artist, filter for songs with lyrics, mouse use, live pitch, records and saved preferences.
 
-### Pacotes
+### Packages
 
-- Windows (x64), Linux (x64) e Raspberry Pi (64 bits), montados e conferidos automaticamente.
+- Windows (x64), Linux (x64) and Raspberry Pi (64-bit), built and checked automatically.

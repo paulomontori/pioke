@@ -7,8 +7,8 @@ import (
 	"pioke/pkg/scoring"
 )
 
-// As partituras de exemplo precisam servir para o que o PioKe faz: letra para ler, melodia para dar
-// nota e acompanhamento para tocar sem o guia.
+// The example scores have to be good for what PioKe does: lyrics to read, a melody to score and an
+// accompaniment to play without the guide.
 func TestExampleScoresAreSingable(t *testing.T) {
 	dir := filepath.Join("..", "..", "songs")
 	items, err := NewLibrary(dir).Scan()
@@ -37,11 +37,11 @@ func TestExampleScoresAreSingable(t *testing.T) {
 		}
 		notes := len(scoring.ExtractReferenceNotes(s))
 		if s.Artist == "" || lyrics < 20 || notes < lyrics || accompaniment == 0 {
-			t.Errorf("%s: artista %q, %d sílabas, %d notas, %d de acompanhamento", item.FilePath, s.Artist, lyrics, notes, accompaniment)
+			t.Errorf("%s: artist %q, %d syllables, %d notes, %d of accompaniment", item.FilePath, s.Artist, lyrics, notes, accompaniment)
 		}
 	}
 	if checked < 19 {
-		t.Errorf("só %d partituras de exemplo encontradas", checked)
+		t.Errorf("only %d example scores found", checked)
 	}
 }
 
@@ -51,7 +51,7 @@ func TestExamplesWithPercussion(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		// Em nenhum trecho de 4 segundos a percussão para.
+		// The percussion does not stop in any stretch of 4 seconds.
 		at := int64(0)
 		for _, tr := range s.Tracks {
 			if !tr.Drums {
@@ -59,13 +59,13 @@ func TestExamplesWithPercussion(t *testing.T) {
 			}
 			for _, n := range tr.Notes {
 				if n.StartMS-at > 4000 {
-					t.Errorf("%s: sem percussão entre %d e %d ms", file, at, n.StartMS)
+					t.Errorf("%s: no percussion between %d and %d ms", file, at, n.StartMS)
 				}
 				at = n.StartMS
 			}
 		}
 		if s.DurationMS-at > 4000 {
-			t.Errorf("%s: sem percussão de %d ms até o fim (%d ms)", file, at, s.DurationMS)
+			t.Errorf("%s: no percussion from %d ms to the end (%d ms)", file, at, s.DurationMS)
 		}
 	}
 }

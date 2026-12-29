@@ -10,7 +10,7 @@ import (
 	"pioke/pkg/song"
 )
 
-// TestGoldenLyrics guarda a letra que aparece na tela, com seus tempos.
+// TestGoldenLyrics keeps the lyrics that appear on screen, with their times.
 func TestGoldenLyrics(t *testing.T) {
 	for _, path := range golden.Songs(t) {
 		t.Run(filepath.Base(path), func(t *testing.T) {

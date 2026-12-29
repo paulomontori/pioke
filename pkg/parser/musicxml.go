@@ -14,52 +14,53 @@ import (
 	"strings"
 	"unicode/utf16"
 
+	"pioke/pkg/i18n"
 	"pioke/pkg/model"
 )
 
-// ParseMusicXML lê um arquivo MusicXML em texto puro (.musicxml/.xml partwise) e o converte
-// para model.Karaoke. Para o formato comprimido (.mxl), use ParseMXL.
+// ParseMusicXML reads a plain text MusicXML file (.musicxml/.xml partwise) and converts it to
+// model.Karaoke. For the compressed format (.mxl), use ParseMXL.
 //
-// O que é tocado:
-//   - Todas as partes, pautas, vozes e notas de acorde de um <score-partwise>, já na altura em que
-//     soam (<transpose>). A melodia cantada vira Melody e Lyrics; todo o resto vira Tracks. Ver
-//     melodyVoice para como a melodia é escolhida.
-//   - Os compassos na ordem de execução: repetições, casas de 1ª e 2ª vez, D.C., D.S., Coda e Fine
-//     (ver playOrder). A cada passagem a letra usa a estrofe
-//     correspondente.
-//   - O andamento (<sound tempo="…"> ou marca de metrônomo) vigente em cada ponto. Sem nenhum, vale
-//     120, como nos programas de partitura.
-//   - Se a partitura só tem melodia e cifras (<harmony>), um acompanhamento simples gerado a partir
-//     das cifras (ver addChordAccompaniment).
+// What is played:
+//   - Every part, staff, voice and chord note of a <score-partwise>, already at the pitch it
+//     sounds (<transpose>). The sung melody becomes Melody and Lyrics; everything else becomes
+//     Tracks. See melodyVoice for how the melody is chosen.
+//   - The measures in playing order: repeats, 1st and 2nd endings, D.C., D.S., Coda and Fine
+//     (see playOrder). On each pass the lyrics use the corresponding verse.
+//   - The tempo (<sound tempo="…"> or a metronome mark) in force at each point. Without any, it is
+//     120, as in notation programs.
+//   - If the score only has a melody and chords (<harmony>), a simple accompaniment generated from
+//     the chords (see addChordAccompaniment).
 //
-// Notas de percussão sem altura definida, apojaturas, dinâmica e articulação são ignoradas.
+// Unpitched percussion notes, grace notes, dynamics and articulation are handled in
+// musicxml_expression.go.
 func ParseMusicXML(filePath string) (*model.Karaoke, error) {
 	data, err := os.ReadFile(filePath)
 	if err != nil {
-		return nil, fmt.Errorf("erro ao ler arquivo MusicXML: %w", err)
+		return nil, i18n.Errorf("error reading the MusicXML file: %w", err)
 	}
 	return parseMusicXMLBytes(data, titleFromPath(filePath))
 }
 
-// titleFromPath é o título usado quando a partitura não informa um.
+// titleFromPath is the title used when the score does not give one.
 func titleFromPath(path string) string {
 	name := strings.TrimSuffix(filepath.Base(path), filepath.Ext(path))
 	return collapseWhitespace(strings.NewReplacer("_", " ", "-", " ").Replace(name))
 }
 
-// ParseMXL lê um arquivo MusicXML comprimido (.mxl — um ZIP contendo META-INF/container.xml
-// e o documento score-partwise) e o converte para model.Karaoke, reaproveitando a mesma lógica
-// de ParseMusicXML sobre o XML descompactado.
+// ParseMXL reads a compressed MusicXML file (.mxl, a ZIP with META-INF/container.xml and the
+// score-partwise document) and converts it to model.Karaoke, reusing the logic of ParseMusicXML on
+// the decompressed XML.
 func ParseMXL(filePath string) (*model.Karaoke, error) {
 	zr, err := zip.OpenReader(filePath)
 	if err != nil {
-		return nil, fmt.Errorf("erro ao abrir arquivo .mxl (zip): %w", err)
+		return nil, i18n.Errorf("error opening the .mxl file (zip): %w", err)
 	}
 	defer zr.Close()
 
 	rootName := mxlRootFile(zr.File)
 	if rootName == "" {
-		return nil, fmt.Errorf(".mxl sem nenhum documento MusicXML reconhecível")
+		return nil, i18n.Errorf(".mxl without any recognizable MusicXML document")
 	}
 
 	var root *zip.File
@@ -70,26 +71,26 @@ func ParseMXL(filePath string) (*model.Karaoke, error) {
 		}
 	}
 	if root == nil {
-		return nil, fmt.Errorf(".mxl: arquivo raiz declarado (%s) não encontrado dentro do zip", rootName)
+		return nil, i18n.Errorf(".mxl: the declared root file (%s) was not found inside the zip", rootName)
 	}
 
 	rc, err := root.Open()
 	if err != nil {
-		return nil, fmt.Errorf("erro ao abrir %s dentro do .mxl: %w", rootName, err)
+		return nil, i18n.Errorf("error opening %s inside the .mxl: %w", rootName, err)
 	}
 	defer rc.Close()
 
 	data, err := io.ReadAll(rc)
 	if err != nil {
-		return nil, fmt.Errorf("erro ao ler %s dentro do .mxl: %w", rootName, err)
+		return nil, i18n.Errorf("error reading %s inside the .mxl: %w", rootName, err)
 	}
 
 	return parseMusicXMLBytes(data, titleFromPath(filePath))
 }
 
-// mxlRootFile determina qual entrada do .mxl é o documento MusicXML principal: lê o manifesto
-// META-INF/container.xml quando presente (como definido pelo formato .mxl), e cai para a
-// primeira entrada .xml/.musicxml fora de META-INF/ caso o manifesto esteja ausente ou inválido.
+// mxlRootFile determines which entry of the .mxl is the main MusicXML document: it reads the
+// META-INF/container.xml manifest when present (as defined by the .mxl format), and falls back to
+// the first .xml/.musicxml entry outside META-INF/ if the manifest is missing or invalid.
 func mxlRootFile(files []*zip.File) string {
 	for _, f := range files {
 		if f.Name != "META-INF/container.xml" {
@@ -130,18 +131,19 @@ func mxlRootFile(files []*zip.File) string {
 func parseMusicXMLBytes(data []byte, fallbackTitle string) (*model.Karaoke, error) {
 	dec, err := newXMLDecoder(data)
 	if err != nil {
-		return nil, fmt.Errorf("erro ao decodificar MusicXML: %w", err)
+		return nil, i18n.Errorf("error decoding the MusicXML: %w", err)
 	}
 	var doc mxScorePartwise
 	if err := dec.Decode(&doc); err != nil {
-		return nil, fmt.Errorf("erro ao decodificar MusicXML: %w", err)
+		return nil, i18n.Errorf("error decoding the MusicXML: %w", err)
 	}
 	if len(doc.Parts) == 0 {
-		return nil, fmt.Errorf("MusicXML sem nenhuma <part>")
+		return nil, i18n.Errorf("MusicXML without any <part>")
 	}
 
 	k := &model.Karaoke{
-		// Quando há os dois, <movement-title> é a música e <work-title> a coleção (ex: "Op.52").
+		// When there are both, <movement-title> is the song and <work-title> the collection (e.g.
+		// "Op.52").
 		Title:  collapseWhitespace(firstNonEmpty(doc.MovementTitle, doc.Work.WorkTitle, fallbackTitle)),
 		Artist: collapseWhitespace(doc.Identification.creatorName()),
 	}
@@ -149,8 +151,8 @@ func parseMusicXMLBytes(data []byte, fallbackTitle string) (*model.Karaoke, erro
 	return k, nil
 }
 
-// newXMLDecoder prepara a leitura de documentos em UTF-8, UTF-16 e ISO-8859-1; os dois últimos são
-// usados por programas de partitura mais antigos, e o encoding/xml só entende UTF-8.
+// newXMLDecoder prepares the reading of documents in UTF-8, UTF-16 and ISO-8859-1; the last two are
+// used by older notation programs, and encoding/xml only understands UTF-8.
 func newXMLDecoder(data []byte) (*xml.Decoder, error) {
 	utf16Order := binary.ByteOrder(nil)
 	switch {
@@ -170,7 +172,7 @@ func newXMLDecoder(data []byte) (*xml.Decoder, error) {
 	dec := xml.NewDecoder(bytes.NewReader(data))
 	dec.CharsetReader = func(charset string, input io.Reader) (io.Reader, error) {
 		switch strings.ToLower(charset) {
-		case "utf-16", "utf16": // já convertido acima
+		case "utf-16", "utf16": // already converted above
 			return input, nil
 		case "iso-8859-1", "latin1", "windows-1252", "us-ascii":
 			raw, err := io.ReadAll(input)
@@ -183,15 +185,15 @@ func newXMLDecoder(data []byte) (*xml.Decoder, error) {
 			}
 			return strings.NewReader(string(runes)), nil
 		default:
-			return nil, fmt.Errorf("codificação não suportada: %s", charset)
+			return nil, i18n.Errorf("unsupported encoding: %s", charset)
 		}
 	}
 	return dec, nil
 }
 
-// selectMelodyPart escolhe a <part> mais provável de conter a melodia cantada: procura por um
-// nome sugestivo ("voice", "vocal", "melody"/"melodia", "lead") em <part-name>, e cai para a
-// primeira parte do arquivo se nenhuma corresponder.
+// selectMelodyPart picks the <part> most likely to have the sung melody: it looks for a suggestive
+// name ("voice", "vocal", "melody"/"melodia", "lead") in <part-name>, and falls back to the first
+// part of the file if none matches.
 var melodyPartNameRe = regexp.MustCompile(`(?i)voc|voice|melod|lead`)
 
 func selectMelodyPart(doc mxScorePartwise) mxPart {
@@ -216,14 +218,14 @@ func hasTieStop(ties []mxTie) bool {
 	return false
 }
 
-// pitchName converte <pitch> (step + alter + octave) para a notação científica usada em
-// synth.NoteNameToFrequency (ex: "G4", "C#5", "Bb3").
+// pitchName converts <pitch> (step + alter + octave) to the scientific notation used in
+// synth.NoteNameToFrequency (e.g. "G4", "C#5", "Bb3").
 func pitchName(p *mxPitch) string {
 	if p == nil {
 		return ""
 	}
 	name := p.Step
-	// Alterações de quarto de tom são arredondadas para o semitom mais próximo.
+	// Quarter-tone alterations are rounded to the nearest semitone.
 	switch alter := int(math.Round(p.Alter)); {
 	case alter > 0:
 		name += strings.Repeat("#", alter)
@@ -233,8 +235,8 @@ func pitchName(p *mxPitch) string {
 	return fmt.Sprintf("%s%d", name, p.Octave)
 }
 
-// mxKindSuffix mapeia o <kind> padronizado do MusicXML para o sufixo curto de cifra
-// reconhecido por synth.GetChordFrequencies. "kind" desconhecido cai para maior (sem sufixo).
+// mxKindSuffix maps the standard MusicXML <kind> to the short chord suffix recognized by
+// synth.GetChordFrequencies. An unknown "kind" falls back to major (no suffix).
 var mxKindSuffix = map[string]string{
 	"major":               "",
 	"minor":               "m",
@@ -259,8 +261,8 @@ var mxKindSuffix = map[string]string{
 	"power":               "5",
 }
 
-// harmonyToChordString converte um <harmony> (root + kind + bass) para uma cifra curta, ex: "Am7" ou
-// "D7/F#". Retorna "" para "sem acorde".
+// harmonyToChordString converts a <harmony> (root + kind + bass) to a short chord symbol, e.g.
+// "Am7" or "D7/F#". It returns "" for "no chord".
 func harmonyToChordString(h mxHarmony) string {
 	kind := strings.TrimSpace(h.Kind.Value)
 	if h.Root.RootStep == "" || kind == "none" {
@@ -284,8 +286,8 @@ func accidental(alter float64) string {
 	}
 }
 
-// fifthsToKeyName aproxima o nome do tom a partir do círculo de quintas (<fifths>); usa a
-// armadura maior salvo quando <mode> indica "minor" explicitamente.
+// fifthsToKeyName approximates the name of the key from the circle of fifths (<fifths>); it uses
+// the major key signature unless <mode> explicitly says "minor".
 var fifthsMajorKeys = map[int]string{
 	-7: "Cb", -6: "Gb", -5: "Db", -4: "Ab", -3: "Eb", -2: "Bb", -1: "F",
 	0: "C", 1: "G", 2: "D", 3: "A", 4: "E", 5: "B", 6: "F#", 7: "C#",
@@ -317,7 +319,7 @@ func firstNonEmpty(vals ...string) string {
 	return ""
 }
 
-// --- Estruturas de decodificação do subconjunto de MusicXML usado acima ---
+// --- Decoding structures for the subset of MusicXML used above ---
 
 type mxScorePartwise struct {
 	XMLName        xml.Name         `xml:"score-partwise"`
@@ -341,8 +343,8 @@ type mxCreator struct {
 	Name string `xml:",chardata"`
 }
 
-// creatorName escolhe o crédito mais relevante para exibição: compositor, depois letrista, depois
-// arranjador; sem nenhum deles, o primeiro <creator>.
+// creatorName picks the most relevant credit for display: composer, then lyricist, then arranger;
+// without any of them, the first <creator>.
 func (id mxIdentification) creatorName() string {
 	for _, kind := range []string{"composer", "lyricist", "arranger"} {
 		for _, c := range id.Creators {
@@ -357,10 +359,10 @@ func (id mxIdentification) creatorName() string {
 	return ""
 }
 
-// collapseWhitespace reduz qualquer sequência de espaços/quebras de linha a um único espaço.
-// Alguns exportadores de partitura (ex: MuseScore) colocam créditos com quebra de linha dentro de
-// um único <creator>/<work-title> — sem isso, título/artista viram texto multi-linha que atropela
-// outras linhas em telas que exibem uma música por linha (ex: a lista de seleção da GUI).
+// collapseWhitespace reduces any sequence of spaces/line breaks to a single space. Some score
+// exporters (e.g. MuseScore) put credits with line breaks inside a single <creator>/<work-title>.
+// Without this, the title/artist become multi-line text that runs over other rows on screens that
+// show one song per row (e.g. the GUI selection list).
 func collapseWhitespace(s string) string {
 	return strings.Join(strings.Fields(s), " ")
 }
@@ -382,7 +384,7 @@ type mxScoreInstrument struct {
 	Name string `xml:"instrument-name"`
 }
 
-// mxMidiInstrument diz como tocar um instrumento da parte. Todos os números começam em 1.
+// mxMidiInstrument says how to play an instrument of the part. All numbers start at 1.
 type mxMidiInstrument struct {
 	ID        string `xml:"id,attr"`
 	Channel   int    `xml:"midi-channel"`
@@ -395,9 +397,9 @@ type mxPart struct {
 	Measures []mxMeasure `xml:"measure"`
 }
 
-// mxMeasureItem representa um filho de <measure> (nota, cifra, atributos ou andamento),
-// preservando a ordem original do documento — essencial para saber qual cifra/andamento
-// valia no instante de cada nota. Exatamente um dos campos é não-nulo.
+// mxMeasureItem is a child of <measure> (note, chord, attributes or tempo), keeping the original
+// order of the document, which is essential to know which chord/tempo was in force at the moment of
+// each note. Exactly one of the fields is non-nil.
 type mxMeasureItem struct {
 	Note       *mxNote
 	Harmony    *mxHarmony
@@ -413,10 +415,10 @@ type mxMeasure struct {
 	Items []mxMeasureItem
 }
 
-// UnmarshalXML decodifica <measure> token a token (em vez de usar campos struct com tag por
-// nome) porque o encoding/xml padrão perderia a ordem relativa entre elementos de nomes
-// diferentes (<attributes>, <harmony>, <note>, <direction>) — e essa ordem é o que determina,
-// por exemplo, se uma cifra vale a partir da nota seguinte ou da anterior.
+// UnmarshalXML decodes <measure> token by token (instead of using struct fields tagged by name)
+// because the standard encoding/xml would lose the relative order of elements with different names
+// (<attributes>, <harmony>, <note>, <direction>), and that order determines, for example, whether a
+// chord applies from the next note or from the previous one.
 func (m *mxMeasure) UnmarshalXML(d *xml.Decoder, start xml.StartElement) error {
 	for {
 		tok, err := d.Token()
@@ -498,7 +500,8 @@ type mxAttributes struct {
 	Transpose *mxTranspose `xml:"transpose"`
 }
 
-// mxTranspose é a diferença entre a nota escrita e a que soa, ex: violão soa uma oitava abaixo.
+// mxTranspose is the difference between the written note and the one that sounds, e.g. a guitar
+// sounds an octave below.
 type mxTranspose struct {
 	Chromatic    float64 `xml:"chromatic"`
 	OctaveChange int     `xml:"octave-change"`
@@ -531,7 +534,7 @@ type mxDirectionType struct {
 	} `xml:"wedge"`
 }
 
-// mxMarks lista elementos identificados só pelo nome, como <p/> ou <staccato/>.
+// mxMarks lists elements identified only by their name, such as <p/> or <staccato/>.
 type mxMarks struct {
 	Items []mxMark `xml:",any"`
 }
@@ -559,7 +562,7 @@ type mxMetronome struct {
 	PerMinute string     `xml:"per-minute"`
 }
 
-// mxSound traz as instruções de execução: andamento e os saltos (D.C., D.S., Coda, Fine).
+// mxSound brings the performance instructions: tempo and the jumps (D.C., D.S., Coda, Fine).
 type mxSound struct {
 	Tempo    float64 `xml:"tempo,attr"`
 	DaCapo   string  `xml:"dacapo,attr"`
@@ -568,7 +571,7 @@ type mxSound struct {
 	Coda     string  `xml:"coda,attr"`
 	ToCoda   string  `xml:"tocoda,attr"`
 	Fine     string  `xml:"fine,attr"`
-	Dynamics float64 `xml:"dynamics,attr"` // % da intensidade de um "forte" (90)
+	Dynamics float64 `xml:"dynamics,attr"` // % of the velocity of a "forte" (90)
 }
 
 type mxBarline struct {
@@ -619,7 +622,7 @@ type mxNote struct {
 	Notations []mxNotations `xml:"notations"`
 }
 
-// mxUnpitched é uma nota de percussão: a posição na pauta indica a peça, não uma altura.
+// mxUnpitched is a percussion note: the position on the staff says the piece, not a pitch.
 type mxUnpitched struct {
 	Step   string `xml:"display-step"`
 	Octave int    `xml:"display-octave"`
@@ -631,8 +634,8 @@ type mxNotations struct {
 	Arpeggiate    *struct{} `xml:"arpeggiate"`
 }
 
-// mxBackup/mxForward implementam o "cursor de tempo" do MusicXML: <backup> rebobina a posição
-// (usado para começar a próxima voz/pauta no mesmo instante), <forward> avança sem soar nota.
+// mxBackup/mxForward implement MusicXML's "time cursor": <backup> rewinds the position (used to
+// start the next voice/staff at the same moment), <forward> advances without sounding a note.
 type mxBackup struct {
 	Duration float64 `xml:"duration"`
 }
@@ -651,24 +654,24 @@ type mxTie struct {
 	Type string `xml:"type,attr"`
 }
 
-// mxLyric é a sílaba de uma estrofe. Texts tem mais de um elemento quando duas sílabas são cantadas
-// na mesma nota (elisão).
+// mxLyric is the syllable of a verse. Texts has more than one element when two syllables are sung
+// on the same note (elision).
 type mxLyric struct {
 	Number   string   `xml:"number,attr"`
 	Syllabic string   `xml:"syllabic"`
 	Texts    []string `xml:"text"`
 }
 
-// elisionMarks são os arcos usados para ligar duas sílabas cantadas na mesma nota ("que͜é"). Não
-// existem em boa parte das fontes e apareceriam como um quadrado na tela.
+// elisionMarks are the arcs used to link two syllables sung on the same note ("que͜é"). Many fonts
+// do not have them and they would appear as a square on screen.
 var elisionMarks = strings.NewReplacer("\u035C", " ", "\u0361", " ", "\u203F", " ")
 
 func (l mxLyric) text() string {
 	return collapseWhitespace(elisionMarks.Replace(strings.Join(l.Texts, " ")))
 }
 
-// mxlContainer decodifica META-INF/container.xml, o manifesto que aponta para o documento
-// MusicXML principal dentro de um arquivo .mxl.
+// mxlContainer decodes META-INF/container.xml, the manifest that points to the main MusicXML
+// document inside an .mxl file.
 type mxlContainer struct {
 	RootFiles []mxlRootFileEntry `xml:"rootfiles>rootfile"`
 }

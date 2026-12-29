@@ -13,6 +13,8 @@ import (
 	"net/netip"
 	"strconv"
 	"time"
+
+	"pioke/pkg/i18n"
 )
 
 //go:embed web
@@ -23,16 +25,16 @@ const (
 	portTries = 10
 	pageSize  = 50
 
-	guestHeader = "X-Pioke-Guest" // o código que cada celular sorteia para si
+	guestHeader = "X-Pioke-Guest" // the code each phone draws for itself
 )
 
-// Server atende os celulares na rede local.
+// Server serves the phones on the local network.
 type Server struct {
 	http *http.Server
 	port int
 }
 
-// Serve abre a página de p em todas as redes do computador, na primeira porta livre a partir da 8080.
+// Serve opens p's page on all of the computer's networks, on the first free port from 8080 on.
 func Serve(p *Party) (*Server, error) {
 	var l net.Listener
 	var err error
@@ -42,7 +44,7 @@ func Serve(p *Party) (*Server, error) {
 		}
 	}
 	if err != nil {
-		return nil, fmt.Errorf("erro ao abrir a página dos celulares: %w", err)
+		return nil, i18n.Errorf("error opening the phones' page: %w", err)
 	}
 	s := &Server{
 		port: l.Addr().(*net.TCPAddr).Port,
@@ -67,7 +69,7 @@ func (s *Server) Close() {
 	}
 }
 
-// URL retorna o endereço para abrir no celular, ou "" se o computador não está em nenhuma rede.
+// URL returns the address to open on the phone, or "" if the computer is not on any network.
 func (s *Server) URL() string {
 	ip := localIP()
 	if !ip.IsValid() {
@@ -76,10 +78,11 @@ func (s *Server) URL() string {
 	return fmt.Sprintf("http://%s:%d", ip, s.port)
 }
 
-// localIP retorna o endereço do computador na rede por onde ele sai para a internet, que num computador com
-// redes virtuais é a que os celulares também usam. Sem internet, o de qualquer rede local.
+// localIP returns the computer's address on the network it reaches the internet through, which on a
+// computer with virtual networks is the one the phones also use. Without internet, that of any
+// local network.
 func localIP() netip.Addr {
-	// UDP: nada é enviado, o sistema só escolhe o caminho.
+	// UDP: nothing is sent, the system only picks the route.
 	if c, err := net.Dial("udp4", "192.0.2.1:9"); err == nil {
 		ip := c.LocalAddr().(*net.UDPAddr).AddrPort().Addr().Unmap()
 		c.Close()
@@ -151,19 +154,19 @@ func (p *Party) handler() http.Handler {
 	return guard(mux)
 }
 
-// guard só deixa passar quem está na rede local e abriu a página pelo endereço IP. Exigir o IP impede que um
-// site da internet, aberto em algum aparelho da casa, se passe pela página (DNS rebinding); exigir o
-// cabeçalho nas mudanças impede que ele mande pedidos.
+// guard only lets in whoever is on the local network and opened the page by its IP address.
+// Requiring the IP keeps an internet site, open on some device at home, from posing as the page
+// (DNS rebinding); requiring the header on changes keeps it from sending requests.
 func guard(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		from, err := netip.ParseAddrPort(r.RemoteAddr)
 		ip := from.Addr().Unmap().WithZone("")
 		if err != nil || !(ip.IsPrivate() || ip.IsLoopback() || ip.IsLinkLocalUnicast()) || !isLocalHost(r.Host) {
-			http.Error(w, "Esta página só funciona na rede local.", http.StatusForbidden)
+			http.Error(w, i18n.T("This page only works on the local network."), http.StatusForbidden)
 			return
 		}
 		if r.Method != http.MethodGet && r.Method != http.MethodHead && len(r.Header.Get(guestHeader)) < 16 {
-			http.Error(w, "Abra a página do PioKe para participar.", http.StatusForbidden)
+			http.Error(w, i18n.T("Open the PioKe page to take part."), http.StatusForbidden)
 			return
 		}
 		h := w.Header()
@@ -206,7 +209,7 @@ func (p *Party) serveSongs(w http.ResponseWriter, r *http.Request) {
 
 func read(w http.ResponseWriter, r *http.Request, into any) bool {
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<10)).Decode(into); err != nil {
-		http.Error(w, "Pedido inválido.", http.StatusBadRequest)
+		http.Error(w, i18n.T("Invalid request."), http.StatusBadRequest)
 		return false
 	}
 	return true

@@ -15,14 +15,14 @@ func TestBackToSelectStopsPlayback(t *testing.T) {
 	a := &App{state: screenPlayback, session: session}
 
 	a.backToSelect()
-	a.backToSelect() // Run chama de novo ao fechar a janela
+	a.backToSelect() // Run calls it again when the window closes
 
 	select {
 	case <-session.Done():
 	default:
-		t.Error("a reprodução deveria ter sido encerrada")
+		t.Error("the playback should have been stopped")
 	}
 	if a.state != screenSelect || a.session != nil {
-		t.Errorf("estado = %v, esperado tela de seleção", a.state)
+		t.Errorf("state = %v, want the selection screen", a.state)
 	}
 }

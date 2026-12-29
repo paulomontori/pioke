@@ -5,29 +5,32 @@ import (
 	"github.com/hajimehoshi/ebiten/v2/inpututil"
 	"github.com/hajimehoshi/ebiten/v2/text/v2"
 	"github.com/hajimehoshi/ebiten/v2/vector"
+
+	"pioke/pkg/i18n"
 )
 
 const (
-	// O menu deixa livre o canto do QR code.
+	// The menu leaves the QR code corner free.
 	menuX        = 200
 	menuY        = 16
 	menuW        = 800
 	menuH        = screenHeight - 2*menuY
 	menuPadding  = 28
 	menuRowsY    = menuY + 58
-	menuRowH     = 34
-	menuSectionH = 30
-	menuValueW   = 330 // com as setas
+	menuRowH     = 31
+	menuSectionH = 27
+	menuValueW   = 330 // with the arrows
 	menuArrowW   = 40
 	menuCloseW   = 110
 )
 
-// Menu são as configurações, abertas por cima da lista ou da música. Tudo se alcança só com setas e OK.
+// Menu is the settings, opened over the list or the song. Everything can be reached with just the
+// arrows and OK.
 type Menu struct {
 	open   bool
 	row    int
-	before Settings // as de quando abriu
-	alert  string   // aviso no lugar da explicação, como um erro do microfone
+	before Settings // the ones from when it opened
+	alert  string   // notice in place of the explanation, such as a microphone error
 
 	mouseX, mouseY int
 }
@@ -37,7 +40,7 @@ func (m *Menu) show(s Settings) {
 	m.mouseX, m.mouseY = ebiten.CursorPosition()
 }
 
-// menuRowY retorna onde começa a linha i.
+// menuRowY returns where row i starts.
 func menuRowY(i int) int {
 	y := menuRowsY + i*menuRowH
 	for _, opt := range options[:i+1] {
@@ -48,7 +51,7 @@ func menuRowY(i int) int {
 	return y
 }
 
-// navigate aplica uma tecla. change muda a opção em foco; o menu se fecha com navBack.
+// navigate applies a key. change changes the focused option; navBack closes the menu.
 func (m *Menu) navigate(key navKey, change func(row, step int)) {
 	switch key {
 	case navUp:
@@ -64,7 +67,8 @@ func (m *Menu) navigate(key navKey, change func(row, step int)) {
 	}
 }
 
-// pointAt trata o mouse em (x, y); step é 1 para o botão esquerdo, -1 para o direito e 0 sem clique.
+// pointAt handles the mouse at (x, y); step is 1 for the left button, -1 for the right one and 0
+// without a click.
 func (m *Menu) pointAt(x, y, step int, change func(row, step int)) {
 	moved := x != m.mouseX || y != m.mouseY
 	m.mouseX, m.mouseY = x, y
@@ -112,13 +116,13 @@ func (m *Menu) draw(screen *ebiten.Image, fonts *Fonts, s Settings) {
 	vector.StrokeRect(screen, menuX, menuY, menuW, menuH, 2, ColorProgressTrack, false)
 
 	const left, right = menuX + menuPadding, menuX + menuW - menuPadding
-	drawTextAt(screen, "Configurações", fonts.Preview, ColorSung, left, menuY+34, text.AlignStart, text.AlignCenter)
-	drawTextAt(screen, "Esc fechar", fonts.Small, ColorProgressText, right, menuY+34, text.AlignEnd, text.AlignCenter)
+	drawTextAt(screen, i18n.T("Settings"), fonts.Preview, ColorSung, left, menuY+34, text.AlignStart, text.AlignCenter)
+	drawTextAt(screen, i18n.T("Esc close"), fonts.Small, ColorProgressText, right, menuY+34, text.AlignEnd, text.AlignCenter)
 
 	for i, opt := range options {
 		y := menuRowY(i)
 		if opt.section != "" {
-			drawTextAt(screen, opt.section, fonts.Small, ColorProgressFill, left, float64(y)-menuSectionH/2+3, text.AlignStart, text.AlignCenter)
+			drawTextAt(screen, i18n.T(opt.section), fonts.Small, ColorProgressFill, left, float64(y)-menuSectionH/2+3, text.AlignStart, text.AlignCenter)
 		}
 		middle := float64(y) + menuRowH/2
 		label, value := ColorHeader, ColorSung
@@ -131,13 +135,13 @@ func (m *Menu) draw(screen *ebiten.Image, fonts *Fonts, s Settings) {
 			drawTextAt(screen, "←", fonts.Header, ColorCurrent, right-menuValueW+menuArrowW/2, middle, text.AlignCenter, text.AlignCenter)
 			drawTextAt(screen, "→", fonts.Header, ColorCurrent, right-menuArrowW/2, middle, text.AlignCenter, text.AlignCenter)
 		}
-		drawTextAt(screen, opt.label, fonts.Header, label, left, middle, text.AlignStart, text.AlignCenter)
+		drawTextAt(screen, i18n.T(opt.label), fonts.Header, label, left, middle, text.AlignStart, text.AlignCenter)
 		drawTextAt(screen, truncateToWidth(opt.value(s), fonts.Header, menuValueW-2*menuArrowW), fonts.Header, value, right-menuValueW/2, middle, text.AlignCenter, text.AlignCenter)
 	}
 
 	hint, col := options[m.row].hint(s), ColorProgressText
 	if active := options[m.row].active; active != nil && !active(s) {
-		hint = menuInactiveHint[options[m.row].label]
+		hint = i18n.T(menuInactiveHint[options[m.row].label])
 	}
 	if m.alert != "" {
 		hint, col = m.alert, ColorWeak
@@ -145,11 +149,11 @@ func (m *Menu) draw(screen *ebiten.Image, fonts *Fonts, s Settings) {
 	drawTextAt(screen, truncateToWidth(hint, fonts.Header, menuW-2*menuPadding), fonts.Header, col, left, menuY+menuH-28, text.AlignStart, text.AlignCenter)
 }
 
-// menuInactiveHint explica por que uma opção não faz diferença agora.
+// menuInactiveHint explains why an option makes no difference now.
 var menuInactiveHint = map[string]string{
-	"Volume da voz":     "Escolha antes um efeito na voz.",
-	"Saída da voz":      "Escolha antes um efeito na voz.",
-	"Nível":             "Só vale com Dar nota em Sim.",
-	"Melodia na tela":   "Só aparece com Dar nota em Sim.",
-	"Vídeos da plateia": "Só vale com Celulares em Sim.",
+	"Voice volume":     i18n.N("Choose a voice effect first."),
+	"Voice output":     i18n.N("Choose a voice effect first."),
+	"Difficulty":       i18n.N("Only matters when Score my singing is Yes."),
+	"On-screen melody": i18n.N("Only appears when Score my singing is Yes."),
+	"Audience videos":  i18n.N("Only matters when Phones is Yes."),
 }

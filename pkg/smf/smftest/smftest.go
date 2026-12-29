@@ -1,5 +1,5 @@
-// Package smftest escreve arquivos MIDI para os testes, para o repositório não precisar guardar arquivos
-// de terceiros.
+// Package smftest writes MIDI files for the tests, so that the repository does not have to keep
+// third-party files.
 package smftest
 
 import (
@@ -10,7 +10,7 @@ import (
 	"pioke/pkg/smf"
 )
 
-// Encode escreve f. As faixas não precisam estar em ordem de tempo nem ter o fim marcado.
+// Encode writes f. The tracks do not have to be in time order nor have their end marked.
 func Encode(f *smf.File) []byte {
 	out := []byte("MThd\x00\x00\x00\x06")
 	out = binary.BigEndian.AppendUint16(out, uint16(f.Format))
@@ -55,25 +55,25 @@ func appendVarLen(out []byte, v int64) []byte {
 	return append(out, b...)
 }
 
-// Meta é um meta-evento com texto ou bytes.
+// Meta is a meta event with text or bytes.
 func Meta(tick int64, kind byte, payload string) smf.Event {
 	return smf.Event{Tick: tick, Status: smf.MetaEvent, Meta: kind, Payload: []byte(payload)}
 }
 
-// Tempo muda o andamento.
+// Tempo changes the tempo.
 func Tempo(tick int64, bpm float64) smf.Event {
 	us := uint32(60e6 / bpm)
 	return Meta(tick, smf.MetaTempo, string([]byte{byte(us >> 16), byte(us >> 8), byte(us)}))
 }
 
-// Channel é uma mensagem de canal.
+// Channel is a channel message.
 func Channel(tick int64, status byte, channel int, data ...byte) smf.Event {
 	e := smf.Event{Tick: tick, Status: status, Channel: channel}
 	copy(e.Data[:], data)
 	return e
 }
 
-// Note toca uma nota com intensidade 90.
+// Note plays a note with velocity 90.
 func Note(tick, duration int64, channel, key int) []smf.Event {
 	return []smf.Event{Channel(tick, smf.NoteOn, channel, byte(key), 90), Channel(tick+duration, smf.NoteOff, channel, byte(key), 0)}
 }

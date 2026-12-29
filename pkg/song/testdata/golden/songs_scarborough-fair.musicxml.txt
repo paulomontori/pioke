@@ -1,8 +1,8 @@
-lista: "Scarborough Fair", "Tradicional inglesa", 120 BPM, tom "C", com letra: true
-música: "Scarborough Fair", "Tradicional inglesa", 120 BPM, tom "C", compasso "3/4"
-duração: 54000 ms
-letra: true, em 0 ms
-# cifras
+list: "Scarborough Fair", "Tradicional inglesa", 120 BPM, key "C", with lyrics: true
+song: "Scarborough Fair", "Tradicional inglesa", 120 BPM, key "C", time signature "3/4"
+duration: 54000 ms
+lyrics: true, at 0 ms
+# chords
       0 Dm
    3000 C
    4500 Dm

@@ -11,7 +11,7 @@ import (
 	"pioke/pkg/synth"
 )
 
-// Quem canta bem e para no meio não pode perder pontos pelo que não chegou a tocar.
+// Someone who sings well and stops halfway must not lose points for what did not get to play.
 func TestPartialScoreIgnoresTheRest(t *testing.T) {
 	file := &songfile.Song{}
 	for i := range 8 {
@@ -20,7 +20,7 @@ func TestPartialScoreIgnoresTheRest(t *testing.T) {
 		}})
 	}
 	s := parser.FromSong(file)
-	const stop = 3400 // no meio da quarta nota
+	const stop = 3400 // in the middle of the fourth note
 	pcm := make([]byte, 2*synth.SampleRate*stop/1000)
 	for i := range len(pcm) / 2 {
 		ms := i * 1000 / synth.SampleRate
@@ -34,14 +34,14 @@ func TestPartialScoreIgnoresTheRest(t *testing.T) {
 	r := Recording{Song: s, PCM: pcm, StoppedAtMS: stop}
 	partial := r.Score(scoring.PresetMedium)
 	if len(partial.Notes) != 3 || partial.FinalScore < 90 || partial.CoverageScore != 100 {
-		t.Errorf("nota parcial = %.0f com %d notas, cobertura %.0f", partial.FinalScore, len(partial.Notes), partial.CoverageScore)
+		t.Errorf("partial score = %.0f with %d notes, coverage %.0f", partial.FinalScore, len(partial.Notes), partial.CoverageScore)
 	}
 	r.StoppedAtMS = 0
 	if whole := r.Score(scoring.PresetMedium); len(whole.Notes) != 8 || whole.FinalScore > partial.FinalScore-30 {
-		t.Errorf("como música inteira = %.0f com %d notas", whole.FinalScore, len(whole.Notes))
+		t.Errorf("as a whole song = %.0f with %d notes", whole.FinalScore, len(whole.Notes))
 	}
 	if len(s.Melody) != 8 {
-		t.Error("a música original foi alterada")
+		t.Error("the original song was changed")
 	}
 }
 
@@ -50,15 +50,15 @@ func TestSongsWithoutLyricsAreNotScored(t *testing.T) {
 	session := Start(s, &fakeRenderer{}, synth.NewStream(nil), Options{})
 	<-session.Done()
 	session.Stop()
-	session.recording = &Recording{Song: s} // sem microfone no teste
+	session.recording = &Recording{Song: s} // no microphone in the test
 	if session.HasSinging() || session.Recording() != nil {
-		t.Error("uma música sem letra não vale nota")
+		t.Error("a song without lyrics is not scored")
 	}
 }
 
 func TestSongsWithoutMelodyAreNotScored(t *testing.T) {
-	s := parser.FromSong(&songfile.Song{Title: "Só letra", Timeline: []songfile.TimelineEvent{{DurationMS: 200, Lyric: "la", ChordStr: "C"}}})
+	s := parser.FromSong(&songfile.Song{Title: "Lyrics only", Timeline: []songfile.TimelineEvent{{DurationMS: 200, Lyric: "la", ChordStr: "C"}}})
 	if Scorable(s) {
-		t.Error("sem melodia não há com o que comparar o canto")
+		t.Error("without a melody there is nothing to compare the singing with")
 	}
 }

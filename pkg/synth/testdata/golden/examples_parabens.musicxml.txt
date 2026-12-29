@@ -1,45 +1,45 @@
-# real: melodia
-      0     300 tecla 67 vel 100 programa 72
-    300     600 tecla 67 vel 100 programa 72
-    600    1200 tecla 69 vel 100 programa 72
-   1200    1800 tecla 67 vel 100 programa 72
-   1800    2400 tecla 72 vel 100 programa 72
-   2400    4800 tecla 71 vel 100 programa 72
-# real: acompanhamento
-      0     600 tecla 48 vel 80 programa 33
-    600    1200 tecla 52 vel 80 programa 25
-    600    1200 tecla 55 vel 80 programa 25
-    600    1200 tecla 60 vel 80 programa 25
-   1200    1800 tecla 48 vel 80 programa 33
-   1800    2400 tecla 52 vel 80 programa 25
-   1800    2400 tecla 55 vel 80 programa 25
-   1800    2400 tecla 60 vel 80 programa 25
-   2400    3000 tecla 43 vel 80 programa 33
-   3000    3600 tecla 53 vel 80 programa 25
-   3000    3600 tecla 55 vel 80 programa 25
-   3000    3600 tecla 59 vel 80 programa 25
-   3000    3600 tecla 62 vel 80 programa 25
-   3600    4200 tecla 43 vel 80 programa 33
-   4200    4800 tecla 53 vel 80 programa 25
-   4200    4800 tecla 55 vel 80 programa 25
-   4200    4800 tecla 59 vel 80 programa 25
-   4200    4800 tecla 62 vel 80 programa 25
-# real: acordes
-      0    2400 tecla 60 vel 80 programa 25
-      0    2400 tecla 64 vel 80 programa 25
-      0    2400 tecla 67 vel 80 programa 25
-   2400    4800 tecla 55 vel 80 programa 25
-   2400    4800 tecla 59 vel 80 programa 25
-   2400    4800 tecla 62 vel 80 programa 25
-   2400    4800 tecla 65 vel 80 programa 25
-# leves: melodia
+# real: melody
+      0     300 key 67 vel 100 program 72
+    300     600 key 67 vel 100 program 72
+    600    1200 key 69 vel 100 program 72
+   1200    1800 key 67 vel 100 program 72
+   1800    2400 key 72 vel 100 program 72
+   2400    4800 key 71 vel 100 program 72
+# real: accompaniment
+      0     600 key 48 vel 80 program 33
+    600    1200 key 52 vel 80 program 25
+    600    1200 key 55 vel 80 program 25
+    600    1200 key 60 vel 80 program 25
+   1200    1800 key 48 vel 80 program 33
+   1800    2400 key 52 vel 80 program 25
+   1800    2400 key 55 vel 80 program 25
+   1800    2400 key 60 vel 80 program 25
+   2400    3000 key 43 vel 80 program 33
+   3000    3600 key 53 vel 80 program 25
+   3000    3600 key 55 vel 80 program 25
+   3000    3600 key 59 vel 80 program 25
+   3000    3600 key 62 vel 80 program 25
+   3600    4200 key 43 vel 80 program 33
+   4200    4800 key 53 vel 80 program 25
+   4200    4800 key 55 vel 80 program 25
+   4200    4800 key 59 vel 80 program 25
+   4200    4800 key 62 vel 80 program 25
+# real: chords
+      0    2400 key 60 vel 80 program 25
+      0    2400 key 64 vel 80 program 25
+      0    2400 key 67 vel 80 program 25
+   2400    4800 key 55 vel 80 program 25
+   2400    4800 key 59 vel 80 program 25
+   2400    4800 key 62 vel 80 program 25
+   2400    4800 key 65 vel 80 program 25
+# light: melody
       0     300 [392.00]
     300     600 [392.00]
     600    1200 [440.00]
    1200    1800 [392.00]
    1800    2400 [523.25]
    2400    4800 [493.88]
-# leves: acompanhamento
+# light: accompaniment
       0     600 [130.81]
     600    1200 [164.81]
     600    1200 [196.00]

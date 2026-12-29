@@ -5,7 +5,8 @@ import (
 	"time"
 )
 
-// play simula observações a cada 10ms: a gravação corre com o relógio e o áudio segue audioAt.
+// play simulates observations every 10ms: the recording runs with the clock and the audio follows
+// audioAt.
 func play(durationMS int64, audioAt func(ms int64) int64) lateStart {
 	var l lateStart
 	start := time.Now()
@@ -16,21 +17,21 @@ func play(durationMS int64, audioAt func(ms int64) int64) lateStart {
 }
 
 func TestLateStart(t *testing.T) {
-	blocks := func(ms int64) int64 { return ms / 15 * 15 } // o áudio avança em blocos de 15ms
+	blocks := func(ms int64) int64 { return ms / 15 * 15 } // the audio advances in blocks of 15ms
 
 	if l := play(5000, func(ms int64) int64 { return blocks(ms) + 46 }); l.found {
-		t.Errorf("início normal foi tratado como atrasado: %+v", l)
+		t.Errorf("a normal start was treated as late: %+v", l)
 	}
 
 	late := func(ms int64) int64 { return 46 + blocks(max(0, ms-1900)) }
 	if l := play(5000, late); !l.found || l.offsetMS < 1900 || l.offsetMS > 1930 {
-		t.Errorf("som começou em 1900ms, detectado %+v", l)
+		t.Errorf("sound started at 1900ms, detected %+v", l)
 	}
 
-	// Uma falha de áudio no meio da música não é o começo dela.
+	// An audio glitch in the middle of the song is not its start.
 	glitch := func(ms int64) int64 { return blocks(min(ms, max(2000, ms-400))) }
 	if l := play(5000, glitch); l.found {
-		t.Errorf("falha no meio da música foi tratada como início: %+v", l)
+		t.Errorf("a glitch in the middle of the song was treated as the start: %+v", l)
 	}
 }
 
@@ -43,6 +44,6 @@ func TestPauseAtTheBeginningIsNotLateStart(t *testing.T) {
 	l.observe(start.Add(5*time.Second), 100, 100)
 	l.observe(start.Add(5*time.Second+15*time.Millisecond), 115, 115)
 	if l.found {
-		t.Errorf("pausa foi tratada como atraso: %+v", l)
+		t.Errorf("a pause was treated as a delay: %+v", l)
 	}
 }
